@@ -78,14 +78,20 @@ function watchErrors(page, bag) {
   const ids = await page.evaluate(async () => (await import('./js/core/store.js')).list('hotel').map((h) => h.id).sort());
   ok(ids.join(',') === 'hot_101,hot_202,hot_303', `El ID sale del número de hotel: ${ids.join(', ')}`);
 
-  // Edición con guardado automático
+  // Tocar un hotel lo pone en contexto y abre su ficha; la edición va con guardado automático
   await page.click('[data-hotel="hot_101"]');
+  await page.waitForSelector('[data-hotel-edit]');
+  ok((await page.textContent('.ctx-chip.on')).includes('Hotel Alfa'), 'Tocar un hotel lo pone en contexto');
+  await page.click('[data-hotel-edit]');
   await page.waitForSelector('#dlg-hotel[open]');
   await page.fill('#ht-nombre', '');
   ok((await page.textContent('#ht-err')).includes('no puede quedar vacío'), 'Nombre vacío: avisa y no guarda');
   await page.fill('#ht-nombre', 'Hotel Alfa Centro');
   await page.waitForFunction(() => document.querySelector('#ht-st')?.textContent === 'Guardado');
   await page.click('#dlg-hotel [data-close]');
+  ok((await page.textContent('.view-head h1')) === 'Hotel Alfa Centro', 'La ficha refleja la edición');
+  await page.click('.ctx-chip[data-ctx=""]');
+  await page.waitForSelector('.grid-hotels');
   ok((await page.locator('[data-hotel="hot_101"] .name').textContent()) === 'Hotel Alfa Centro', 'Edición guardada automáticamente');
   ok((await page.locator('[data-hotel="hot_101"] .code').textContent()) === '0101', 'El código se muestra tal como se escribió');
   await shot(page, 'escritorio-claro-hoteles');

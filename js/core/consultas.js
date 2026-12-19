@@ -1,0 +1,124 @@
+// Consultas entre registros (hoteles, personas, asignaciones, interacciones, notas y tareas).
+// Se calculan una vez por versión de los datos y se reutilizan hasta el siguiente cambio.
+
+import { list, get, dataVersion } from './store.js';
+import { hoyISO, parseISODate, toISODate } from '../ui.js';
+
+const porNombre = (a, b) => a.data.nombre.localeCompare(b.data.nombre, 'es', { sensitivity: 'base' });
+const porFocoNombre = (a, b) => Number(!!b.data.foco) - Number(!!a.data.foco) || porNombre(a, b);
+const cuando = (i) => `${i.data.fecha || ''}T${i.data.hora || '00:00'}`;
+const push = (map, k, v) => (map.has(k) ? map.get(k).push(v) : map.set(k, [v]));
+
+let cache = null;
+
+function idx() {
+  if (cache && cache.v === dataVersion()) return cache;
+  const asgPorPersona = new Map();
+  const actual = new Map();
+  const notasPorInt = new Map();
+  const tareasPorInt = new Map();
+  list('asignacion').forEach((a) => {
+    push(asgPorPersona, a.data.personaId, a);
+    if (!a.data.hasta) {
+      const prev = actual.get(a.data.personaId);
+      if (!prev || (a.data.desde || '') >= (prev.data.desde || '')) actual.set(a.data.personaId, a);
+    }
+  });
+  asgPorPersona.forEach((arr) => arr.sort((a, b) => (b.data.desde || '').localeCompare(a.data.desde || '')));
+  list('nota').forEach((n) => push(notasPorInt, n.data.interaccionId, n));
+  notasPorInt.forEach((arr) => arr.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+  list('tarea').forEach((t) => push(tareasPorInt, t.data.interaccionId, t));
+  tareasPorInt.forEach((arr) => arr.sort(ordenTareas));
+  cache = {
+    v: dataVersion(),
+    hoteles: list('hotel').sort(porFocoNombre),
+    personas: list('persona').sort(porNombre),
+    interacciones: list('interaccion').sort((a, b) => cuando(b).localeCompare(cuando(a)) || b.createdAt.localeCompare(a.createdAt)),
+    asgPorPersona,
+    actual,
+    notasPorInt,
+    tareasPorInt,
+    pendientes: list('tarea').filter((t) => t.data.estado !== 'completada').sort(ordenTareas),
+  };
+  return cache;
+}
+
+/** Pendientes primero, por fecha prevista (sin fecha al final); después las completadas, la más reciente arriba. */
+export function ordenTareas(a, b) {
+  const ca = a.data.estado === 'completada';
+  const cb = b.data.estado === 'completada';
+  if (ca !== cb) return ca ? 1 : -1;
+  if (ca) return (b.data.fechaFin || '').localeCompare(a.data.fechaFin || '');
+  return (a.data.fechaPrevista || '9999').localeCompare(b.data.fechaPrevista || '9999') || a.createdAt.localeCompare(b.createdAt);
+}
+
+// ── Hoteles ─────────────────────────────────────────────────────────────────
+
+export const hoteles = () => idx().hoteles;
+
+// ── Personas ────────────────────────────────────────────────────────────────
+
+export const asignacionesDe = (personaId) => idx().asgPorPersona.get(personaId) || [];
+export const asignacionActual = (personaId) => idx().actual.get(personaId) || null;
+
+/** Personas que están ahora en un hotel (o todas, con hotelId null). */
+export function personasDe(hotelId) {
+  const { personas, actual } = idx();
+  return hotelId ? personas.filter((p) => actual.get(p.id)?.data.hotelId === hotelId) : personas;
+}
+
+export const nombrePersona = (id) => get(id)?.data.nombre || 'Persona eliminada';
+
+// ── Interacciones, notas y tareas ───────────────────────────────────────────
+
+export function interaccionesDe({ hotelId = null, personaId = null } = {}) {
+  return idx().interacciones.filter(
+    (i) => (!hotelId || i.data.hotelId === hotelId) && (!personaId || (i.data.personaIds || []).includes(personaId)),
+  );
+}
+
+export const notasDe = (intId) => idx().notasPorInt.get(intId) || [];
+export const tareasDe = (intId) => idx().tareasPorInt.get(intId) || [];
+
+export function resumenTareas(intId) {
+  const t = tareasDe(intId);
+  const hechas = t.filter((x) => x.data.estado === 'completada').length;
+  return { abiertas: t.length - hechas, hechas, total: t.length };
+}
+
+/** Tareas pendientes de un hotel (o de todos), por fecha prevista. */
+export function tareasPendientes(hotelId = null) {
+  const p = idx().pendientes;
+  return hotelId ? p.filter((t) => get(t.data.interaccionId)?.data.hotelId === hotelId) : p;
+}
+
+export const tareasDeResponsable = (personaId) => idx().pendientes.filter((t) => t.data.responsableId === personaId);
+
+export function nombreResponsable(t) {
+  if (t.data.responsableId) return get(t.data.responsableId)?.data.nombre || t.data.responsable || '—';
+  return t.data.responsable || 'Sin responsable';
+}
+
+/** Hotel de una tarea (a través de su interacción). */
+export const hotelDeTarea = (t) => get(get(t.data.interaccionId)?.data.hotelId) || null;
+
+/** Agrupa tareas pendientes: vencidas, esta semana, más adelante y sin fecha. */
+export function gruposPendientes(tareas) {
+  const hoy = hoyISO();
+  const d = parseISODate(hoy);
+  const finSemana = new Date(d);
+  finSemana.setDate(d.getDate() + ((7 - d.getDay()) % 7)); // hasta el domingo
+  const fin = toISODate(finSemana);
+  const g = [
+    { key: 'vencidas', label: 'Vencidas', items: [] },
+    { key: 'semana', label: 'Esta semana', items: [] },
+    { key: 'despues', label: 'Más adelante', items: [] },
+    { key: 'sinfecha', label: 'Sin fecha', items: [] },
+  ];
+  tareas.forEach((t) => {
+    const f = t.data.fechaPrevista;
+    const k = !f ? 3 : f < hoy ? 0 : f <= fin ? 1 : 2;
+    g[k].items.push(t);
+  });
+  return g.filter((x) => x.items.length);
+}

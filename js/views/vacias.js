@@ -3,18 +3,6 @@ import { INDICADORES } from '../core/schema.js';
 import { esc, icon } from '../ui.js';
 
 const TEXTOS = {
-  personas: {
-    icon: 'people',
-    fase: 'Fase 1',
-    titulo: 'Personas',
-    texto: 'Directorio de personas con su puesto, departamento y hotel. Si alguien cambia de hotel se guarda el histórico, y desde su ficha verás todas sus interacciones sin duplicar nada.',
-  },
-  interacciones: {
-    icon: 'chat',
-    fase: 'Fase 1',
-    titulo: 'Interacciones',
-    texto: 'Lo importante y lo pendiente de cada reunión, visita o llamada: notas sin estado y tareas con responsable, fecha prevista y estado. Cada registro guarda quién lo creó y cuándo.',
-  },
   agenda: {
     icon: 'calendar',
     fase: 'Fase 3',

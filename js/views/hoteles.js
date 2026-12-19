@@ -1,55 +1,158 @@
-// Pestaña Hoteles: lista compacta, alta y edición básica.
+// Pestaña Hoteles.
+//  · Con «Todos» elegido: rejilla compacta de hoteles (tocar uno lo pone en contexto) y alta de hoteles.
+//  · Con un hotel en contexto: su ficha (contexto, lo pendiente, personas y últimas interacciones).
 // Los hoteles no vienen escritos en el código: los das de alta tú (o, desde la fase 3, el Excel).
-// La ficha completa (contexto, personas, interacciones, agenda e indicadores) llega en la fase 1.
 
-import { list, get, save } from '../core/store.js';
+import { get, save } from '../core/store.js';
 import { CODIGO_HOTEL, hotelId } from '../core/schema.js';
-import { esc, icon, dialog, autosaveStatus } from '../ui.js';
+import { hoteles, personasDe, tareasPendientes, interaccionesDe, resumenTareas } from '../core/consultas.js';
+import { posicionActual, parseCoords, RADIO_AQUI } from '../core/ubicacion.js';
+import { hotelActual, elegirHotel, distanciaA, usarPosicion } from '../contexto.js';
+import { esc, icon, dialog, autosaveStatus, bindAutosave, toast, fmtFecha, fmtDistancia, plural } from '../ui.js';
+import { avatar, puestoDe, listaPendientes, clicTarea } from './comun.js';
+import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
+import { openPersona, openNuevaPersona } from './personas.js';
 
-const byFocoThenName = (a, b) =>
-  Number(b.data.foco) - Number(a.data.foco) || a.data.nombre.localeCompare(b.data.nombre, 'es');
+const distTexto = (h) => {
+  const d = distanciaA(h);
+  return d == null ? '' : d <= RADIO_AQUI ? 'estás aquí' : `a ${fmtDistancia(d)}`;
+};
 
 export function renderHoteles(el) {
-  const hoteles = list('hotel').sort(byFocoThenName);
-  const n = hoteles.length;
-  const foco = hoteles.filter((h) => h.data.foco).length;
+  const ctx = hotelActual();
+  if (ctx) renderFicha(el, ctx);
+  else renderRejilla(el);
+}
 
+// ── Rejilla (todos los hoteles) ─────────────────────────────────────────────
+
+function renderRejilla(el) {
+  const hs = hoteles();
+  const n = hs.length;
+  const foco = hs.filter((h) => h.data.foco).length;
   el.innerHTML = `
     <div class="view-head">
       <h1>Hoteles</h1>
-      ${n ? `<span class="sub">${n === 1 ? '1 hotel' : `${n} hoteles`}${foco ? ` · ${foco} foco` : ''}</span>` : ''}
+      ${n ? `<span class="sub">${plural(n, 'hotel', 'hoteles')}${foco ? ` · ${foco} foco` : ''}</span>` : ''}
       ${n ? `<button class="btn ghost sm head-action" data-hotel-new>${icon('plus', 18)}Añadir hotel</button>` : ''}
     </div>
     ${
       n
-        ? `<div class="grid-hotels">
-            ${hoteles
-              .map(
-                (h) => `
-              <button class="card hotel-card" data-hotel="${esc(h.id)}" aria-label="${esc(h.data.nombre)}. Editar">
-                <span class="row">
-                  <span class="name">${esc(h.data.nombre)}</span>
-                  ${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}
-                </span>
-                <span class="meta"><span class="code">${esc(h.data.codigo)}</span>${h.data.marca ? ` · ${esc(h.data.marca)}` : ''}</span>
-              </button>`,
-              )
-              .join('')}
-          </div>
-          <p class="hint">Toca un hotel para corregir sus datos. La ficha completa llega en la fase 1.</p>`
+        ? `<div class="grid-hotels">${hs.map(tarjeta).join('')}</div>
+           <p class="hint">Toca un hotel para ver su ficha. Arriba eliges en qué hotel estás: filtra todas las pestañas.</p>`
         : `<section class="empty">
             ${icon('hotel', 32)}
             <p>Todavía no hay hoteles. Da de alta los que sigues, cada uno con su número de código de hotel: ese número lo identifica en todos tus dispositivos y en el Excel.</p>
             <button class="btn primary" data-hotel-new>${icon('plus', 18)}Añadir el primero</button>
           </section>`
     }`;
-
   el.onclick = (e) => {
-    if (e.target.closest('[data-hotel-new]')) openNuevoHotel();
+    if (e.target.closest('[data-hotel-new]')) return openNuevoHotel();
     const card = e.target.closest('[data-hotel]');
-    if (card) openHotel(card.dataset.hotel);
+    if (card) elegirHotel(card.dataset.hotel);
   };
 }
+
+function tarjeta(h) {
+  const per = personasDe(h.id).length;
+  const pen = tareasPendientes(h.id).length;
+  const dist = distTexto(h);
+  const datos = [per ? plural(per, 'persona', 'personas') : '', pen ? plural(pen, 'pendiente', 'pendientes') : ''].filter(Boolean);
+  return `<button class="card hotel-card" data-hotel="${esc(h.id)}" aria-label="${esc(h.data.nombre)}. Ver ficha">
+    <span class="row">
+      <span class="name">${esc(h.data.nombre)}</span>
+      ${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}
+    </span>
+    <span class="meta"><span class="code">${esc(h.data.codigo)}</span>${h.data.marca ? ` · ${esc(h.data.marca)}` : ''}${dist ? ` · ${esc(dist)}` : ''}</span>
+    ${datos.length ? `<span class="meta">${esc(datos.join(' · '))}</span>` : ''}
+  </button>`;
+}
+
+// ── Ficha del hotel en contexto ─────────────────────────────────────────────
+
+function renderFicha(el, h) {
+  const pend = tareasPendientes(h.id);
+  const personas = personasDe(h.id);
+  const ints = interaccionesDe({ hotelId: h.id });
+  const dist = distTexto(h);
+  el.innerHTML = `
+    <div class="view-head ficha-head">
+      <div class="ficha-tit"><h1>${esc(h.data.nombre)}</h1>${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}</div>
+      <button class="btn ghost sm" data-hotel-edit>${icon('edit', 16)}Editar</button>
+      <span class="sub"><span class="code">${esc(h.data.codigo)}</span>${h.data.marca ? ` · ${esc(h.data.marca)}` : ''}${
+        dist ? ` · ${icon('pin', 13)} ${esc(dist)}` : h.data.ubicacion ? '' : ' · sin ubicación'
+      }</span>
+    </div>
+    <div class="ficha-grid">
+      <section class="card sec sec-ctx">
+        <div class="sec-head"><h2>Contexto</h2><span class="saved" id="hf-ctx-st" aria-live="polite"></span></div>
+        <label class="sr" for="hf-ctx">Contexto del hotel</label>
+        <textarea id="hf-ctx" class="input area plain" rows="3" placeholder="Situación del hotel, prioridades, temas abiertos…">${esc(h.data.contexto)}</textarea>
+      </section>
+
+      <section class="card sec sec-pend">
+        <div class="sec-head"><h2>Lo pendiente</h2><span class="sub">${pend.length ? plural(pend.length, 'abierta', 'abiertas') : 'Nada pendiente'}</span>
+          ${pend.length > 6 ? '<a class="link-btn" href="#interacciones" data-ver-pend>Ver todo</a>' : ''}</div>
+        ${pend.length ? listaPendientes(pend, { max: 6 }) : '<p class="hint">Las tareas de las interacciones de este hotel aparecen aquí.</p>'}
+      </section>
+
+      <section class="card sec sec-per">
+        <div class="sec-head"><h2>Personas</h2><span class="sub">${personas.length || ''}</span>
+          <button class="link-btn" data-per-nueva>${icon('plus', 16)}Añadir</button></div>
+        ${
+          personas.length
+            ? `<div class="people">${personas
+                .slice(0, 12)
+                .map((p) => `<button class="chip person" data-per="${esc(p.id)}">${avatar(p.data.nombre, 'sm')}${esc(p.data.nombre.split(' ')[0])}${puestoDe(p.id) ? ` · ${esc(puestoDe(p.id).split(' · ')[0])}` : ''}</button>`)
+                .join('')}${personas.length > 12 ? `<a class="chip" href="#personas">y ${personas.length - 12} más</a>` : ''}</div>`
+            : '<p class="hint">Nadie en este hotel todavía.</p>'
+        }
+      </section>
+
+      <section class="card sec sec-int">
+        <div class="sec-head"><h2>Últimas interacciones</h2>
+          ${ints.length > 5 ? '<a class="link-btn" href="#interacciones">Ver todas</a>' : ''}
+          <button class="link-btn" data-int-nueva>${icon('plus', 16)}Nueva</button></div>
+        ${
+          ints.length
+            ? ints
+                .slice(0, 5)
+                .map((i) => {
+                  const r = resumenTareas(i.id);
+                  return `<button class="mini-int" data-int="${esc(i.id)}"><span>${esc(fmtFecha(i.data.fecha))} · ${esc(i.data.tipo || '')}</span><strong>${esc(i.data.titulo || i.data.tipo || 'Interacción')}</strong>${
+                    r.abiertas ? `<span class="st open">${plural(r.abiertas, 'abierta', 'abiertas')}</span>` : r.total ? '<span class="st ok">Todo hecho</span>' : ''
+                  }</button>`;
+                })
+                .join('')
+            : '<p class="hint">Todavía sin interacciones en este hotel.</p>'
+        }
+      </section>
+    </div>
+    <p class="hint">La agenda y los indicadores del hotel llegan en la fase 3.</p>`;
+
+  bindAutosave(el.querySelector('#hf-ctx'), el.querySelector('#hf-ctx-st'), (contexto) => save('hotel', h.id, { ...get(h.id).data, contexto }));
+
+  el.onclick = (e) => {
+    if (e.target.closest('[data-hotel-edit]')) return openHotel(h.id);
+    if (e.target.closest('[data-int-nueva]')) return openNuevaInteraccion({ hotelId: h.id });
+    if (e.target.closest('[data-per-nueva]')) return openNuevaPersona({ hotelId: h.id });
+    if (e.target.closest('[data-ver-pend]')) {
+      try {
+        localStorage.setItem('bcn-int-modo', 'pendiente');
+      } catch {
+        /* sin localStorage */
+      }
+      return;
+    }
+    const p = e.target.closest('[data-per]');
+    if (p) return openPersona(p.dataset.per);
+    const i = e.target.closest('[data-int]');
+    if (i) return abrirInteraccion(i.dataset.int);
+    clicTarea(e, { abrirInteraccion });
+  };
+}
+
+// ── Alta y edición ──────────────────────────────────────────────────────────
 
 const campos = (h = {}) => `
   <div class="field">
@@ -98,7 +201,7 @@ function openNuevoHotel() {
     e.preventDefault();
     const err = d.querySelector('#ht-err');
     const cod = codigo.value.trim();
-    const data = { codigo: cod, ...leer(d) };
+    const data = { codigo: cod, ...leer(d), contexto: '', ubicacion: null };
     const id = hotelId(cod);
     const problema = !CODIGO_HOTEL.test(cod)
       ? 'El código de hotel tiene que ser un número, solo cifras.'
@@ -130,15 +233,82 @@ function openHotel(id) {
       ${campos(h.data)}
       <p class="error" id="ht-err" role="alert"></p>
       <span class="saved" id="ht-st" aria-live="polite"></span>
+      <section class="block">
+        <h3>Ubicación</h3>
+        <p class="hint">Sirve para que BCN Radar sepa en qué hotel estás. Tu posición no se guarda: solo la del hotel.</p>
+        <p class="ubi-estado" id="ht-ubi"></p>
+        <div class="row-btns">
+          <button class="btn ghost sm" type="button" data-ubi-aqui>${icon('pin', 16)}Estoy aquí: guardar esta ubicación</button>
+          <button class="btn ghost sm" type="button" data-ubi-quitar hidden>Quitar</button>
+        </div>
+        <div class="field">
+          <label for="ht-coords">O pega las coordenadas de Google Maps</label>
+          <div class="inline">
+            <input id="ht-coords" class="input" placeholder="41.40338, 2.17403" autocomplete="off" inputmode="decimal">
+            <button class="btn ghost sm" type="button" data-ubi-pegar>Usar</button>
+          </div>
+          <small class="hint">En Google Maps, mantén pulsado el hotel y copia los números que aparecen.</small>
+        </div>
+        <p class="error" id="ht-ubi-err" role="alert"></p>
+      </section>
     </div>`,
   );
-  const err = d.querySelector('#ht-err');
+  const $ = (s) => d.querySelector(s);
+  const err = $('#ht-err');
   // Se guarda solo, al dejar de escribir; el código no cambia nunca porque de él sale el ID.
-  const saver = autosaveStatus(d.querySelector('#ht-st'), (data) => save('hotel', id, { ...get(id).data, ...data }));
-  d.addEventListener('input', () => {
+  const saver = autosaveStatus($('#ht-st'), (data) => save('hotel', id, { ...get(id).data, ...data }));
+  d.addEventListener('input', (e) => {
+    if (e.target.id === 'ht-coords') return;
     const data = leer(d);
     err.textContent = data.nombre ? '' : 'El nombre no puede quedar vacío.';
     if (data.nombre) saver.schedule(data);
   });
   d.addEventListener('close', () => saver.flush());
+
+  const pintarUbi = () => {
+    const u = get(id)?.data.ubicacion;
+    const dist = distTexto(get(id));
+    $('#ht-ubi').textContent = u
+      ? `Guardada: ${u.lat.toFixed(5)}, ${u.lon.toFixed(5)}${dist ? ` · ${dist}` : ''}${u.precision ? ` · precisión ±${Math.round(u.precision)} m` : ''}`
+      : 'Sin ubicación todavía.';
+    $('[data-ubi-quitar]').hidden = !u;
+  };
+  const guardarUbi = async (ubicacion) => {
+    await saver.flush();
+    await save('hotel', id, { ...get(id).data, ubicacion });
+    pintarUbi();
+  };
+  pintarUbi();
+
+  $('[data-ubi-aqui]').addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    $('#ht-ubi-err').textContent = '';
+    b.disabled = true;
+    b.lastChild.textContent = 'Buscando dónde estás…';
+    try {
+      const p = await posicionActual({ timeout: 20000, fresca: true });
+      await guardarUbi({ lat: Math.round(p.lat * 1e6) / 1e6, lon: Math.round(p.lon * 1e6) / 1e6, precision: Math.round(p.acc) });
+      await usarPosicion(p);
+      pintarUbi();
+      toast(p.acc > 150 ? `Ubicación guardada, pero con poca precisión (±${Math.round(p.acc)} m). Si puedes, repítelo junto a una ventana.` : 'Ubicación guardada', { ms: p.acc > 150 ? 6000 : 2600 });
+    } catch (x) {
+      $('#ht-ubi-err').textContent = x.message;
+    } finally {
+      b.disabled = false;
+      b.lastChild.textContent = 'Estoy aquí: guardar esta ubicación';
+    }
+  });
+  $('[data-ubi-pegar]').addEventListener('click', async () => {
+    const c = parseCoords($('#ht-coords').value);
+    $('#ht-ubi-err').textContent = c ? '' : 'No reconozco esas coordenadas. Deben parecerse a 41.40338, 2.17403.';
+    if (!c) return;
+    await guardarUbi(c);
+    $('#ht-coords').value = '';
+    usarPosicion();
+    toast('Ubicación guardada');
+  });
+  $('[data-ubi-quitar]').addEventListener('click', async () => {
+    await guardarUbi(null);
+    usarPosicion();
+  });
 }

@@ -18,6 +18,15 @@ const PATHS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14.6-4.4M4 4v4h4M4 13a8 8 0 0 0 14.6 4.4M20 20v-4h-4"/>',
+  pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  locate: '<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>',
+  chevron: '<path d="M6 9l6 6 6-6"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  swap: '<path d="M7 4L3.5 7.5 7 11M3.5 7.5H17M17 13l3.5 3.5L17 20M20.5 16.5H7"/>',
+  note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+  task: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
 };
 
 export function icon(name, size = 20, extra = '') {
@@ -50,6 +59,56 @@ export function fmtDateTime(iso) {
   return `${d.getDate()} ${MESES[d.getMonth()]}${y}, ${hm}`;
 }
 
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+/** Fecha local como 'AAAA-MM-DD' (nunca toISOString, que va en UTC). */
+export const toISODate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const hoyISO = () => toISODate(new Date());
+export const ahoraHM = () => {
+  const d = new Date();
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+/** 'AAAA-MM-DD' → Date a medianoche local. */
+export function parseISODate(s) {
+  const [y, m, d] = String(s).split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+/** «18 dic» · «18 dic 2025» si no es de este año. */
+export function fmtFecha(s) {
+  if (!s) return '';
+  const d = parseISODate(s);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear() === new Date().getFullYear() ? '' : ` ${d.getFullYear()}`;
+  return `${d.getDate()} ${MESES[d.getMonth()]}${y}`;
+}
+/** «Jueves, 18 dic 2026» */
+export function fmtFechaLarga(s) {
+  const d = parseISODate(s);
+  const dia = DIAS[d.getDay()];
+  return `${dia[0].toUpperCase()}${dia.slice(1)}, ${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`;
+}
+/** Días desde hoy: negativo = pasado. */
+export const diasDesdeHoy = (s) => Math.round((parseISODate(s) - parseISODate(hoyISO())) / 86400000);
+/** Hora local 'HH:MM' de una marca de tiempo ISO. */
+export function fmtHora(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function fmtDistancia(m) {
+  if (m == null) return '';
+  if (m < 1000) return `${Math.max(10, Math.round(m / 10) * 10)} m`;
+  return `${(m / 1000).toLocaleString('es-ES', { maximumFractionDigits: m < 10000 ? 1 : 0 })} km`;
+}
+
+/** «Marta Soler» → «MS» */
+export function iniciales(nombre) {
+  const p = String(nombre || '?').trim().split(/\s+/).filter(Boolean);
+  return ((p[0]?.[0] || '?') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
+}
+
+export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
 export function fmtBytes(n) {
   if (n == null) return '—';
   if (n < 1024 * 1024) return `${(n / 1024).toLocaleString('es-ES', { maximumFractionDigits: 0 })} KB`;
@@ -68,6 +127,8 @@ export function toast(msg, { kind = 'info', ms = 2600 } = {}) {
     box.setAttribute('aria-live', 'polite');
     document.body.append(box);
   }
+  // Como mucho dos avisos a la vez: el más antiguo deja sitio al nuevo.
+  while (box.children.length >= 2) box.firstElementChild.remove();
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.textContent = msg;
@@ -111,4 +172,64 @@ export function bindAutosave(input, statusEl, save) {
   input.addEventListener('input', () => saver.schedule(input.value.trim()));
   input.addEventListener('blur', () => saver.flush());
   return saver;
+}
+
+/** Pregunta de confirmación propia (sin window.confirm). Resuelve true si se acepta. */
+export function confirmar({ titulo, texto, si = 'Sí', no = 'Cancelar', peligro = false }) {
+  return new Promise((resolve) => {
+    const d = dialog(
+      'dlg-confirmar',
+      `<div class="dlg-body confirm">
+        <h2>${esc(titulo)}</h2>
+        ${texto ? `<p>${esc(texto)}</p>` : ''}
+        <div class="row-btns">
+          <button class="btn ${peligro ? 'danger' : 'primary'}" data-si>${esc(si)}</button>
+          <button class="btn ghost" data-close>${esc(no)}</button>
+        </div>
+      </div>`,
+    );
+    let ok = false;
+    d.querySelector('[data-si]').addEventListener('click', () => {
+      ok = true;
+      d.close();
+    });
+    d.addEventListener('close', () => resolve(ok));
+  });
+}
+
+/** ¿Hay un campo de texto con el foco dentro de este elemento? (para no repintar encima del usuario) */
+export function escribiendoEn(el) {
+  const a = document.activeElement;
+  return !!(a && el?.contains(a) && (a.matches('textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=button])') || a.isContentEditable));
+}
+
+/**
+ * Mantiene un contenedor al día con los datos: lo repinta cuando cambian, salvo mientras el usuario
+ * escribe dentro (entonces espera a que salga del campo). Devuelve una función para dejar de escuchar.
+ */
+export function vivo(el, pintar, subscribe) {
+  let pendiente = false;
+  const repintar = () => {
+    if (!el.isConnected) return;
+    if (escribiendoEn(el)) {
+      pendiente = true;
+      return;
+    }
+    pendiente = false;
+    const scrolls = [...el.querySelectorAll('[data-scroll]')].map((s) => [s.dataset.scroll, s.scrollTop]);
+    pintar(el);
+    scrolls.forEach(([k, top]) => {
+      const s = el.querySelector(`[data-scroll="${k}"]`);
+      if (s) s.scrollTop = top;
+    });
+  };
+  const onOut = () => setTimeout(() => pendiente && repintar(), 0);
+  el.addEventListener('focusout', onOut);
+  const unsub = subscribe((d) => {
+    if (d.id || d.remote || d.ui || d.meta === 'contexto') repintar();
+  });
+  return () => {
+    unsub();
+    el.removeEventListener('focusout', onOut);
+  };
 }

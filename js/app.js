@@ -1,20 +1,24 @@
 // Arranque de BCN Radar: estructura (menú lateral en escritorio, cabecera con pestañas en móvil),
-// navegación entre las 5 pestañas, indicador de sincronización y service worker.
+// barra del hotel en contexto, navegación entre las 5 pestañas, indicador de sincronización y service worker.
 
 import { initStore, subscribe, syncStatus, getMeta, requestPersistence } from './core/store.js';
+import { tareasPendientes } from './core/consultas.js';
 import { flushAll } from './core/autosave.js';
-import { esc, icon, logo, fmtDateTime } from './ui.js';
+import { esc, icon, logo, fmtDateTime, vivo } from './ui.js';
 import { initTheme } from './theme.js';
 import { syncLabel, syncShort } from './sync-label.js';
+import { initContexto, renderCtxBar, hotelActualId } from './contexto.js';
 import { renderHoteles } from './views/hoteles.js';
+import { renderPersonas } from './views/personas.js';
+import { renderInteracciones, openNuevaInteraccion } from './views/interacciones.js';
 import { renderVacia } from './views/vacias.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
 
 // Las cinco pestañas: decisión funcional cerrada.
 const TABS = [
   { id: 'hoteles', label: 'Hoteles', icon: 'hotel', render: renderHoteles },
-  { id: 'personas', label: 'Personas', icon: 'people', render: (el) => renderVacia(el, 'personas') },
-  { id: 'interacciones', label: 'Interacciones', icon: 'chat', render: (el) => renderVacia(el, 'interacciones') },
+  { id: 'personas', label: 'Personas', icon: 'people', render: renderPersonas },
+  { id: 'interacciones', label: 'Interacciones', icon: 'chat', render: renderInteracciones },
   { id: 'agenda', label: 'Agenda', icon: 'calendar', render: (el) => renderVacia(el, 'agenda') },
   { id: 'indicadores', label: 'Indicadores', icon: 'chart', render: (el) => renderVacia(el, 'indicadores') },
 ];
@@ -32,7 +36,9 @@ const lastTab = () => {
 
 function shell() {
   const links = (withIcon) =>
-    TABS.map((t) => `<a href="#${t.id}" data-tab="${t.id}">${withIcon ? icon(t.icon) : ''}<span>${t.label}</span></a>`).join('');
+    TABS.map(
+      (t) => `<a href="#${t.id}" data-tab="${t.id}">${withIcon ? icon(t.icon) : ''}<span>${t.label}</span><span class="badge" data-badge="${t.id}" hidden></span></a>`,
+    ).join('');
 
   app.innerHTML = `
     <aside class="side">
@@ -49,7 +55,11 @@ function shell() {
       </div>
       <nav class="nav-h" aria-label="Secciones">${links(false)}</nav>
     </header>
-    <main id="view" class="view" tabindex="-1"></main>
+    <main class="main">
+      <nav class="ctx" id="ctx" aria-label="Hotel" hidden></nav>
+      <div id="view" class="view" tabindex="-1"></div>
+    </main>
+    <button class="fab" data-action="nueva-int" aria-label="Nueva interacción">${icon('plus', 22)}<span>Interacción</span></button>
     <div class="banner" id="update" role="status" hidden>
       <span>Hay una versión nueva de BCN Radar.</span>
       <button class="btn primary" id="update-btn">${icon('refresh', 18)}Actualizar</button>
@@ -59,6 +69,7 @@ function shell() {
   app.addEventListener('click', (e) => {
     const a = e.target.closest('[data-action]');
     if (a?.dataset.action === 'ajustes') openAjustes();
+    if (a?.dataset.action === 'nueva-int') openNuevaInteraccion();
   });
 }
 
@@ -81,6 +92,27 @@ function renderSync() {
   document.getElementById('me').setAttribute('aria-label', `${author}. Datos y ajustes`);
 }
 
+/** Contador de tareas pendientes (del hotel en contexto) junto a «Interacciones». */
+function renderBadges() {
+  const n = tareasPendientes(hotelActualId()).length;
+  document.querySelectorAll('[data-badge="interacciones"]').forEach((b) => {
+    b.hidden = !n;
+    b.textContent = n || '';
+    b.setAttribute('aria-label', `${n} pendientes`);
+  });
+}
+
+function currentTab() {
+  return TABS.find((t) => t.id === current) || TABS[0];
+}
+
+function renderView() {
+  const view = document.getElementById('view');
+  // Cada vista pone sus propios manejadores.
+  view.onclick = view.onchange = view.oninput = view.onsubmit = null;
+  currentTab().render(view);
+}
+
 function route() {
   const wanted = location.hash.slice(1);
   const tab = TABS.find((t) => t.id === wanted) || TABS.find((t) => t.id === lastTab()) || TABS[0];
@@ -96,9 +128,7 @@ function route() {
     if (a.dataset.tab === tab.id) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  const view = document.getElementById('view');
-  view.onclick = null; // cada vista pone sus propios manejadores
-  tab.render(view);
+  renderView();
   document.title = `${tab.label} · BCN Radar`;
   if (changed) {
     document.querySelector(`.nav-h [data-tab="${tab.id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -158,13 +188,25 @@ async function boot() {
     return;
   }
   shell();
+  const ctxEl = document.getElementById('ctx');
   route();
   renderSync();
+  renderBadges();
+  renderCtxBar(ctxEl);
   addEventListener('hashchange', route);
   subscribe((d) => {
     renderSync();
-    if (d.id || d.remote) route();
+    if (d.id || d.remote || d.ui || d.meta === 'contexto') {
+      renderBadges();
+      renderCtxBar(ctxEl);
+    }
   });
+  // La vista se repinta con cada cambio, pero nunca mientras escribes en ella.
+  vivo(document.getElementById('view'), renderView, subscribe);
+  // Escritorio ↔ móvil: algunas vistas cambian de forma (columnas o diálogos).
+  matchMedia('(min-width: 900px)').addEventListener('change', renderView);
+  matchMedia('(min-width: 1280px)').addEventListener('change', renderView);
+  initContexto();
   if (!getMeta('author')) openBienvenida();
   requestPersistence();
   registerSW();

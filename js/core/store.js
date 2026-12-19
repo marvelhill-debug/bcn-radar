@@ -41,6 +41,7 @@ export async function initStore() {
 }
 
 async function reload() {
+  version++;
   const [recs, metas] = await Promise.all([getAll('records'), getAll('meta')]);
   records.clear();
   recs.forEach((r) => records.set(r.id, r));
@@ -58,12 +59,23 @@ async function ensureDevice() {
 
 // ── Avisos de cambio ────────────────────────────────────────────────────────
 
+let version = 0;
+
 export function subscribe(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
 function emit(detail = {}) {
+  if (!detail.meta && !detail.ui) version++;
   listeners.forEach((fn) => fn(detail));
+}
+
+/** Cambia cada vez que cambia algún registro: sirve para cachear consultas. */
+export const dataVersion = () => version;
+
+/** Avisa de un cambio que no es de datos (por ejemplo, la ubicación) para que la pantalla se repinte. */
+export function notify(detail = {}) {
+  emit({ ui: true, ...detail });
 }
 function notifyOthers() {
   channel?.postMessage('change');

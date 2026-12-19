@@ -1,0 +1,252 @@
+// Pestaña Personas: directorio con el hotel y el puesto actuales y el histórico de cambios.
+// El hotel de cada persona vive en sus asignaciones (desde/hasta): cambiar de hotel cierra la
+// asignación actual y abre otra, así nunca se pierde por dónde ha pasado.
+
+import { get, save, remove, subscribe } from '../core/store.js';
+import { personasDe, asignacionActual, asignacionesDe, interaccionesDe, tareasDeResponsable } from '../core/consultas.js';
+import { hotelActual, hotelActualId } from '../contexto.js';
+import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural } from '../ui.js';
+import { avatar, puestoDe, opcionesHotel, filaTarea, clicTarea } from './comun.js';
+import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
+
+export function renderPersonas(el) {
+  const ctx = hotelActual();
+  const personas = personasDe(ctx?.id || null);
+  el.innerHTML = `
+    <div class="view-head">
+      <h1>Personas</h1>
+      <span class="sub">${personas.length ? plural(personas.length, 'persona', 'personas') : ''}${ctx ? ` · ${esc(ctx.data.nombre)}` : ''}</span>
+      <button class="btn ghost sm head-action" data-per-nueva>${icon('plus', 18)}Añadir persona</button>
+    </div>
+    ${
+      personas.length
+        ? `<div class="per-list">${personas.map((p) => filaPersona(p, { conHotel: !ctx })).join('')}</div>`
+        : `<section class="empty">${icon('people', 32)}<p>${ctx ? `Nadie en ${esc(ctx.data.nombre)} todavía.` : 'Aún no hay personas.'} Añade a las personas con las que trabajas: su puesto, su hotel y, si cambian de hotel, el histórico.</p>
+            <button class="btn primary" data-per-nueva>${icon('plus', 18)}Añadir persona</button></section>`
+    }`;
+  el.onclick = (e) => {
+    if (e.target.closest('[data-per-nueva]')) return openNuevaPersona();
+    const r = e.target.closest('[data-per]');
+    if (r) openPersona(r.dataset.per);
+  };
+}
+
+function filaPersona(p, { conHotel }) {
+  const a = asignacionActual(p.id);
+  const ultima = interaccionesDe({ personaId: p.id })[0];
+  const pend = tareasDeResponsable(p.id).length;
+  const linea = [puestoDe(p.id), conHotel ? get(a?.data.hotelId)?.data.nombre || 'Sin hotel' : null].filter(Boolean).join(' · ');
+  return `<button class="per-row" data-per="${esc(p.id)}">
+    ${avatar(p.data.nombre)}
+    <span class="per-main"><span class="nm">${esc(p.data.nombre)}</span>${linea ? `<span class="m">${esc(linea)}</span>` : ''}</span>
+    <span class="per-side">
+      ${pend ? `<span class="st open">${plural(pend, 'pendiente', 'pendientes')}</span>` : ''}
+      ${ultima ? `<span class="m">${esc(fmtFecha(ultima.data.fecha))}</span>` : ''}
+    </span>
+  </button>`;
+}
+
+// ── Alta ────────────────────────────────────────────────────────────────────
+
+const camposPuesto = (v = {}) => `
+  <div class="two">
+    <div class="field"><label for="pp-puesto">Puesto</label><input id="pp-puesto" class="input" value="${esc(v.puesto)}" autocomplete="off" placeholder="Jefa de recepción"></div>
+    <div class="field"><label for="pp-dep">Departamento</label><input id="pp-dep" class="input" value="${esc(v.departamento)}" autocomplete="off" placeholder="Recepción"></div>
+  </div>`;
+
+export function openNuevaPersona({ hotelId = hotelActualId() } = {}) {
+  const d = dialog(
+    'dlg-nueva-per',
+    `<div class="dlg-head">
+      <h2>Nueva persona</h2>
+      <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
+    </div>
+    <form class="dlg-body" novalidate>
+      <div class="field"><label for="pp-nombre">Nombre y apellidos</label><input id="pp-nombre" class="input" autocomplete="off" required></div>
+      <div class="field"><label for="pp-hotel">Hotel</label><select id="pp-hotel" class="input">${opcionesHotel(hotelId, { vacia: 'Sin hotel' })}</select></div>
+      ${camposPuesto()}
+      <div class="field"><label for="pp-desde">En este hotel y puesto desde</label><input id="pp-desde" class="input" type="date" value="${hoyISO()}"></div>
+      <div class="field"><label for="pp-contacto">Contacto <span class="opt">(opcional)</span></label><input id="pp-contacto" class="input" autocomplete="off" placeholder="Teléfono o correo"></div>
+      <p class="error" id="pp-err" role="alert"></p>
+      <button class="btn primary" type="submit">Añadir persona</button>
+    </form>`,
+  );
+  const $ = (s) => d.querySelector(s);
+  d.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nombre = $('#pp-nombre').value.trim().replace(/\s+/g, ' ');
+    if (!nombre) {
+      $('#pp-err').textContent = 'Falta el nombre.';
+      return;
+    }
+    const repetida = personasDe(null).find((p) => p.data.nombre.localeCompare(nombre, 'es', { sensitivity: 'base' }) === 0);
+    if (repetida && !$('#pp-err').dataset.avisado) {
+      $('#pp-err').textContent = `Ya tienes a ${repetida.data.nombre}. Si es otra persona con el mismo nombre, pulsa otra vez «Añadir persona».`;
+      $('#pp-err').dataset.avisado = '1';
+      return;
+    }
+    const p = await save('persona', null, { nombre, contacto: $('#pp-contacto').value.trim(), contexto: '' });
+    if ($('#pp-hotel').value) {
+      await save('asignacion', null, {
+        personaId: p.id,
+        hotelId: $('#pp-hotel').value,
+        puesto: $('#pp-puesto').value.trim(),
+        departamento: $('#pp-dep').value.trim(),
+        desde: $('#pp-desde').value || hoyISO(),
+        hasta: '',
+      });
+    }
+    d.close();
+    toast("Persona añadida");
+  });
+  $('#pp-nombre').focus();
+}
+
+// ── Ficha ───────────────────────────────────────────────────────────────────
+
+export function openPersona(id) {
+  const p = get(id);
+  if (!p) return;
+  const d = dialog(
+    'dlg-per',
+    `<div class="dlg-head">
+      ${avatar(p.data.nombre)}
+      <h2 id="per-titulo">${esc(p.data.nombre)}</h2>
+      <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
+    </div>
+    <div class="dlg-body">
+      <div class="field"><label for="pf-nombre">Nombre y apellidos</label><input id="pf-nombre" class="input" value="${esc(p.data.nombre)}" autocomplete="off"><span class="saved" id="pf-nombre-st" aria-live="polite"></span></div>
+      <div class="field"><label for="pf-contacto">Contacto</label><input id="pf-contacto" class="input" value="${esc(p.data.contacto)}" autocomplete="off" placeholder="Teléfono o correo"><span class="saved" id="pf-contacto-st" aria-live="polite"></span></div>
+      <div class="field"><label for="pf-contexto">Contexto</label><textarea id="pf-contexto" class="input area" rows="3" placeholder="Lo que conviene recordar de esta persona">${esc(p.data.contexto)}</textarea><span class="saved" id="pf-contexto-st" aria-live="polite"></span></div>
+      <div id="pf-vivo"></div>
+      <div class="row-btns"><button class="btn ghost sm danger-txt" data-borrar>${icon('trash', 16)}Borrar persona</button></div>
+    </div>`,
+  );
+  const $ = (s) => d.querySelector(s);
+  const campo = (k) =>
+    bindAutosave($(`#pf-${k}`), $(`#pf-${k}-st`), async (v) => {
+      if (k === 'nombre' && !v) return;
+      await save('persona', id, { ...get(id).data, [k]: v });
+      if (k === 'nombre') $('#per-titulo').textContent = v;
+    });
+  ['nombre', 'contacto', 'contexto'].forEach(campo);
+
+  const vivoEl = $('#pf-vivo');
+  const pintar = () => pintarFichaViva(vivoEl, id);
+  pintar();
+  const stop = vivo(vivoEl, pintar, subscribe);
+  d.addEventListener('close', stop);
+  d.addEventListener('click', async (e) => {
+    if (clicTarea(e, { abrirInteraccion: (x) => (d.close(), abrirInteraccion(x)) })) return;
+    const it = e.target.closest('[data-int]');
+    if (it) {
+      d.close();
+      abrirInteraccion(it.dataset.int);
+      return;
+    }
+    if (e.target.closest('[data-cambiar]')) return openCambioHotel(id);
+    if (e.target.closest('[data-nueva-int]')) {
+      d.close();
+      openNuevaInteraccion({ hotelId: asignacionActual(id)?.data.hotelId || hotelActualId(), personaId: id });
+      return;
+    }
+    if (e.target.closest('[data-salida]')) {
+      const a = asignacionActual(id);
+      if (a && (await confirmar({ titulo: `¿${get(id).data.nombre} ya no está en ${get(a.data.hotelId)?.data.nombre || 'el hotel'}?`, texto: 'Se cierra su puesto actual con fecha de hoy. El histórico se conserva.', si: 'Sí, ya no está' }))) {
+        await save('asignacion', a.id, { ...a.data, hasta: hoyISO() });
+        toast('Puesto cerrado');
+      }
+      return;
+    }
+    if (e.target.closest('[data-borrar]')) {
+      const n = interaccionesDe({ personaId: id }).length;
+      const ok = await confirmar({
+        titulo: `¿Borrar a ${get(id).data.nombre}?`,
+        texto: `Se borra de Personas con su histórico de puestos.${n ? ` Sus ${n} interacciones se conservan, pero aparecerá como «Persona eliminada».` : ''}`,
+        si: 'Borrar',
+        peligro: true,
+      });
+      if (!ok) return;
+      for (const a of asignacionesDe(id)) await remove(a.id);
+      await remove(id);
+      d.close();
+      toast('Persona borrada');
+    }
+  });
+}
+
+function pintarFichaViva(el, id) {
+  if (!get(id)) return;
+  const actual = asignacionActual(id);
+  const historial = asignacionesDe(id).filter((a) => a.id !== actual?.id);
+  const ints = interaccionesDe({ personaId: id });
+  const tareas = tareasDeResponsable(id);
+  const periodo = (a) => `${a.data.desde ? `desde ${fmtFecha(a.data.desde)}` : ''}${a.data.hasta ? ` hasta ${fmtFecha(a.data.hasta)}` : ''}`.trim();
+  el.innerHTML = `
+    <section class="block">
+      <h3>Hotel y puesto</h3>
+      ${
+        actual
+          ? `<div class="puesto"><strong>${esc(get(actual.data.hotelId)?.data.nombre || 'Hotel eliminado')}</strong>
+               <span>${esc([actual.data.puesto, actual.data.departamento].filter(Boolean).join(' · ') || 'Sin puesto')}</span>
+               <span class="m">${esc(periodo(actual))}</span></div>`
+          : '<p class="hint">Ahora mismo no está en ningún hotel.</p>'
+      }
+      <div class="row-btns">
+        <button class="btn ghost sm" data-cambiar>${icon('swap', 16)}${actual ? 'Cambiar de hotel o puesto' : 'Asignar a un hotel'}</button>
+        ${actual ? '<button class="btn ghost sm" data-salida>Ya no está</button>' : ''}
+      </div>
+      ${
+        historial.length
+          ? `<div class="historial"><h4>Antes</h4>${historial
+              .map((a) => `<div class="hist-row"><span>${esc(get(a.data.hotelId)?.data.nombre || 'Hotel eliminado')} · ${esc([a.data.puesto, a.data.departamento].filter(Boolean).join(' · ') || 'Sin puesto')}</span><span class="m">${esc(periodo(a))}</span></div>`)
+              .join('')}</div>`
+          : ''
+      }
+    </section>
+    ${tareas.length ? `<section class="block"><h3>Pendiente a su cargo · ${tareas.length}</h3>${tareas.map((t) => filaTarea(t, { conHotel: true })).join('')}</section>` : ''}
+    <section class="block">
+      <div class="sec-head"><h3>Interacciones${ints.length ? ` · ${ints.length}` : ''}</h3><button class="link-btn" data-nueva-int>${icon('plus', 16)}Nueva</button></div>
+      ${
+        ints.length
+          ? ints
+              .slice(0, 8)
+              .map((i) => `<button class="mini-int" data-int="${esc(i.id)}"><span>${esc(fmtFecha(i.data.fecha))} · ${esc(i.data.tipo || '')}</span><strong>${esc(i.data.titulo || get(i.data.hotelId)?.data.nombre || '')}</strong></button>`)
+              .join('')
+          : '<p class="hint">Todavía sin interacciones.</p>'
+      }
+    </section>`;
+}
+
+/** Cambio de hotel o de puesto: cierra la asignación actual y abre otra. */
+function openCambioHotel(personaId) {
+  const actual = asignacionActual(personaId);
+  const d = dialog(
+    'dlg-cambio',
+    `<div class="dlg-head">
+      <h2>${actual ? 'Cambio de hotel o puesto' : 'Asignar a un hotel'}</h2>
+      <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
+    </div>
+    <form class="dlg-body" novalidate>
+      <div class="field"><label for="pp-hotel">Hotel</label><select id="pp-hotel" class="input">${opcionesHotel(actual?.data.hotelId || hotelActualId(), { vacia: 'Elige el hotel' })}</select></div>
+      ${camposPuesto(actual?.data)}
+      <div class="field"><label for="pp-desde">Desde</label><input id="pp-desde" class="input" type="date" value="${hoyISO()}"></div>
+      ${actual ? `<p class="hint">El puesto anterior se cierra con esta fecha y queda en el histórico.</p>` : ''}
+      <p class="error" id="pp-err" role="alert"></p>
+      <button class="btn primary" type="submit">Guardar cambio</button>
+    </form>`,
+  );
+  const $ = (s) => d.querySelector(s);
+  d.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const hotelId = $('#pp-hotel').value;
+    const desde = $('#pp-desde').value || hoyISO();
+    const err = !hotelId ? 'Elige el hotel.' : actual?.data.desde && desde < actual.data.desde ? `La fecha no puede ser anterior al inicio del puesto actual (${fmtFecha(actual.data.desde)}).` : '';
+    $('#pp-err').textContent = err;
+    if (err) return;
+    if (actual) await save('asignacion', actual.id, { ...actual.data, hasta: desde });
+    await save('asignacion', null, { personaId, hotelId, puesto: $('#pp-puesto').value.trim(), departamento: $('#pp-dep').value.trim(), desde, hasta: '' });
+    d.close();
+    toast('Cambio guardado');
+  });
+}

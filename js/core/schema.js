@@ -26,17 +26,20 @@ export const TYPES = {
 };
 
 // Campos previstos por entidad (referencia para las fases 1 a 3).
-//  hotel        codigo, nombre, marca, zona, foco, keyUser, contexto
-//  persona      nombre, contacto, contexto
+//  hotel        codigo, nombre, marca, foco, contexto, ubicacion {lat, lon}
+//  persona      nombre, contacto, contexto   (el hotel y el puesto van en asignacion)
 //  asignacion   personaId, hotelId, puesto, departamento, desde, hasta (vacío = actual)
-//  interaccion  fecha, hora, hotelId, personaIds[], tipo, registradoPor
-//  nota         interaccionId, texto, registradoPor, fechaRegistro
-//  tarea        interaccionId, descripcion, registradoPor, fechaRegistro, responsable,
-//               fechaPrevista, estado ('pendiente' | 'completada'), fechaFin
+//  interaccion  fecha, hora, hotelId, personaIds[], tipo, titulo, registradoPor
+//  nota         interaccionId, texto, registradoPor   (la fecha de registro es createdAt)
+//  tarea        interaccionId, descripcion, registradoPor, responsable (texto), responsableId
+//               (si es alguien de Personas), fechaPrevista, estado ('pendiente' | 'completada'), fechaFin
 //  evento       titulo, fecha, hora, horaFin, ubicacion, hotelId, personaIds[]
 //  indicador    hotelId, indicador, periodo ('AAAA-MM'), valor, fechaCorte, cierre (bool),
 //               importacionId, historial[] (valores anteriores del mismo mes)
 //  importacion  archivo, fecha, tipo ('excel' | 'json'), resultado, dispositivo
+
+// Tipos de interacción (el primero es el que se propone por defecto al crear una).
+export const TIPOS_INTERACCION = ['Visita', 'Reunión', 'One-to-one', 'Llamada', 'Videollamada', 'Briefing', 'Otro'];
 
 // Indicadores de RR. HH. Siempre mensuales: el dato puede ser provisional
 // (acumulado a la fecha de corte) o de cierre de mes.
