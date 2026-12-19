@@ -60,33 +60,34 @@ function watchErrors(page, bag) {
     if (foco) await page.check('#ht-foco');
     await page.click('#dlg-hotel button[type=submit]');
   };
-  await alta('x', 'Hotel Malo', '', false);
-  ok((await page.textContent('#ht-err')).includes('de 2 a 6'), 'Código no válido: avisa y no lo crea');
+  await alta('AB1', 'Hotel Malo', '', false);
+  ok((await page.textContent('#ht-err')).includes('solo cifras'), 'Código con letras: avisa y no lo crea');
   await page.click('#dlg-hotel [data-close]');
-  await alta('ha1', 'Hotel Alfa', 'Marca Uno', false);
+  await alta('0101', 'Hotel Alfa', 'Marca Uno', false);
   await page.waitForSelector('#dlg-hotel', { state: 'detached' });
-  await alta('HB2', 'Hotel Beta', '', true);
+  await alta('202', 'Hotel Beta', '', true);
   await page.waitForSelector('#dlg-hotel', { state: 'detached' });
-  await alta('HC3', 'Hotel Gamma', 'Marca Dos', false);
+  await alta('303', 'Hotel Gamma', 'Marca Dos', false);
   await page.waitForSelector('#dlg-hotel', { state: 'detached' });
-  await alta('HA1', 'Hotel Repetido', '', false);
-  ok((await page.textContent('#ht-err')).includes('Ya tienes un hotel con el código HA1'), 'Código repetido: avisa y no lo duplica');
+  await alta('101', 'Hotel Repetido', '', false);
+  ok((await page.textContent('#ht-err')).includes('Ya tienes un hotel con el código 0101'), 'Mismo número con o sin ceros a la izquierda: avisa y no lo duplica');
   await page.click('#dlg-hotel [data-close]');
   ok((await page.locator('.hotel-card').count()) === 3, 'Tres hoteles dados de alta');
   const firstName = await page.locator('.hotel-card .name').first().textContent();
   ok(firstName === 'Hotel Beta', 'El hotel foco va primero');
   const ids = await page.evaluate(async () => (await import('./js/core/store.js')).list('hotel').map((h) => h.id).sort());
-  ok(ids.join(',') === 'hot_ha1,hot_hb2,hot_hc3', `El ID sale del código: ${ids.join(', ')}`);
+  ok(ids.join(',') === 'hot_101,hot_202,hot_303', `El ID sale del número de hotel: ${ids.join(', ')}`);
 
   // Edición con guardado automático
-  await page.click('[data-hotel="hot_ha1"]');
+  await page.click('[data-hotel="hot_101"]');
   await page.waitForSelector('#dlg-hotel[open]');
   await page.fill('#ht-nombre', '');
   ok((await page.textContent('#ht-err')).includes('no puede quedar vacío'), 'Nombre vacío: avisa y no guarda');
   await page.fill('#ht-nombre', 'Hotel Alfa Centro');
   await page.waitForFunction(() => document.querySelector('#ht-st')?.textContent === 'Guardado');
   await page.click('#dlg-hotel [data-close]');
-  ok((await page.locator('[data-hotel="hot_ha1"] .name').textContent()) === 'Hotel Alfa Centro', 'Edición guardada automáticamente');
+  ok((await page.locator('[data-hotel="hot_101"] .name').textContent()) === 'Hotel Alfa Centro', 'Edición guardada automáticamente');
+  ok((await page.locator('[data-hotel="hot_101"] .code').textContent()) === '0101', 'El código se muestra tal como se escribió');
   await shot(page, 'escritorio-claro-hoteles');
 
   // Ajustes: autoguardado del nombre del dispositivo y tema

@@ -3,8 +3,7 @@
 // La ficha completa (contexto, personas, interacciones, agenda e indicadores) llega en la fase 1.
 
 import { list, get, save } from '../core/store.js';
-import { codeId } from '../core/ids.js';
-import { CODIGO_HOTEL } from '../core/schema.js';
+import { CODIGO_HOTEL, hotelId } from '../core/schema.js';
 import { esc, icon, dialog, autosaveStatus } from '../ui.js';
 
 const byFocoThenName = (a, b) =>
@@ -40,7 +39,7 @@ export function renderHoteles(el) {
           <p class="hint">Toca un hotel para corregir sus datos. La ficha completa llega en la fase 1.</p>`
         : `<section class="empty">
             ${icon('hotel', 32)}
-            <p>Todavía no hay hoteles. Da de alta los que sigues, cada uno con su código: el código lo identifica en todos tus dispositivos y en el Excel.</p>
+            <p>Todavía no hay hoteles. Da de alta los que sigues, cada uno con su número de código de hotel: ese número lo identifica en todos tus dispositivos y en el Excel.</p>
             <button class="btn primary" data-hotel-new>${icon('plus', 18)}Añadir el primero</button>
           </section>`
     }`;
@@ -82,9 +81,9 @@ function openNuevoHotel() {
     </div>
     <form class="dlg-body" novalidate>
       <div class="field">
-        <label for="ht-codigo">Código</label>
-        <input id="ht-codigo" class="input code-input" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-        <small class="hint">De 2 a 6 letras o números, por ejemplo HBC1. Es único y no se puede cambiar después.</small>
+        <label for="ht-codigo">Código de hotel</label>
+        <input id="ht-codigo" class="input code-input" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false" required>
+        <small class="hint">El número de código del hotel, solo cifras. Es único y no se puede cambiar después.</small>
       </div>
       ${campos()}
       <p class="error" id="ht-err" role="alert"></p>
@@ -93,18 +92,18 @@ function openNuevoHotel() {
   );
   const codigo = d.querySelector('#ht-codigo');
   codigo.addEventListener('input', () => {
-    codigo.value = codigo.value.toUpperCase().replace(/\s/g, '');
+    codigo.value = codigo.value.replace(/\s/g, '');
   });
   d.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const err = d.querySelector('#ht-err');
-    const cod = codigo.value.trim().toUpperCase();
+    const cod = codigo.value.trim();
     const data = { codigo: cod, ...leer(d) };
-    const id = codeId('hot', cod);
+    const id = hotelId(cod);
     const problema = !CODIGO_HOTEL.test(cod)
-      ? 'El código tiene que tener de 2 a 6 letras o números, sin espacios.'
+      ? 'El código de hotel tiene que ser un número, solo cifras.'
       : get(id)
-        ? `Ya tienes un hotel con el código ${cod}.`
+        ? `Ya tienes un hotel con el código ${get(id).data.codigo}.`
         : !data.nombre
           ? 'Falta el nombre del hotel.'
           : '';
@@ -127,7 +126,7 @@ function openHotel(id) {
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="dlg-body">
-      <p class="meta-line">Código <span class="code">${esc(h.data.codigo)}</span></p>
+      <p class="meta-line">Código de hotel <span class="code">${esc(h.data.codigo)}</span></p>
       ${campos(h.data)}
       <p class="error" id="ht-err" role="alert"></p>
       <span class="saved" id="ht-st" aria-live="polite"></span>

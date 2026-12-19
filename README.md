@@ -79,7 +79,7 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 
 | Entidad | Contenido |
 |---|---|
-| `hotel` | código, nombre, marca, foco, key user, contexto. Su ID sale del código (`hot_<código>`) |
+| `hotel` | código de hotel (número), nombre, marca, foco, key user, contexto. Su ID sale del número sin ceros a la izquierda (`hot_<número>`) |
 | `persona` | nombre, contacto, contexto |
 | `asignacion` | persona ↔ hotel con puesto, departamento y fechas: histórico de cambios de hotel |
 | `interaccion` | fecha, hotel, personas vinculadas, tipo, quién la registra |
@@ -103,7 +103,7 @@ un archivo de otro dispositivo (fase 2):
 
 Los borrados se guardan como marca de borrado para que también viajen. Antes de cualquier importación que
 modifique datos existentes se hace una **copia de seguridad automática**. El ID de cada hotel sale de su
-código, así que el mismo hotel dado de alta en dos dispositivos, o cargado desde Excel, nunca se duplica.
+número de código de hotel, así que el mismo hotel dado de alta en dos dispositivos, o cargado desde Excel, nunca se duplica.
 
 ## Pruebas
 

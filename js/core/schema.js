@@ -9,6 +9,8 @@
 //         └─< indicador                        (un valor por hotel · indicador · mes)
 //  importacion                                 (registro de cada carga de Excel o JSON)
 
+import { codeId } from './ids.js';
+
 export const SCHEMA_VERSION = 1;
 
 export const TYPES = {
@@ -53,6 +55,9 @@ export const INDICADORES = [
 ];
 
 // Los hoteles no están en el código: se dan de alta en la pestaña Hoteles (y, desde la fase 3,
-// también desde Excel). Su ID se deriva del código del hotel (hot_<código>), de modo que el mismo
-// hotel creado en dos dispositivos, o cargado desde Excel, es siempre el mismo registro.
-export const CODIGO_HOTEL = /^[A-Z0-9]{2,6}$/;
+// también desde Excel). Cada hotel se identifica por su número de código de hotel, solo cifras.
+// El ID se deriva de ese número sin ceros a la izquierda (hot_<número>): así «0123» tecleado en la app
+// y 123 leído de una celda numérica de Excel son el mismo hotel, en cualquier dispositivo.
+export const CODIGO_HOTEL = /^\d{1,10}$/;
+
+export const hotelId = (codigo) => codeId('hot', String(codigo).trim().replace(/^0+(?=\d)/, ''));

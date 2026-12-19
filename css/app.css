@@ -212,7 +212,7 @@ a { color: var(--accent-text); }
 .error { font-size: 14px; color: var(--st-err); }
 .error:empty { display: none; }
 .meta-line { font-size: 14px; color: var(--muted); }
-.code-input { text-transform: uppercase; font-weight: 600; letter-spacing: .02em; }
+.code-input { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 form.dlg-body .btn.primary { justify-self: start; }
 .input {
   width: 100%; height: 44px; padding: 0 12px;
