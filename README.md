@@ -4,7 +4,7 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 0 · cimientos** (v0.1.0). Ver el plan más abajo.
+> Estado: **fase 0 · cimientos** (v0.1.1). Ver el plan más abajo.
 
 ## Probarla en local
 
@@ -90,7 +90,8 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 | `importacion` | archivo, fecha, tipo (Excel o JSON) y resultado |
 
 **Indicadores (mensuales):** rotación voluntaria e involuntaria, absentismo, bajas de larga duración,
-vacantes abiertas, tiempo medio de selección, cobertura interna, eNPS, coste social y desviación del coste social.
+vacantes abiertas, tiempo medio de selección, cobertura interna, eNPS, coste social y desviación del coste social
+(% frente a presupuesto: (real − presupuesto) ÷ presupuesto × 100; positivo = por encima del presupuesto).
 
 ### Control de versiones y conflictos
 

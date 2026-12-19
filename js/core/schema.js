@@ -50,8 +50,10 @@ export const INDICADORES = [
   { code: 'lead_time',        nombre: 'Tiempo medio de selección',  unidad: 'días', mejor: 'baja' },
   { code: 'cobertura_interna',nombre: 'Cobertura interna',          unidad: '%',    mejor: 'sube' },
   { code: 'enps',             nombre: 'eNPS',                       unidad: 'pts',  mejor: 'sube' },
-  { code: 'coste_social',     nombre: 'Coste social',               unidad: '€',    mejor: null },
-  { code: 'desviacion',       nombre: 'Desviación del coste social',unidad: '%',    mejor: 'baja' },
+  { code: 'coste_social',     nombre: 'Coste social',               unidad: '€',    mejor: null,
+    def: 'Coste social real del mes (acumulado a la fecha de corte o de cierre).' },
+  { code: 'desviacion',       nombre: 'Desviación del coste social',unidad: '%',    mejor: 'baja',
+    def: '(Coste social real − presupuesto) ÷ presupuesto × 100. Positivo: por encima del presupuesto; negativo: por debajo.' },
 ];
 
 // Los hoteles no están en el código: se dan de alta en la pestaña Hoteles (y, desde la fase 3,
