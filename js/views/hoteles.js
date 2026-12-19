@@ -11,6 +11,7 @@ import { hotelActual, elegirHotel, distanciaA, usarPosicion } from '../contexto.
 import { esc, icon, dialog, autosaveStatus, bindAutosave, toast, fmtFecha, fmtDistancia, plural } from '../ui.js';
 import { avatar, puestoDe, listaPendientes, clicTarea } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
+import { importarDesdeArchivo } from './sincronizar.js';
 import { openPersona, openNuevaPersona } from './personas.js';
 
 const distTexto = (h) => {
@@ -43,11 +44,15 @@ function renderRejilla(el) {
         : `<section class="empty">
             ${icon('hotel', 32)}
             <p>Todavía no hay hoteles. Da de alta los que sigues, cada uno con su número de código de hotel: ese número lo identifica en todos tus dispositivos y en el Excel.</p>
-            <button class="btn primary" data-hotel-new>${icon('plus', 18)}Añadir el primero</button>
+            <div class="row-btns">
+              <button class="btn primary" data-hotel-new>${icon('plus', 18)}Añadir el primero</button>
+              <button class="btn ghost" data-importar-datos>${icon('download', 18)}Traer los datos de otro dispositivo</button>
+            </div>
           </section>`
     }`;
   el.onclick = (e) => {
     if (e.target.closest('[data-hotel-new]')) return openNuevoHotel();
+    if (e.target.closest('[data-importar-datos]')) return importarDesdeArchivo();
     const card = e.target.closest('[data-hotel]');
     if (card) elegirHotel(card.dataset.hotel);
   };

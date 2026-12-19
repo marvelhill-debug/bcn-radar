@@ -1,14 +1,13 @@
 // Panel «Datos y ajustes»: sincronización, autor, dispositivo, tema y almacenamiento.
 // No es una pestaña: se abre desde el indicador de estado o desde el botón de ajustes.
 
-import { getMeta, setMeta, syncStatus, storageInfo, requestPersistence } from '../core/store.js';
-import { esc, icon, fmtDateTime, fmtBytes, dialog, bindAutosave } from '../ui.js';
+import { getMeta, setMeta, subscribe, storageInfo, requestPersistence } from '../core/store.js';
+import { esc, icon, fmtBytes, dialog, bindAutosave } from '../ui.js';
 import { getThemePref, setThemePref } from '../theme.js';
 import { APP_VERSION, APP_PHASE } from '../core/version.js';
-import { syncLabel } from '../sync-label.js';
+import { pintarSync, pintarCopias, clicSync } from './sincronizar.js';
 
 export function openAjustes() {
-  const s = syncStatus();
   const author = getMeta('author') || '';
   const device = getMeta('device');
   const theme = getThemePref();
@@ -21,16 +20,7 @@ export function openAjustes() {
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="dlg-body" aria-labelledby="aj-title">
-      <section class="block">
-        <h3>Sincronización</h3>
-        <div class="sync-state"><span class="dot ${s.state}"></span>${esc(syncLabel(s))}</div>
-        <dl class="kv">
-          <dt>Última exportación</dt><dd>${esc(fmtDateTime(s.lastExportAt))}</dd>
-          <dt>Última importación</dt><dd>${esc(fmtDateTime(s.lastImportAt))}${s.lastImportFrom ? ` · ${esc(s.lastImportFrom)}` : ''}</dd>
-          <dt>Última carga de Excel</dt><dd>${esc(fmtDateTime(s.lastExcelAt))}</dd>
-        </dl>
-        <p class="hint">Exportar e importar los datos entre dispositivos llega en la fase 2.</p>
-      </section>
+      <section class="block" id="aj-sync"></section>
 
       <section class="block">
         <h3>Tú y este dispositivo</h3>
@@ -64,6 +54,12 @@ export function openAjustes() {
       </section>
 
       <section class="block">
+        <h3>Copias de seguridad</h3>
+        <p class="hint">Se hace una automáticamente antes de cada importación que cambie datos. Se guardan las 10 últimas, en este dispositivo.</p>
+        <div id="aj-copias" class="storage"></div>
+      </section>
+
+      <section class="block">
         <h3>Almacenamiento</h3>
         <div id="aj-storage" class="storage">Comprobando…</div>
       </section>
@@ -80,6 +76,18 @@ export function openAjustes() {
     r.addEventListener('change', () => setThemePref(r.value)),
   );
   renderStorage(d.querySelector('#aj-storage'));
+
+  // Sincronización y copias, siempre al día mientras el panel está abierto.
+  const syncEl = d.querySelector('#aj-sync');
+  const copiasEl = d.querySelector('#aj-copias');
+  pintarSync(syncEl);
+  pintarCopias(copiasEl);
+  const stop = subscribe((ev) => {
+    pintarSync(syncEl);
+    if (ev.remote) pintarCopias(copiasEl);
+  });
+  d.addEventListener('close', stop);
+  d.addEventListener('click', (e) => clicSync(e, { copiasEl }));
 }
 
 async function renderStorage(el) {

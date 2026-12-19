@@ -2,7 +2,7 @@
 // Almacenes:
 //   records  → todos los registros de negocio (hoteles, personas, interacciones…), con versión
 //   meta     → ajustes y estado local de este dispositivo (autor, nombre del dispositivo, fechas de sincronización…)
-//   backups  → copias de seguridad automáticas (se usan a partir de la fase 2)
+//   backups  → copias de seguridad (antes de cada importación que cambia datos, y manuales)
 
 const DB_NAME = 'bcn-radar';
 const DB_VERSION = 1;

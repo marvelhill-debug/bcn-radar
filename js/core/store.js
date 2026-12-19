@@ -7,6 +7,8 @@
 //   createdAt/By, updatedAt/By, origin ('manual' | 'excel' | 'import')
 //   pending                   → hay cambios que todavía no se han exportado
 //   shared                    → esta versión ya ha salido del dispositivo (exportada o importada)
+//   base                      → la última versión compartida de la que parte (solo mientras hay cambios
+//                               sin exportar): permite combinar cambios de dos dispositivos campo a campo
 //
 // Todo cambio se escribe en IndexedDB antes de darse por bueno: no existe un botón «Guardar».
 
@@ -104,12 +106,20 @@ export const allRecords = () => [...records.values()];
 
 // ── Escritura ───────────────────────────────────────────────────────────────
 
-/** Siguiente versión: una versión que nunca ha salido del dispositivo se actualiza en el sitio. */
+/**
+ * Siguiente versión. Una versión que nunca ha salido del dispositivo se actualiza en el sitio.
+ * Si ya salió, se crea otra y se recuerda la compartida como «base» para poder combinar después.
+ */
 function nextRev(prev) {
-  if (prev.pending && !prev.shared && prev.rev.startsWith('r')) {
-    return { rev: prev.rev, revs: prev.revs, shared: false };
+  if (prev.pending && !prev.shared) {
+    return { rev: prev.rev, revs: prev.revs, shared: false, base: prev.base ?? null };
   }
-  return { rev: newRev(), revs: [prev.rev, ...prev.revs].slice(0, MAX_REVS), shared: false };
+  return {
+    rev: newRev(),
+    revs: [prev.rev, ...prev.revs].slice(0, MAX_REVS),
+    shared: false,
+    base: { rev: prev.rev, data: clone(prev.data), deleted: !!prev.deleted },
+  };
 }
 
 async function persist(rec) {
@@ -132,7 +142,7 @@ export async function save(type, id, data, { origin = 'manual' } = {}) {
     return persist({
       id: id || newId(TYPES[type].prefix), type, data: clone(data), deleted: false,
       rev: newRev(), revs: [], createdAt: t, updatedAt: t, createdBy: device, updatedBy: device,
-      origin, pending: true, shared: false,
+      origin, pending: true, shared: false, base: null,
     });
   }
   return persist({ ...prev, data: clone(data), deleted: false, updatedAt: t, updatedBy: device, pending: true, ...nextRev(prev) });
@@ -150,6 +160,36 @@ export async function remove(id) {
     return;
   }
   await persist({ ...prev, deleted: true, updatedAt: nowISO(), updatedBy: getMeta('device').id, pending: true, ...nextRev(prev) });
+}
+
+// ── Escritura en bloque (sincronización y copias) ───────────────────────────
+
+/**
+ * Escribe de una sola vez (todo o nada): registros, metadatos y, si se indica, una copia de seguridad.
+ * `reemplazar`: borra antes todos los registros (restaurar una copia).
+ */
+export async function commit({ put = [], meta: metaPut = {}, metaDel = [], backup = null, reemplazar = false } = {}) {
+  const names = ['records', 'meta', ...(backup ? ['backups'] : [])];
+  await write(names, (s) => {
+    if (backup) s.backups.put(backup);
+    if (reemplazar) s.records.clear();
+    put.forEach((r) => s.records.put(r));
+    Object.entries(metaPut).forEach(([key, value]) => s.meta.put({ key, value }));
+    metaDel.forEach((key) => s.meta.delete(key));
+  });
+  if (reemplazar) records.clear();
+  put.forEach((r) => records.set(r.id, r));
+  Object.entries(metaPut).forEach(([k, v]) => meta.set(k, v));
+  metaDel.forEach((k) => meta.delete(k));
+  emit({ remote: true });
+  notifyOthers();
+}
+
+export async function deleteMeta(key) {
+  await write('meta', (s) => s.meta.delete(key));
+  meta.delete(key);
+  emit({ meta: key });
+  notifyOthers();
 }
 
 // ── Estado de sincronización ────────────────────────────────────────────────

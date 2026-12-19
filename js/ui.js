@@ -27,6 +27,8 @@ const PATHS = {
   swap: '<path d="M7 4L3.5 7.5 7 11M3.5 7.5H17M17 13l3.5 3.5L17 20M20.5 16.5H7"/>',
   note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
   task: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 14v5h14v-5"/>',
+  download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 14v5h14v-5"/>',
 };
 
 export function icon(name, size = 20, extra = '') {
@@ -125,6 +127,8 @@ export function toast(msg, { kind = 'info', ms = 2600 } = {}) {
     box.className = 'toasts';
     box.setAttribute('role', 'status');
     box.setAttribute('aria-live', 'polite');
+    // En la capa superior (popover) para verse también por encima de un diálogo abierto.
+    if ('popover' in HTMLElement.prototype) box.popover = 'manual';
     document.body.append(box);
   }
   // Como mucho dos avisos a la vez: el más antiguo deja sitio al nuevo.
@@ -133,7 +137,14 @@ export function toast(msg, { kind = 'info', ms = 2600 } = {}) {
   el.className = `toast ${kind}`;
   el.textContent = msg;
   box.append(el);
-  setTimeout(() => el.remove(), ms);
+  if (box.popover) {
+    if (box.matches(':popover-open')) box.hidePopover();
+    box.showPopover(); // vuelve a ponerse encima de todo
+  }
+  setTimeout(() => {
+    el.remove();
+    if (box.popover && !box.children.length && box.matches(':popover-open')) box.hidePopover();
+  }, ms);
 }
 
 // ── Diálogos ────────────────────────────────────────────────────────────────

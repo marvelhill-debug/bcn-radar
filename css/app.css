@@ -248,6 +248,7 @@ form.dlg-body .btn.primary { justify-self: start; }
 .block { display: grid; gap: 10px; }
 .block + .block { padding-top: 16px; border-top: 1px solid var(--line); }
 .block h3 { font-size: 16px; }
+.block > .seg { justify-self: start; }
 .sync-state { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 14px; }
 .kv dt { color: var(--muted); }
@@ -501,10 +502,54 @@ button.chip:hover { background: var(--line); }
 .dlg-title-sm { font-size: 17px !important; }
 .dlg-body.det { display: block; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 
+/* ── Sincronización ───────────────────────────────────────────────────── */
+
+.alerta {
+  display: grid; gap: 8px; justify-items: start;
+  background: color-mix(in srgb, var(--st-err) 12%, var(--surface)); border-radius: 10px; padding: 10px 12px; font-size: 14px;
+}
+.aviso { background: var(--olive-soft); color: var(--olive-text); border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+.imp-origen { display: grid; gap: 2px; }
+.imp-origen strong { overflow-wrap: anywhere; }
+.imp-nada { font-weight: 600; color: var(--olive-text); }
+.imp-resumen { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.imp-resumen li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center;
+  background: var(--bg); border-radius: 10px; padding: 7px 12px; line-height: 1.25;
+}
+.imp-resumen b { grid-row: 1 / span 2; min-width: 1.2em; text-align: center; font-family: var(--font-head); font-size: 22px; font-weight: 600; }
+.imp-resumen span { font-weight: 600; }
+.imp-resumen small { font-size: 13px; color: var(--muted); }
+.conflictos { display: grid; gap: 10px; }
+.conflictos h3 { display: flex; align-items: center; gap: 8px; }
+.conf { display: grid; gap: 8px; background: var(--bg); border-radius: 12px; padding: 12px; }
+.conf-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.conf-head .chip { background: var(--surface-2); }
+.conf-cuando { font-size: 13px; color: var(--muted); }
+.conf-campo { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.conf-campo legend { padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+@media (min-width: 640px) { .conf-campo { grid-template-columns: 1fr 1fr; } }
+.conf-op {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: start;
+  background: var(--surface); border: 2px solid transparent; border-radius: 10px; padding: 8px 10px; cursor: pointer;
+}
+.conf-op:has(input:checked) { border-color: var(--olive); background: var(--olive-soft); }
+.conf-op input { grid-row: 1 / span 2; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--olive); }
+.conf-lado { font-size: 13px; font-weight: 600; color: var(--muted); }
+.conf-val { grid-column: 2; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9em; overflow: auto; }
+.conf-val em { color: var(--muted); }
+.copias { display: grid; gap: 2px; width: 100%; }
+.copia-row { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+.copia-row:first-child { border-top: 0; }
+.copia-row .c-main { display: grid; font-size: 14px; }
+.copia-row .m { font-size: 13px; color: var(--muted); }
+.copia-row .c-acc { display: flex; gap: 2px; }
+
 /* ── Avisos ───────────────────────────────────────────────────────────── */
 
 .toasts {
   position: fixed; left: 50%; transform: translateX(-50%);
+  inset-inline-end: auto; top: auto; margin: 0; border: 0; padding: 0; background: transparent; overflow: visible; color: inherit;
   bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 60;
   display: grid; gap: 8px; justify-items: center; pointer-events: none;
 }

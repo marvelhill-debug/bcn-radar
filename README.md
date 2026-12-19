@@ -4,7 +4,7 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 1 · núcleo** (v0.2.0). Ver el plan más abajo.
+> Estado: **fase 2 · sincronización** (v0.3.0). Ver el plan más abajo.
 
 ## Probarla en local
 
@@ -57,13 +57,40 @@ su ficha en Hoteles, sus personas, sus interacciones, lo pendiente y el contador
 - **Privacidad:** tu posición no se guarda ni sale del dispositivo; solo se guardan las coordenadas de cada hotel.
   La app no pide permiso de ubicación al abrirse: solo cuando pulsas el botón o guardas la ubicación de un hotel.
 
+## Sincronizar entre dispositivos (PC ↔ móvil)
+
+Todo a mano y con archivos, sin servidores. **Datos y ajustes** (el indicador 🟢🟠🔴) → **Exportar** / **Importar**.
+
+1. En el dispositivo donde has trabajado, **Exportar**.
+   - Ordenador (Chrome o Edge): se abre «Guardar como». Elige la carpeta de OneDrive; la próxima vez la recordará.
+   - Móvil: si el sistema lo permite se abre el menú de compartir; elige **OneDrive**. Si no, el archivo va a
+     **Descargas** y lo subes a OneDrive desde su app.
+2. En el otro dispositivo, **Importar** y elige el archivo más reciente (el nombre lleva el dispositivo y la fecha:
+   `bcn-radar_pc_2026-12-19_2215.json`).
+3. Antes de aplicar nada verás un resumen: nuevos, actualizados, combinados, borrados y conflictos.
+
+Qué hace al importar, registro a registro:
+
+- Lo que **no viene** en el archivo **no se toca**. Solo se borra lo que llega borrado.
+- Si el archivo trae una versión **más reciente**, se actualiza. Si la de aquí es más reciente, se conserva.
+- Si **los dos** cambiasteis el mismo registro, se **combinan campo a campo** (por ejemplo: la descripción
+  de una tarea cambiada en el PC y el «hecha» marcado en el móvil). Solo si los dos cambiasteis el **mismo campo**
+  de forma distinta, o uno borró lo que el otro modificó, hay un **🔴 conflicto** y eliges qué se queda.
+  Por defecto está marcado lo más reciente y, si uno lo borró, conservarlo.
+- Si cierras sin resolver, no se aplica nada y el indicador se queda en 🔴 hasta que lo resuelvas o descartes el archivo.
+- Antes de cualquier importación que cambie datos se hace una **copia de seguridad** automática. En
+  **Datos y ajustes → Copias de seguridad** puedes descargar cualquiera o **restaurarla** (antes se guarda otra
+  del estado actual, así que también se puede deshacer). Se guardan las 10 últimas.
+
+Estados: 🟢 todo exportado · 🟠 hay cambios sin exportar · 🔴 hay una importación con conflictos por resolver.
+
 ## Cuidado con los datos
 
 - **Guardar automáticamente no es sincronizar automáticamente.** Cada dispositivo tiene sus propios datos
-  hasta que se intercambian a mano mediante un archivo (fase 2).
+  hasta que exportas en uno e importas en el otro.
 - Si borras los datos del navegador o desinstalas la app, **se pierde lo guardado en ese dispositivo**.
   Exportar a menudo es la copia de seguridad.
-- Hasta validar la fase 2, usa **datos ficticios**.
+- Antes de meter datos reales, haz una **ida y vuelta de prueba** (PC → móvil → PC) con datos ficticios.
 - En este repositorio **no hay datos de nadie**: ni hoteles, ni personas, ni indicadores. Todo entra desde
   la app o desde Excel y se queda en tus dispositivos.
 
@@ -85,6 +112,7 @@ js/core/autosave.js     Guardado automático al dejar de escribir y al cerrar la
 js/core/schema.js       Modelo de datos y catálogo de indicadores
 js/core/consultas.js    Relaciones entre registros (personas de un hotel, tareas pendientes…), en caché
 js/core/ubicacion.js    Distancias, permiso de ubicación y lectura de coordenadas pegadas
+js/core/sync.js         Exportar e importar archivos JSON, combinar versiones, conflictos y copias de seguridad
 js/core/ids.js          Identificadores únicos, revisiones y huellas
 js/views/*.js           Una vista por pestaña, piezas comunes (comun.js) y el panel «Datos y ajustes»
 tests/                  Pruebas automáticas en navegador (Playwright)
@@ -114,12 +142,15 @@ vacantes abiertas, tiempo medio de selección, cobertura interna, eNPS, coste so
 
 ### Control de versiones y conflictos
 
-Cada registro lleva una **revisión** (`rev`) y la lista de sus revisiones anteriores (`revs`). Al importar
-un archivo de otro dispositivo (fase 2):
+Cada registro lleva una **revisión** (`rev`), la lista de sus revisiones anteriores (`revs`) y, mientras tiene
+cambios sin exportar, la última versión compartida de la que parte (`base`). Al importar un archivo de otro dispositivo:
 
 - Si la versión importada **desciende** de la local, se actualiza sin preguntar.
 - Si la local desciende de la importada, se conserva la local, que es más reciente.
-- Si ambas cambiaron por separado, hay un **🔴 conflicto** y decides tú, campo a campo, antes de aplicar nada.
+- Si ambas cambiaron por separado, se combinan **a tres bandas** con la `base` común: cada campo se queda con el
+  lado que lo cambió. Las listas de personas suman lo añadido en cada lado. Si los dos cambiaron el mismo campo
+  de forma distinta, o uno borró y el otro modificó, hay un **🔴 conflicto** y decides tú antes de aplicar nada.
+- El archivo lleva una huella (`checksum`): si está incompleto o tocado, no se importa.
 
 Los borrados se guardan como marca de borrado para que también viajen. Antes de cualquier importación que
 modifique datos existentes se hace una **copia de seguridad automática**. El ID de cada hotel sale de su
@@ -131,6 +162,7 @@ número de código de hotel, así que el mismo hotel dado de alta en dos disposi
 python3 -m http.server 8765 --bind 127.0.0.1 &
 node tests/fase0.test.js            # opcional: carpeta para capturas como argumento
 node tests/fase1.test.js
+node tests/fase2.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, las 5 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -138,6 +170,10 @@ la persistencia tras recargar, las reglas de versiones, el funcionamiento sin co
 entre pestañas, la caché completa, la versión, el móvil sin desbordamiento y el texto mínimo de 13 px.
 La fase 1 simula ubicaciones (en el hotel, cerca, en otro hotel y lejos) y recorre personas con cambio de hotel,
 interacciones con notas y tareas, el filtrado por hotel en todas las pestañas y el uso en móvil.
+La fase 2 simula **dos dispositivos** (PC y móvil) que se pasan archivos de verdad: alta duplicada del mismo hotel,
+cambios en paralelo que se combinan solos, conflictos resueltos campo a campo, borrados que viajan, importación
+a medias que sobrevive a una recarga, copias y restauración, archivos dañados o ajenos, archivos antiguos
+y un menú de compartir cancelado. Al final, PC y móvil quedan con los mismos datos y versiones.
 
 ## Plan
 
@@ -145,7 +181,7 @@ interacciones con notas y tareas, el filtrado por hotel en todas las pestañas y
 |---|---|
 | **0 · Cimientos** ✅ | PWA instalable y offline, 5 pestañas, temas, base de datos con versiones, guardado automático, alta de hoteles |
 | **1 · Núcleo** ✅ | Hotel en el que estás (ubicación o manual) filtrando todo, fichas de hotel, Personas con histórico, Interacciones con notas y tareas |
-| 2 · Sincronización | Exportar e importar JSON, estados 🟢🟠🔴, conflictos, copias de seguridad |
+| **2 · Sincronización** ✅ | Exportar e importar JSON, combinación campo a campo, estados 🟢🟠🔴, conflictos, copias de seguridad |
 | 3 · Agenda e Indicadores | Eventos, plantilla Excel, importación validada, panel de indicadores |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
