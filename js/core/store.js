@@ -1,0 +1,180 @@
+// Almacén de registros con control de versiones.
+//
+// Cada registro guarda:
+//   id, type, data            → el contenido de negocio
+//   deleted                   → borrado lógico (se conserva para que el borrado viaje a otros dispositivos)
+//   rev, revs[]               → versión actual y versiones anteriores (para detectar conflictos al sincronizar)
+//   createdAt/By, updatedAt/By, origin ('manual' | 'excel' | 'import')
+//   pending                   → hay cambios que todavía no se han exportado
+//   shared                    → esta versión ya ha salido del dispositivo (exportada o importada)
+//
+// Todo cambio se escribe en IndexedDB antes de darse por bueno: no existe un botón «Guardar».
+
+import { openDB, getAll, write } from './db.js';
+import { newId, newRev, sameContent } from './ids.js';
+import { TYPES, SCHEMA_VERSION } from './schema.js';
+
+const MAX_REVS = 50;
+
+const records = new Map();
+const meta = new Map();
+const listeners = new Set();
+let channel = null;
+
+export const nowISO = () => new Date().toISOString();
+const clone = (v) => structuredClone(v);
+
+// ── Arranque ────────────────────────────────────────────────────────────────
+
+export async function initStore() {
+  await openDB();
+  await reload();
+  await ensureDevice();
+  if ('BroadcastChannel' in self) {
+    // Varias pestañas o ventanas abiertas: todas ven los mismos datos.
+    channel = new BroadcastChannel('bcn-radar');
+    channel.onmessage = async () => {
+      await reload();
+      emit({ remote: true });
+    };
+  }
+}
+
+async function reload() {
+  const [recs, metas] = await Promise.all([getAll('records'), getAll('meta')]);
+  records.clear();
+  recs.forEach((r) => records.set(r.id, r));
+  meta.clear();
+  metas.forEach((m) => meta.set(m.key, m.value));
+}
+
+async function ensureDevice() {
+  if (!getMeta('device')) {
+    const android = /Android/i.test(navigator.userAgent);
+    await setMeta('device', { id: newId('dev'), name: android ? 'Android' : 'Ordenador', createdAt: nowISO() });
+  }
+  if (!getMeta('schemaVersion')) await setMeta('schemaVersion', SCHEMA_VERSION);
+}
+
+// ── Avisos de cambio ────────────────────────────────────────────────────────
+
+export function subscribe(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+function emit(detail = {}) {
+  listeners.forEach((fn) => fn(detail));
+}
+function notifyOthers() {
+  channel?.postMessage('change');
+}
+
+// ── Ajustes y estado local (no se sincronizan) ──────────────────────────────
+
+export const getMeta = (key, fallback = null) => (meta.has(key) ? meta.get(key) : fallback);
+
+export async function setMeta(key, value) {
+  await write('meta', (s) => s.meta.put({ key, value }));
+  meta.set(key, value);
+  emit({ meta: key });
+  notifyOthers();
+}
+
+// ── Consultas ───────────────────────────────────────────────────────────────
+
+export const get = (id) => {
+  const r = records.get(id);
+  return r && !r.deleted ? r : null;
+};
+export const getRaw = (id) => records.get(id) || null;
+export const list = (type) => [...records.values()].filter((r) => r.type === type && !r.deleted);
+export const allRecords = () => [...records.values()];
+
+// ── Escritura ───────────────────────────────────────────────────────────────
+
+/** Siguiente versión: una versión que nunca ha salido del dispositivo se actualiza en el sitio. */
+function nextRev(prev) {
+  if (prev.pending && !prev.shared && prev.rev.startsWith('r')) {
+    return { rev: prev.rev, revs: prev.revs, shared: false };
+  }
+  return { rev: newRev(), revs: [prev.rev, ...prev.revs].slice(0, MAX_REVS), shared: false };
+}
+
+async function persist(rec) {
+  await write('records', (s) => s.records.put(rec));
+  records.set(rec.id, rec);
+  emit({ id: rec.id, type: rec.type });
+  notifyOthers();
+  return rec;
+}
+
+/** Crea o actualiza un registro. Devuelve el registro guardado (ya en disco). */
+export async function save(type, id, data, { origin = 'manual' } = {}) {
+  if (!TYPES[type]) throw new Error(`Tipo de registro desconocido: ${type}`);
+  const prev = id ? records.get(id) : null;
+  if (prev && prev.type !== type) throw new Error('Ese ID pertenece a otro tipo de registro.');
+  if (prev && !prev.deleted && sameContent(prev.data, data)) return prev; // nada que guardar
+  const device = getMeta('device').id;
+  const t = nowISO();
+  if (!prev) {
+    return persist({
+      id: id || newId(TYPES[type].prefix), type, data: clone(data), deleted: false,
+      rev: newRev(), revs: [], createdAt: t, updatedAt: t, createdBy: device, updatedBy: device,
+      origin, pending: true, shared: false,
+    });
+  }
+  return persist({ ...prev, data: clone(data), deleted: false, updatedAt: t, updatedBy: device, pending: true, ...nextRev(prev) });
+}
+
+/** Borra un registro. Si ya salió del dispositivo se marca como borrado para que el borrado viaje. */
+export async function remove(id) {
+  const prev = records.get(id);
+  if (!prev || prev.deleted) return;
+  if (!prev.shared && prev.revs.length === 0) {
+    await write('records', (s) => s.records.delete(id));
+    records.delete(id);
+    emit({ id, type: prev.type });
+    notifyOthers();
+    return;
+  }
+  await persist({ ...prev, deleted: true, updatedAt: nowISO(), updatedBy: getMeta('device').id, pending: true, ...nextRev(prev) });
+}
+
+// ── Estado de sincronización ────────────────────────────────────────────────
+
+/** 'ok' 🟢 · 'pending' 🟠 · 'conflict' 🔴 */
+export function syncStatus() {
+  let pending = 0;
+  records.forEach((r) => { if (r.pending) pending++; });
+  const conflicts = getMeta('pendingImport')?.conflicts || 0;
+  return {
+    state: conflicts > 0 ? 'conflict' : pending > 0 ? 'pending' : 'ok',
+    pending,
+    conflicts,
+    lastExportAt: getMeta('lastExportAt'),
+    lastImportAt: getMeta('lastImportAt'),
+    lastImportFrom: getMeta('lastImportFrom'),
+    lastExcelAt: getMeta('lastExcelAt'),
+  };
+}
+
+// ── Almacenamiento del navegador ────────────────────────────────────────────
+
+export async function storageInfo() {
+  const s = navigator.storage;
+  if (!s) return { supported: false };
+  const [persisted, est] = await Promise.all([
+    s.persisted ? s.persisted() : Promise.resolve(false),
+    s.estimate ? s.estimate() : Promise.resolve({}),
+  ]);
+  return { supported: true, persisted, usage: est.usage ?? null, quota: est.quota ?? null };
+}
+
+/** Pide al navegador que no borre los datos por falta de espacio. */
+export async function requestPersistence() {
+  try {
+    return (await navigator.storage?.persist?.()) || false;
+  } catch {
+    return false;
+  }
+}

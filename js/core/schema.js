@@ -1,0 +1,58 @@
+// Modelo de datos de BCN Radar.
+// Cada entidad es un tipo de registro. Las relaciones se hacen SIEMPRE por ID, nunca copiando datos.
+//
+//  hotel ─┬─< asignacion >── persona          (histórico de hotel/puesto de cada persona)
+//         ├─< interaccion >─< persona          (personaIds: varias personas por interacción)
+//         │      ├─< nota    (Lo importante)
+//         │      └─< tarea   (Lo pendiente)
+//         ├─< evento                           (Agenda: nunca contiene tareas)
+//         └─< indicador                        (un valor por hotel · indicador · mes)
+//  importacion                                 (registro de cada carga de Excel o JSON)
+
+export const SCHEMA_VERSION = 1;
+
+export const TYPES = {
+  hotel:       { prefix: 'hot', label: 'Hotel',        plural: 'Hoteles' },
+  persona:     { prefix: 'per', label: 'Persona',      plural: 'Personas' },
+  asignacion:  { prefix: 'asg', label: 'Asignación',   plural: 'Asignaciones' },
+  interaccion: { prefix: 'int', label: 'Interacción',  plural: 'Interacciones' },
+  nota:        { prefix: 'not', label: 'Nota',         plural: 'Notas' },
+  tarea:       { prefix: 'tar', label: 'Tarea',        plural: 'Tareas' },
+  evento:      { prefix: 'evt', label: 'Evento',       plural: 'Eventos' },
+  indicador:   { prefix: 'ind', label: 'Indicador',    plural: 'Indicadores' },
+  importacion: { prefix: 'imp', label: 'Importación',  plural: 'Importaciones' },
+};
+
+// Campos previstos por entidad (referencia para las fases 1 a 3).
+//  hotel        codigo, nombre, marca, zona, foco, keyUser, contexto
+//  persona      nombre, contacto, contexto
+//  asignacion   personaId, hotelId, puesto, departamento, desde, hasta (vacío = actual)
+//  interaccion  fecha, hora, hotelId, personaIds[], tipo, registradoPor
+//  nota         interaccionId, texto, registradoPor, fechaRegistro
+//  tarea        interaccionId, descripcion, registradoPor, fechaRegistro, responsable,
+//               fechaPrevista, estado ('pendiente' | 'completada'), fechaFin
+//  evento       titulo, fecha, hora, horaFin, ubicacion, hotelId, personaIds[]
+//  indicador    hotelId, indicador, periodo ('AAAA-MM'), valor, fechaCorte, cierre (bool),
+//               importacionId, historial[] (valores anteriores del mismo mes)
+//  importacion  archivo, fecha, tipo ('excel' | 'json'), resultado, dispositivo
+
+// Indicadores de RR. HH. Siempre mensuales: el dato puede ser provisional
+// (acumulado a la fecha de corte) o de cierre de mes.
+// `mejor`: hacia dónde es buena la evolución ('baja' | 'sube' | null).
+export const INDICADORES = [
+  { code: 'rot_voluntaria',   nombre: 'Rotación voluntaria',        unidad: '%',    mejor: 'baja' },
+  { code: 'rot_involuntaria', nombre: 'Rotación involuntaria',      unidad: '%',    mejor: 'baja' },
+  { code: 'absentismo',       nombre: 'Absentismo',                 unidad: '%',    mejor: 'baja' },
+  { code: 'bajas_larga',      nombre: 'Bajas de larga duración',    unidad: 'n',    mejor: 'baja' },
+  { code: 'vacantes',         nombre: 'Vacantes abiertas',          unidad: 'n',    mejor: 'baja' },
+  { code: 'lead_time',        nombre: 'Tiempo medio de selección',  unidad: 'días', mejor: 'baja' },
+  { code: 'cobertura_interna',nombre: 'Cobertura interna',          unidad: '%',    mejor: 'sube' },
+  { code: 'enps',             nombre: 'eNPS',                       unidad: 'pts',  mejor: 'sube' },
+  { code: 'coste_social',     nombre: 'Coste social',               unidad: '€',    mejor: null },
+  { code: 'desviacion',       nombre: 'Desviación del coste social',unidad: '%',    mejor: 'baja' },
+];
+
+// Los hoteles no están en el código: se dan de alta en la pestaña Hoteles (y, desde la fase 3,
+// también desde Excel). Su ID se deriva del código del hotel (hot_<código>), de modo que el mismo
+// hotel creado en dos dispositivos, o cargado desde Excel, es siempre el mismo registro.
+export const CODIGO_HOTEL = /^[A-Z0-9]{2,6}$/;
