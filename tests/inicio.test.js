@@ -1,4 +1,4 @@
-// Pruebas del inicio (pestaña Hoteles): días sin visita por hotel y personas sin contacto reciente. Uso:
+// Pruebas del inicio (Hoteles: días sin visita) y de «Sin contacto reciente» (Personas). Uso:
 //   python3 -m http.server 8765 --bind 127.0.0.1   (desde la carpeta del proyecto)
 //   node tests/inicio.test.js [carpeta-capturas]
 // Todos los datos son ficticios.
@@ -132,13 +132,18 @@ const legible = (page) =>
   ok(!(await tarde('hot_11')), '3 días: sin marcar');
   ok((await page.textContent('.view-head .sub')).includes('4 llevan más de 15 días sin visita'), 'Cabecera: cuántos hoteles pasan del umbral');
 
-  // Sin contacto reciente: 5 primeras, las que pasan del umbral delante
+  ok((await page.locator('#view .sec-radar').count()) === 0, 'La home ya no lleva «Sin contacto reciente»');
+
+  // Personas: «Sin contacto reciente», 5 primeras, las que pasan del umbral delante
+  await page.click('.nav-v a[data-tab=personas]');
+  await page.waitForSelector('.sec-radar .rad-row');
   const filas = () => textos(page, '.sec-radar .rad-row .nm');
   const top = await filas();
   ok(top.length === 5, `Plegado: 5 personas (${top.length})`);
   ok(top.slice(0, 2).join('|') === 'Toni Riera|Àlex Mas', `Primero las que pasan del umbral, por días: ${top.join(', ')}`);
   ok(top[2] === 'Rosa Vila', 'Después, dentro del umbral, la que más días lleva (90)');
   ok(!top.includes('Joan Prat'), 'Quien ya no está en ningún hotel no sale');
+  ok((await page.locator('.per-list .per-row').count()) === 12, 'Debajo (o al lado), el directorio completo');
   const rowDe = (nombre) => page.locator('.sec-radar .rad-row', { hasText: nombre });
   ok(!(await rowDe('Rosa Vila').locator('.dias').getAttribute('class')).includes('late'), '90 días justos: no pasa del umbral');
   ok((await rowDe('Àlex Mas').locator('.dias').getAttribute('class')).includes('late'), 'Director general a 31 días: en terracota (umbral 30)');
@@ -155,36 +160,42 @@ const legible = (page) =>
   ok(todas[todas.length - 1] === 'Jordi Puig', 'Una interacción futura no es contacto: Jordi, sin ninguna');
   ok((await rowDe('Pau Vidal').locator('.dias').textContent()) === 'hace 2 días', 'Una llamada sí es contacto: Pau, hace 2 días');
   ok(!(await rowDe('Sergi Pons').locator('.dias').getAttribute('class')).includes('late'), 'Hotel manager a 29 días: dentro del umbral');
-  await shot(page, 'inicio-escritorio-todos');
+  await shot(page, 'personas-escritorio-todos');
 
   // Sigue desplegado al cambiar los datos
   await page.evaluate(async () => {
     const s = await import('./js/core/store.js');
     await s.save('interaccion', 'int_nueva', { fecha: new Date().toLocaleDateString('sv-SE'), hora: '09:00', hotelId: 'hot_66', personaIds: ['per_p10'], tipo: 'Visita', titulo: 'Visita hoy', registradoPor: 'Ana' });
   });
-  await page.waitForFunction(() => document.querySelector('[data-hotel="hot_66"] .visita')?.textContent.includes('hoy'));
+  await page.waitForFunction(() => [...document.querySelectorAll('.sec-radar .rad-row')].some((r) => r.textContent.includes('Toni Riera') && r.querySelector('.dias').textContent === 'hoy'));
+  ok(true, 'Una visita hoy: «hoy»');
   ok((await page.locator('[data-radar="*"][aria-expanded="true"]').count()) === 1, 'La lista sigue desplegada al cambiar los datos');
-  ok((await rowDe('Toni Riera').locator('.dias').textContent()) === 'hoy', 'Una visita hoy: «hoy»');
-  ok((await textos(page, '.hotel-card .name')).indexOf('Hotel Zeta') === 5, 'Zeta, recién visitado, pasa al final');
   await page.click('[data-radar="*"]');
   await page.waitForSelector('[data-radar="*"][aria-expanded="false"]');
   ok((await filas()).length === 5, '«Ver menos» vuelve a las 5');
 
-  // Ficha del hotel: última visita y su propio radar
-  await page.click('[data-hotel="hot_11"]');
-  await page.waitForSelector('.ficha-grid');
-  ok((await page.textContent('.ficha-head .sub')).includes('última visita hace 3 días'), 'Ficha: última visita en la cabecera');
-  const ficha = await filas();
-  ok(ficha.join('|') === 'Marta Soler', `Ficha: solo la gente del hotel con contacto (${ficha.join(', ')})`);
-  ok((await page.textContent('.sec-radar .sec-head .sub')).includes('1 sin ninguna interacción'), 'Ficha: Jordi, sin ninguna interacción');
+  // Con un hotel elegido: solo su gente
+  await page.click('.ctx-chip[data-ctx="hot_11"]');
+  await page.waitForFunction(() => document.querySelectorAll('.sec-radar .rad-row').length === 1);
+  ok((await filas()).join('|') === 'Marta Soler', 'Con un hotel elegido: solo su gente con contacto');
+  ok((await page.textContent('.sec-radar .sec-head .sub')).includes('1 sin ninguna interacción'), 'Con un hotel elegido: Jordi, sin ninguna interacción');
   await page.click('[data-radar="hot_11"]');
   await page.waitForSelector('[data-radar="hot_11"][aria-expanded="true"]');
-  ok((await filas()).join('|') === 'Marta Soler|Jordi Puig', 'Ficha desplegada: también quien no tiene ninguna');
-  await shot(page, 'inicio-escritorio-ficha');
+  ok((await filas()).join('|') === 'Marta Soler|Jordi Puig', 'Desplegada: también quien no tiene ninguna');
+  await shot(page, 'personas-escritorio-hotel');
   await page.click('.sec-radar [data-per="per_p1"]');
   await page.waitForSelector('#dlg-per[open]');
   ok(true, 'Tocar una persona abre su ficha');
   await page.click('#dlg-per [data-close]');
+
+  // Ficha del hotel: última visita, sin el radar de personas
+  await page.click('.nav-v a[data-tab=hoteles]');
+  await page.waitForSelector('.ficha-grid');
+  ok((await page.textContent('.ficha-head .sub')).includes('última visita hace 3 días'), 'Ficha: última visita en la cabecera');
+  ok((await page.locator('#view .sec-radar').count()) === 0, 'La ficha del hotel no lleva «Sin contacto reciente»');
+  await page.click('.ctx-chip[data-ctx=""]');
+  await page.waitForSelector('.grid-hotels');
+  ok((await textos(page, '.hotel-card .name')).indexOf('Hotel Zeta') === 5, 'Zeta, recién visitado, pasa al final');
   await ctx.close();
 
   // ── Móvil ───────────────────────────────────────────────────────────────
@@ -195,7 +206,7 @@ const legible = (page) =>
     await mp.goto(BASE);
     await bienvenida(mp);
     await seed(mp);
-    await mp.waitForSelector('.sec-radar .rad-row');
+    await mp.waitForSelector('.hotel-card');
     const caja = await mp.evaluate(() => {
       const c = document.querySelector('[data-hotel="hot_44"]');
       const n = c.querySelector('.name').getBoundingClientRect();
@@ -204,8 +215,15 @@ const legible = (page) =>
     });
     ok(caja.misma && caja.derecha && caja.pre === 'none', `Móvil (${scheme}): días de visita a la derecha del nombre, sin «Última visita»`);
     await shot(mp, `inicio-movil-${scheme}`);
-    const l = await legible(mp);
-    ok(l.overflow <= 0 && l.minFont >= 13, `Móvil (${scheme}): sin desbordamiento (${l.overflow}px), texto mínimo ${l.minFont}px`);
+    let l = await legible(mp);
+    ok(l.overflow <= 0 && l.minFont >= 13, `Móvil (${scheme}) inicio: sin desbordamiento (${l.overflow}px), texto mínimo ${l.minFont}px`);
+    await mp.click('.nav-h a[data-tab=personas]');
+    await mp.waitForSelector('.sec-radar .rad-row');
+    const arriba = await mp.evaluate(() => document.querySelector('.sec-radar').getBoundingClientRect().top < document.querySelector('.per-list').getBoundingClientRect().top);
+    ok(arriba, `Móvil (${scheme}): «Sin contacto reciente» encima del directorio`);
+    await shot(mp, `personas-movil-${scheme}`);
+    l = await legible(mp);
+    ok(l.overflow <= 0 && l.minFont >= 13, `Móvil (${scheme}) personas: sin desbordamiento (${l.overflow}px), texto mínimo ${l.minFont}px`);
     await m.close();
   }
 

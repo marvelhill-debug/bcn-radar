@@ -1,12 +1,14 @@
-// Pestaña Personas: directorio con el hotel y el puesto actuales y el histórico de cambios.
+// Pestaña Personas: «Sin contacto reciente» (a quién llevas más tiempo sin ver) y el directorio con el hotel
+// y el puesto actuales y el histórico de cambios. Con un hotel elegido, solo su gente.
 // El hotel de cada persona vive en sus asignaciones (desde/hasta): cambiar de hotel cierra la
 // asignación actual y abre otra, así nunca se pierde por dónde ha pasado.
 
 import { get, save, remove, subscribe } from '../core/store.js';
-import { personasDe, asignacionActual, asignacionesDe, interaccionesDe, tareasDeResponsable } from '../core/consultas.js';
+import { personasDe, asignacionActual, asignacionesDe, interaccionesDe, tareasDeResponsable, radarPersonas } from '../core/consultas.js';
+import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural } from '../ui.js';
-import { avatar, puestoDe, opcionesHotel, filaTarea, clicTarea } from './comun.js';
+import { avatar, puestoDe, opcionesHotel, filaTarea, clicTarea, filaRadar } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 
 export function renderPersonas(el) {
@@ -20,15 +22,65 @@ export function renderPersonas(el) {
     </div>
     ${
       personas.length
-        ? `<div class="per-list">${personas.map((p) => filaPersona(p, { conHotel: !ctx })).join('')}</div>`
+        ? `<div class="per-layout">
+             ${seccionRadar(ctx?.id || null)}
+             <div class="per-list">${personas.map((p) => filaPersona(p, { conHotel: !ctx })).join('')}</div>
+           </div>`
         : `<section class="empty">${icon('people', 32)}<p>${ctx ? `Nadie en ${esc(ctx.data.nombre)} todavía.` : 'Aún no hay personas.'} Añade a las personas con las que trabajas: su puesto, su hotel y, si cambian de hotel, el histórico.</p>
             <button class="btn primary" data-per-nueva>${icon('plus', 18)}Añadir persona</button></section>`
     }`;
   el.onclick = (e) => {
     if (e.target.closest('[data-per-nueva]')) return openNuevaPersona();
+    const t = e.target.closest('[data-radar]');
+    if (t) return alternarRadar(el, t.dataset.radar);
     const r = e.target.closest('[data-per]');
     if (r) openPersona(r.dataset.per);
   };
+}
+
+// ── Sin contacto reciente ───────────────────────────────────────────────────
+
+// Listas de «Sin contacto reciente» desplegadas («*» = con «Todos»). Se mantienen al repintar.
+const MAX_RADAR = 5;
+const desplegados = new Set();
+
+function seccionRadar(hotelId) {
+  const { conContacto, nunca, fuera } = radarPersonas(hotelId);
+  const total = conContacto.length + nunca.length;
+  if (!total) return '';
+  const abierto = desplegados.has(hotelId || '*');
+  const conHotel = !hotelId;
+  const filas = (xs) => xs.map((x) => filaRadar(x, { conHotel })).join('');
+  const grupo = (titulo, xs) => (xs.length ? `<h4>${esc(titulo)} · ${xs.length}</h4>${filas(xs)}` : '');
+  const ocultas = abierto ? 0 : total - Math.min(MAX_RADAR, conContacto.length);
+  const resumen = [fuera ? `${plural(fuera, 'pasa', 'pasan')} del umbral` : '', nunca.length ? `${nunca.length} sin ninguna interacción` : '']
+    .filter(Boolean)
+    .join(' · ');
+  return `<section class="card sec sec-radar" aria-label="Sin contacto reciente">
+    <div class="sec-head"><h2>Sin contacto reciente</h2><span class="sub">${esc(resumen || 'Todo el mundo al día')}</span></div>
+    ${
+      abierto
+        ? grupo('Pasan del umbral', conContacto.filter((x) => x.fuera)) +
+          grupo('Dentro del umbral', conContacto.filter((x) => !x.fuera)) +
+          grupo('Sin ninguna interacción', nunca)
+        : filas(conContacto.slice(0, MAX_RADAR)) ||
+          `<p class="hint">Todavía no hay interacciones con nadie${hotelId ? ' de este hotel' : ''}.</p>`
+    }
+    ${
+      ocultas > 0 || abierto
+        ? `<button class="link-btn rad-mas" data-radar="${esc(hotelId || '*')}" aria-expanded="${abierto}">${abierto ? 'Ver menos' : `Ver todos (${total})`}${icon('chevron', 16)}</button>`
+        : ''
+    }
+    <p class="hint">Umbral: ${UMBRAL_CONTACTO} días sin contacto; ${UMBRAL_CONTACTO_DIRECCION} con la dirección del hotel.</p>
+  </section>`;
+}
+
+/** Despliega o recoge «Sin contacto reciente» y vuelve a pintar la vista. */
+function alternarRadar(el, clave) {
+  if (desplegados.has(clave)) desplegados.delete(clave);
+  else desplegados.add(clave);
+  renderPersonas(el);
+  el.querySelector(`[data-radar="${clave}"]`)?.focus({ preventScroll: true });
 }
 
 function filaPersona(p, { conHotel }) {

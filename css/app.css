@@ -199,13 +199,17 @@ a { color: var(--accent-text); }
   .vt-pre { display: inline; }
 }
 
-/* Radar de visitas y contactos (inicio) */
+/* Días sin visita (Hoteles) y sin contacto (Personas) */
 .visita { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--olive-text); white-space: nowrap; }
 .visita.late { color: var(--accent-text); }
 .visita svg { flex: none; }
 .ficha-head .sub .visita svg { color: inherit; vertical-align: 0; }
-.inicio { display: grid; gap: 12px; align-items: start; }
-@media (min-width: 1200px) { .inicio:has(> .sec-radar) { grid-template-columns: minmax(0, 1fr) minmax(320px, 390px); } }
+/* Personas: «Sin contacto reciente» encima del directorio (móvil) o a su derecha (pantallas anchas). */
+.per-layout { display: grid; gap: 12px; align-items: start; }
+@media (min-width: 1200px) {
+  .per-layout:has(> .sec-radar) { grid-template-columns: minmax(0, 1fr) minmax(320px, 390px); }
+  .per-layout > .sec-radar { grid-column: 2; grid-row: 1; }
+}
 .sec-radar { gap: 0; }
 .sec-radar .sec-head { margin-bottom: 4px; }
 .sec-radar h4 { margin: 10px 0 0; padding-bottom: 2px; font-size: 13px; font-weight: 600; color: var(--muted); }

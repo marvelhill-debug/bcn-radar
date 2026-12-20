@@ -4,7 +4,7 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 2 · sincronización** (v0.3.1). Ver el plan más abajo.
+> Estado: **fase 2 · sincronización** (v0.3.2). Ver el plan más abajo.
 
 ## Probarla en local
 
@@ -41,19 +41,18 @@ Al publicar una versión nueva, sube `VERSION` en `sw.js` y `APP_VERSION` en `js
 (deben coincidir). La app mostrará «Hay una versión nueva» y se actualizará al pulsar **Actualizar**,
 después de guardar todo lo pendiente.
 
-## El inicio: a quién llevas tiempo sin ver
+## El inicio y a quién llevas tiempo sin ver
 
 La app abre siempre en **Hoteles**, que hace de inicio.
 
 - **Hoteles:** primero los hoteles foco y, después, los que llevan **más días sin visita**. Cada tarjeta dice
-  cuándo fue la última. Cuenta como visita una interacción de tipo **Visita** en ese hotel (una llamada o una
-  reunión no). Con **más de 15 días**, o sin ninguna visita, sale en terracota.
-- **Sin contacto reciente:** las 5 personas que más tiempo llevan sin una interacción contigo (de cualquier tipo).
-  Primero las que pasan de su umbral: **90 días**, o **30** si es la dirección del hotel (puesto «Director/a»,
-  «Director/a de hotel» o «general», «Hotel manager» o «General manager»). **Ver todos** despliega la lista
-  completa, con las personas con las que aún no hay ninguna interacción al final. Quien ya no está en ningún hotel no sale.
-- **Con un hotel elegido**, su ficha dice cuándo fue la última visita y trae su propio «Sin contacto reciente»
-  con la gente de ese hotel: con quién te toca hablar estando allí.
+  cuándo fue la última, y la ficha de cada hotel también. Cuenta como visita una interacción de tipo **Visita**
+  en ese hotel (una llamada o una reunión no). Con **más de 15 días**, o sin ninguna visita, sale en terracota.
+- **Personas → Sin contacto reciente:** las 5 personas que más tiempo llevan sin una interacción contigo
+  (de cualquier tipo). Primero las que pasan de su umbral: **90 días**, o **30** si es la dirección del hotel
+  (puesto «Director/a», «Director/a de hotel» o «general», «Hotel manager» o «General manager»). **Ver todos**
+  despliega la lista completa, con las personas con las que aún no hay ninguna interacción al final.
+  Con un hotel elegido, solo su gente: con quién te toca hablar estando allí. Quien ya no está en ningún hotel no sale.
 - Lo que tiene fecha futura no cuenta: ni es una visita ni un contacto.
 
 ## El hotel en el que estás
@@ -190,7 +189,7 @@ cambios en paralelo que se combinan solos, conflictos resueltos campo a campo, b
 a medias que sobrevive a una recarga, copias y restauración, archivos dañados o ajenos, archivos antiguos
 y un menú de compartir cancelado. Al final, PC y móvil quedan con los mismos datos y versiones.
 La del inicio comprueba qué cuenta como visita y como contacto, los umbrales (15 días; 90 y 30 para la dirección),
-el orden de hoteles y personas, «Ver todos», la ficha del hotel y el móvil.
+el orden de hoteles y personas, «Ver todos» en Personas, el filtro por hotel y el móvil.
 
 ## Plan
 
@@ -199,7 +198,7 @@ el orden de hoteles y personas, «Ver todos», la ficha del hotel y el móvil.
 | **0 · Cimientos** ✅ | PWA instalable y offline, pestañas, temas, base de datos con versiones, guardado automático, alta de hoteles |
 | **1 · Núcleo** ✅ | Hotel en el que estás (ubicación o manual) filtrando todo, fichas de hotel, Personas con histórico, Interacciones con notas y tareas |
 | **2 · Sincronización** ✅ | Exportar e importar JSON, combinación campo a campo, estados 🟢🟠🔴, conflictos, copias de seguridad |
-| **2.1 · Inicio** ✅ | Fuera la Agenda (duplicaba Outlook). Inicio con días sin visita por hotel y personas sin contacto reciente |
+| **2.1 · Inicio** ✅ | Fuera la Agenda (duplicaba Outlook). Inicio con días sin visita por hotel; «Sin contacto reciente» en Personas |
 | 3 · Indicadores | Plantilla Excel, importación validada, panel de indicadores |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 

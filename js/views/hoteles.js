@@ -1,17 +1,17 @@
 // Pestaña Hoteles.
 // Es el inicio de la app: abre siempre aquí.
-//  · Con «Todos» elegido: los hoteles (primero los foco; después, los que llevan más días sin visita) y las
-//    personas con las que llevas más tiempo sin contacto. Tocar un hotel lo pone en contexto.
-//  · Con un hotel en contexto: su ficha (contexto, lo pendiente, sin contacto reciente, personas e interacciones).
+//  · Con «Todos» elegido: los hoteles (primero los foco; después, los que llevan más días sin visita).
+//    Tocar un hotel lo pone en contexto.
+//  · Con un hotel en contexto: su ficha (última visita, contexto, lo pendiente, personas e interacciones).
 // Los hoteles no vienen escritos en el código: los das de alta tú (o, desde la fase 3, el Excel).
 
 import { get, save } from '../core/store.js';
-import { CODIGO_HOTEL, hotelId, UMBRAL_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION } from '../core/schema.js';
-import { personasDe, tareasPendientes, interaccionesDe, resumenTareas, ultimaVisita, hotelesPorVisita, radarPersonas } from '../core/consultas.js';
+import { CODIGO_HOTEL, hotelId, UMBRAL_VISITA } from '../core/schema.js';
+import { personasDe, tareasPendientes, interaccionesDe, resumenTareas, ultimaVisita, hotelesPorVisita } from '../core/consultas.js';
 import { posicionActual, parseCoords, RADIO_AQUI } from '../core/ubicacion.js';
 import { hotelActual, elegirHotel, distanciaA, usarPosicion } from '../contexto.js';
 import { esc, icon, dialog, autosaveStatus, bindAutosave, toast, fmtFecha, fmtDistancia, plural } from '../ui.js';
-import { avatar, puestoDe, listaPendientes, clicTarea, hace, filaRadar } from './comun.js';
+import { avatar, puestoDe, listaPendientes, clicTarea, hace } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 import { importarDesdeArchivo } from './sincronizar.js';
 import { openPersona, openNuevaPersona } from './personas.js';
@@ -27,53 +27,10 @@ export function renderHoteles(el) {
   else renderRejilla(el);
 }
 
-// ── Radar de visitas y contactos ────────────────────────────────────────────
+// ── Días sin visita ─────────────────────────────────────────────────────────
 
 const visitaTarde = (dias) => dias == null || dias > UMBRAL_VISITA;
 const textoVisita = (dias) => (dias == null ? 'Sin visitas' : hace(dias));
-
-// Listas de «Sin contacto reciente» desplegadas («*» = con «Todos»). Se mantienen al repintar.
-const MAX_RADAR = 5;
-const desplegados = new Set();
-
-function seccionRadar(hotelId) {
-  const { conContacto, nunca, fuera } = radarPersonas(hotelId);
-  const total = conContacto.length + nunca.length;
-  if (!total) return '';
-  const abierto = desplegados.has(hotelId || '*');
-  const conHotel = !hotelId;
-  const filas = (xs) => xs.map((x) => filaRadar(x, { conHotel })).join('');
-  const grupo = (titulo, xs) => (xs.length ? `<h4>${esc(titulo)} · ${xs.length}</h4>${filas(xs)}` : '');
-  const ocultas = abierto ? 0 : total - Math.min(MAX_RADAR, conContacto.length);
-  const resumen = [fuera ? `${plural(fuera, 'pasa', 'pasan')} del umbral` : '', nunca.length ? `${nunca.length} sin ninguna interacción` : '']
-    .filter(Boolean)
-    .join(' · ');
-  return `<section class="card sec sec-radar" aria-label="Sin contacto reciente">
-    <div class="sec-head"><h2>Sin contacto reciente</h2><span class="sub">${esc(resumen || 'Todo el mundo al día')}</span></div>
-    ${
-      abierto
-        ? grupo('Pasan del umbral', conContacto.filter((x) => x.fuera)) +
-          grupo('Dentro del umbral', conContacto.filter((x) => !x.fuera)) +
-          grupo('Sin ninguna interacción', nunca)
-        : filas(conContacto.slice(0, MAX_RADAR)) ||
-          `<p class="hint">Todavía no hay interacciones con nadie${hotelId ? ' de este hotel' : ''}.</p>`
-    }
-    ${
-      ocultas > 0 || abierto
-        ? `<button class="link-btn rad-mas" data-radar="${esc(hotelId || '*')}" aria-expanded="${abierto}">${abierto ? 'Ver menos' : `Ver todos (${total})`}${icon('chevron', 16)}</button>`
-        : ''
-    }
-    <p class="hint">Umbral: ${UMBRAL_CONTACTO} días sin contacto; ${UMBRAL_CONTACTO_DIRECCION} con la dirección del hotel.</p>
-  </section>`;
-}
-
-/** Despliega o recoge «Sin contacto reciente» y vuelve a pintar la vista. */
-function alternarRadar(el, clave) {
-  if (desplegados.has(clave)) desplegados.delete(clave);
-  else desplegados.add(clave);
-  renderHoteles(el);
-  el.querySelector(`[data-radar="${clave}"]`)?.focus({ preventScroll: true });
-}
 
 // ── Inicio con «Todos» ──────────────────────────────────────────────────────
 
@@ -96,10 +53,7 @@ function renderRejilla(el) {
     </div>
     ${
       n
-        ? `<div class="inicio">
-             <div class="grid-hotels">${hs.map(tarjeta).join('')}</div>
-             ${seccionRadar(null)}
-           </div>
+        ? `<div class="grid-hotels">${hs.map(tarjeta).join('')}</div>
            <p class="hint">Primero los hoteles foco; después, los que llevan más días sin visita. Toca uno para ver su ficha. Arriba eliges en qué hotel estás: filtra todas las pestañas.</p>`
         : `<section class="empty">
             ${icon('hotel', 32)}
@@ -113,10 +67,6 @@ function renderRejilla(el) {
   el.onclick = (e) => {
     if (e.target.closest('[data-hotel-new]')) return openNuevoHotel();
     if (e.target.closest('[data-importar-datos]')) return importarDesdeArchivo();
-    const r = e.target.closest('[data-radar]');
-    if (r) return alternarRadar(el, r.dataset.radar);
-    const p = e.target.closest('[data-per]');
-    if (p) return openPersona(p.dataset.per);
     const card = e.target.closest('[data-hotel]');
     if (card) elegirHotel(card.dataset.hotel);
   };
@@ -172,8 +122,6 @@ function renderFicha(el, h) {
         ${pend.length ? listaPendientes(pend, { max: 6 }) : '<p class="hint">Las tareas de las interacciones de este hotel aparecen aquí.</p>'}
       </section>
 
-      ${seccionRadar(h.id)}
-
       <section class="card sec sec-per">
         <div class="sec-head"><h2>Personas</h2><span class="sub">${personas.length || ''}</span>
           <button class="link-btn" data-per-nueva>${icon('plus', 16)}Añadir</button></div>
@@ -214,8 +162,6 @@ function renderFicha(el, h) {
     if (e.target.closest('[data-hotel-edit]')) return openHotel(h.id);
     if (e.target.closest('[data-int-nueva]')) return openNuevaInteraccion({ hotelId: h.id });
     if (e.target.closest('[data-per-nueva]')) return openNuevaPersona({ hotelId: h.id });
-    const r = e.target.closest('[data-radar]');
-    if (r) return alternarRadar(el, r.dataset.radar);
     if (e.target.closest('[data-ver-pend]')) {
       try {
         localStorage.setItem('bcn-int-modo', 'pendiente');
