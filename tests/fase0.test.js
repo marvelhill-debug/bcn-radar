@@ -44,9 +44,9 @@ function watchErrors(page, bag) {
   await page.waitForFunction(() => document.querySelector('#me')?.textContent.includes('Ana'));
   ok(true, 'El nombre del autor aparece en el menú');
 
-  ok((await page.locator('.nav-v a').count()) === 5, 'Cinco pestañas en el menú lateral');
+  ok((await page.locator('.nav-v a').count()) === 4, 'Cuatro pestañas en el menú lateral');
   const labels = await page.locator('.nav-v a').allTextContents();
-  ok(labels.map((s) => s.trim()).join('|') === 'Hoteles|Personas|Interacciones|Agenda|Indicadores', `Orden de pestañas: ${labels.join(', ')}`);
+  ok(labels.map((s) => s.trim()).join('|') === 'Hoteles|Personas|Interacciones|Indicadores', `Orden de pestañas: ${labels.join(', ')}`);
   ok((await page.textContent('#syncbox')).includes('Sin cambios pendientes'), 'Estado 🟢 sin cambios pendientes');
   ok((await page.locator('.hotel-card').count()) === 0 && (await page.locator('.empty [data-hotel-new]').count()) === 1, 'Sin hoteles en el código: la pestaña empieza vacía');
 
@@ -219,7 +219,7 @@ function watchErrors(page, bag) {
     await mp.click('#dlg-bienvenida button[type=submit]');
     await mp.waitForSelector('.top .pill');
     ok(await mp.locator('.side').isHidden(), `Móvil (${scheme}): sin menú lateral`);
-    ok((await mp.locator('.nav-h a').count()) === 5, `Móvil (${scheme}): pestañas arriba`);
+    ok((await mp.locator('.nav-h a').count()) === 4, `Móvil (${scheme}): pestañas arriba`);
     const overflow = await mp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     ok(overflow <= 0, `Móvil (${scheme}): sin desbordamiento horizontal (${overflow}px)`);
     const minFont = await mp.evaluate(() =>

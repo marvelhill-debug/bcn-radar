@@ -292,10 +292,11 @@ const legible = (page) =>
   ok((await page.locator('#dlg-per .mini-int').count()) === 1, 'Ficha de persona: sus interacciones');
   await page.click('#dlg-per [data-close]');
 
-  // La agenda nunca muestra tareas
-  await page.click('.nav-v a[data-tab=agenda]');
-  await page.waitForSelector('.view-head h1:has-text("Agenda")');
-  ok((await page.locator('#view .tarea').count()) === 0, 'La Agenda no muestra tareas');
+  // La Agenda ya no existe: un enlace antiguo lleva al inicio (Hoteles)
+  ok((await page.locator('[data-tab=agenda]').count()) === 0, 'Sin pestaña Agenda');
+  await page.evaluate(() => (location.hash = '#agenda'));
+  await page.waitForFunction(() => location.hash === '#hoteles');
+  ok(true, 'Un enlace antiguo a la Agenda lleva a Hoteles');
 
   // Rejilla con «Todos» y modo oscuro
   await page.click('.nav-v a[data-tab=hoteles]');

@@ -1,14 +1,8 @@
-// Pestañas que se construyen en fases posteriores.
+// Pestaña que se construye en una fase posterior (Indicadores, fase 3).
 import { INDICADORES } from '../core/schema.js';
 import { esc, icon } from '../ui.js';
 
 const TEXTOS = {
-  agenda: {
-    icon: 'calendar',
-    fase: 'Fase 3',
-    titulo: 'Agenda',
-    texto: 'Reuniones, citas y eventos con fecha, hora, lugar, hotel y personas. La Agenda no muestra tareas: lo pendiente vive solo en Interacciones.',
-  },
   indicadores: {
     icon: 'chart',
     fase: 'Fase 3',

@@ -5,7 +5,6 @@
 //         ├─< interaccion >─< persona          (personaIds: varias personas por interacción)
 //         │      ├─< nota    (Lo importante)
 //         │      └─< tarea   (Lo pendiente)
-//         ├─< evento                           (Agenda: nunca contiene tareas)
 //         └─< indicador                        (un valor por hotel · indicador · mes)
 //  importacion                                 (registro de cada carga de Excel o JSON)
 
@@ -20,7 +19,6 @@ export const TYPES = {
   interaccion: { prefix: 'int', label: 'Interacción',  plural: 'Interacciones' },
   nota:        { prefix: 'not', label: 'Nota',         plural: 'Notas' },
   tarea:       { prefix: 'tar', label: 'Tarea',        plural: 'Tareas' },
-  evento:      { prefix: 'evt', label: 'Evento',       plural: 'Eventos' },
   indicador:   { prefix: 'ind', label: 'Indicador',    plural: 'Indicadores' },
   importacion: { prefix: 'imp', label: 'Importación',  plural: 'Importaciones' },
 };
@@ -33,13 +31,17 @@ export const TYPES = {
 //  nota         interaccionId, texto, registradoPor   (la fecha de registro es createdAt)
 //  tarea        interaccionId, descripcion, registradoPor, responsable (texto), responsableId
 //               (si es alguien de Personas), fechaPrevista, estado ('pendiente' | 'completada'), fechaFin
-//  evento       titulo, fecha, hora, horaFin, ubicacion, hotelId, personaIds[]
 //  indicador    hotelId, indicador, periodo ('AAAA-MM'), valor, fechaCorte, cierre (bool),
 //               importacionId, historial[] (valores anteriores del mismo mes)
 //  importacion  archivo, fecha, tipo ('excel' | 'json'), resultado, dispositivo
 
 // Tipos de interacción (el primero es el que se propone por defecto al crear una).
 export const TIPOS_INTERACCION = ['Visita', 'Reunión', 'One-to-one', 'Llamada', 'Videollamada', 'Briefing', 'Otro'];
+
+// Radar de contacto (inicio). Una visita a un hotel es cualquier interacción en él que no sea a distancia.
+export const TIPOS_A_DISTANCIA = ['Llamada', 'Videollamada'];
+export const DIAS_SIN_VISITA = 30; // a partir de aquí, el hotel se marca en terracota
+export const DIAS_SIN_CONTACTO = 60; // ídem para una persona sin ninguna interacción
 
 // Indicadores de RR. HH. Siempre mensuales: el dato puede ser provisional
 // (acumulado a la fecha de corte) o de cierre de mes.

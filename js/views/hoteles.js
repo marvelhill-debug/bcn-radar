@@ -133,7 +133,7 @@ function renderFicha(el, h) {
         }
       </section>
     </div>
-    <p class="hint">La agenda y los indicadores del hotel llegan en la fase 3.</p>`;
+    <p class="hint">Los indicadores del hotel llegan en la fase 3.</p>`;
 
   bindAutosave(el.querySelector('#hf-ctx'), el.querySelector('#hf-ctx-st'), (contexto) => save('hotel', h.id, { ...get(h.id).data, contexto }));
 

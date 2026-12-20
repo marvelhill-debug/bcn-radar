@@ -1,6 +1,6 @@
 # BCN Radar
 
-Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, interacciones, agenda e indicadores.
+Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, interacciones e indicadores.
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
@@ -101,7 +101,7 @@ index.html              Estructura mínima; el tema se aplica antes de pintar
 manifest.webmanifest    Datos de instalación (nombre, iconos, colores)
 sw.js                   Service worker: copia local de la app para funcionar sin conexión
 css/app.css             Estilos. Claro = paleta A (arena, terracota, oliva) · Oscuro = paleta B
-js/app.js               Arranque, navegación entre las 5 pestañas, indicador de sincronización
+js/app.js               Arranque, navegación entre las 4 pestañas, indicador de sincronización
 js/contexto.js          Hotel en el que estás: elección automática por ubicación o manual, y su barra
 js/theme.js             Tema automático / claro / oscuro
 js/ui.js                Escape de texto, iconos, fechas, avisos
@@ -132,7 +132,6 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 | `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra |
 | `nota` | **Lo importante**: interacción, texto, autor, fecha. Sin estado |
 | `tarea` | **Lo pendiente**: interacción, descripción, quién la registra, responsable, fecha prevista, estado y fecha real de fin |
-| `evento` | Agenda: título, fecha, hora, lugar, hotel y personas. **Nunca contiene tareas** |
 | `indicador` | hotel · indicador · mes (`AAAA-MM`), valor, fecha de corte, provisional o cierre, e historial de valores anteriores |
 | `importacion` | archivo, fecha, tipo (Excel o JSON) y resultado |
 
@@ -165,7 +164,7 @@ node tests/fase1.test.js
 node tests/fase2.test.js
 ```
 
-Comprueban, entre otras cosas, el primer arranque, las 5 pestañas, el alta y edición de hoteles, el guardado automático,
+Comprueban, entre otras cosas, el primer arranque, las 4 pestañas, el alta y edición de hoteles, el guardado automático,
 la persistencia tras recargar, las reglas de versiones, el funcionamiento sin conexión, la sincronización
 entre pestañas, la caché completa, la versión, el móvil sin desbordamiento y el texto mínimo de 13 px.
 La fase 1 simula ubicaciones (en el hotel, cerca, en otro hotel y lejos) y recorre personas con cambio de hotel,
@@ -179,10 +178,10 @@ y un menú de compartir cancelado. Al final, PC y móvil quedan con los mismos d
 
 | Fase | Contenido |
 |---|---|
-| **0 · Cimientos** ✅ | PWA instalable y offline, 5 pestañas, temas, base de datos con versiones, guardado automático, alta de hoteles |
+| **0 · Cimientos** ✅ | PWA instalable y offline, pestañas, temas, base de datos con versiones, guardado automático, alta de hoteles |
 | **1 · Núcleo** ✅ | Hotel en el que estás (ubicación o manual) filtrando todo, fichas de hotel, Personas con histórico, Interacciones con notas y tareas |
 | **2 · Sincronización** ✅ | Exportar e importar JSON, combinación campo a campo, estados 🟢🟠🔴, conflictos, copias de seguridad |
-| 3 · Agenda e Indicadores | Eventos, plantilla Excel, importación validada, panel de indicadores |
+| 3 · Indicadores | Plantilla Excel, importación validada, panel de indicadores |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

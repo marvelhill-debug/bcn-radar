@@ -1,5 +1,5 @@
 // Arranque de BCN Radar: estructura (menú lateral en escritorio, cabecera con pestañas en móvil),
-// barra del hotel en contexto, navegación entre las 5 pestañas, indicador de sincronización y service worker.
+// barra del hotel en contexto, navegación entre las 4 pestañas, indicador de sincronización y service worker.
 
 import { initStore, subscribe, syncStatus, getMeta, requestPersistence } from './core/store.js';
 import { tareasPendientes } from './core/consultas.js';
@@ -14,12 +14,12 @@ import { renderInteracciones, openNuevaInteraccion } from './views/interacciones
 import { renderVacia } from './views/vacias.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
 
-// Las cinco pestañas: decisión funcional cerrada.
+// Cuatro pestañas. La Agenda se descartó: duplicaba el calendario de Outlook.
+// La primera (Hoteles) es el inicio: la app abre en ella.
 const TABS = [
   { id: 'hoteles', label: 'Hoteles', icon: 'hotel', render: renderHoteles },
   { id: 'personas', label: 'Personas', icon: 'people', render: renderPersonas },
   { id: 'interacciones', label: 'Interacciones', icon: 'chat', render: renderInteracciones },
-  { id: 'agenda', label: 'Agenda', icon: 'calendar', render: (el) => renderVacia(el, 'agenda') },
   { id: 'indicadores', label: 'Indicadores', icon: 'chart', render: (el) => renderVacia(el, 'indicadores') },
 ];
 
