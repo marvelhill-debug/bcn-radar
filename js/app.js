@@ -12,7 +12,7 @@ import { franjaHotel } from './views/identidad.js';
 import { renderHoteles } from './views/hoteles.js';
 import { renderPersonas } from './views/personas.js';
 import { renderInteracciones, openNuevaInteraccion } from './views/interacciones.js';
-import { renderVacia } from './views/vacias.js';
+import { renderIndicadores } from './views/indicadores.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
 
 // Cuatro pestañas. La Agenda se descartó: duplicaba el calendario de Outlook.
@@ -21,7 +21,7 @@ const TABS = [
   { id: 'hoteles', label: 'Hoteles', icon: 'hotel', render: renderHoteles },
   { id: 'personas', label: 'Personas', icon: 'people', render: renderPersonas },
   { id: 'interacciones', label: 'Interacciones', icon: 'chat', render: renderInteracciones },
-  { id: 'indicadores', label: 'Indicadores', icon: 'chart', render: (el) => renderVacia(el, 'indicadores') },
+  { id: 'indicadores', label: 'Indicadores', icon: 'chart', render: renderIndicadores },
 ];
 
 const app = document.getElementById('app');

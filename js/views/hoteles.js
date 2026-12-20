@@ -2,8 +2,8 @@
 // Es el inicio de la app: abre siempre aquí.
 //  · Con «Todos» elegido: los hoteles (primero los foco; después, los que llevan más días sin visita).
 //    Tocar un hotel lo pone en contexto.
-//  · Con un hotel en contexto: su ficha (última visita, contexto, lo pendiente, personas e interacciones).
-// Los hoteles no vienen escritos en el código: los das de alta tú (o, desde la fase 3, el Excel).
+//  · Con un hotel en contexto: su ficha (última visita, indicadores, contexto, lo pendiente, personas e interacciones).
+// Los hoteles no vienen escritos en el código: los das de alta tú (o, más adelante, desde Excel).
 
 import { get, save } from '../core/store.js';
 import { CODIGO_HOTEL, hotelId, UMBRAL_VISITA } from '../core/schema.js';
@@ -18,6 +18,7 @@ import { importarDesdeArchivo } from './sincronizar.js';
 import { openPersona, openNuevaPersona } from './personas.js';
 import { fotoHotel, logoMarca } from './identidad.js';
 import { guardarLogo } from './marcas.js';
+import { barraIndicadores, engancharBarra } from './indicadores.js';
 
 const distTexto = (h) => {
   const d = distanciaA(h);
@@ -117,6 +118,7 @@ function renderFicha(el, h) {
       } · <span class="visita${visitaTarde(dias) ? ' late' : ''}">${icon('calendar', 13)}${dias == null ? 'sin visitas registradas' : `última visita ${esc(hace(dias))}`}</span></span>
       ${datosHotel(h)}
     </div>
+    ${barraIndicadores(h)}
     <div class="ficha-grid">
       <section class="card sec sec-ctx">
         <div class="sec-head"><h2>Contexto</h2><span class="saved" id="hf-ctx-st" aria-live="polite"></span></div>
@@ -161,8 +163,8 @@ function renderFicha(el, h) {
             : '<p class="hint">Todavía sin interacciones en este hotel.</p>'
         }
       </section>
-    </div>
-    <p class="hint">Los indicadores del hotel llegan en la fase 3.</p>`;
+    </div>`;
+  engancharBarra(el);
 
   bindAutosave(el.querySelector('#hf-ctx'), el.querySelector('#hf-ctx-st'), (contexto) => save('hotel', h.id, { ...get(h.id).data, contexto }));
 

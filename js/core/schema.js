@@ -22,6 +22,7 @@ export const TYPES = {
   nota:        { prefix: 'not', label: 'Nota',         plural: 'Notas' },
   tarea:       { prefix: 'tar', label: 'Tarea',        plural: 'Tareas' },
   indicador:   { prefix: 'ind', label: 'Indicador',    plural: 'Indicadores' },
+  catalogo:    { prefix: 'cat', label: 'Indicador del catálogo', plural: 'Catálogo de indicadores' },
   importacion: { prefix: 'imp', label: 'Importación',  plural: 'Importaciones' },
 };
 
@@ -37,6 +38,8 @@ export const TYPES = {
 //               (si es alguien de Personas), fechaPrevista, estado ('pendiente' | 'completada'), fechaFin
 //  indicador    hotelId, indicador, periodo ('AAAA-MM'), valor, fechaCorte, cierre (bool),
 //               importacionId, historial[] (valores anteriores del mismo mes)
+//  catalogo     indicador (código), visible, objetivo, mejor ('sube' | 'baja' | ''), definicion
+//               (lo que cambias en el catálogo; lo demás sale de INDICADORES)
 //  importacion  archivo, fecha, tipo ('excel' | 'json'), resultado, dispositivo
 
 // Tipos de interacción (el primero es el que se propone por defecto al crear una).
@@ -64,20 +67,45 @@ export function esDireccionHotel(puesto) {
 
 // Indicadores de RR. HH. Siempre mensuales: el dato puede ser provisional
 // (acumulado a la fecha de corte) o de cierre de mes.
-// `mejor`: hacia dónde es buena la evolución ('baja' | 'sube' | null).
+// Catálogo de indicadores (mensuales, por hotel). En la app se cambian: si se ven, el objetivo,
+// si es mejor que suba o que baje y la definición. «acumula» dice cómo se calcula el acumulado del año:
+//   suma   → se suman los meses (rotación, coste)        media  → media de los meses con dato
+//   ultimo → el último mes con dato (una foto a fin de mes)  ratio  → se recalcula con los acumulados
+// «corto»: el nombre en la barrita de la ficha. «soporte»: se carga, pero no se enseña (sirve para calcular otro).
 export const INDICADORES = [
-  { code: 'rot_voluntaria',   nombre: 'Rotación voluntaria',        unidad: '%',    mejor: 'baja' },
-  { code: 'rot_involuntaria', nombre: 'Rotación involuntaria',      unidad: '%',    mejor: 'baja' },
-  { code: 'absentismo',       nombre: 'Absentismo',                 unidad: '%',    mejor: 'baja' },
-  { code: 'bajas_larga',      nombre: 'Bajas de larga duración',    unidad: 'n',    mejor: 'baja' },
-  { code: 'vacantes',         nombre: 'Vacantes abiertas',          unidad: 'n',    mejor: 'baja' },
-  { code: 'lead_time',        nombre: 'Tiempo medio de selección',  unidad: 'días', mejor: 'baja' },
-  { code: 'cobertura_interna',nombre: 'Cobertura interna',          unidad: '%',    mejor: 'sube' },
-  { code: 'enps',             nombre: 'eNPS',                       unidad: 'pts',  mejor: 'sube' },
-  { code: 'coste_social',     nombre: 'Coste social',               unidad: '€',    mejor: null,
-    def: 'Coste social real del mes (acumulado a la fecha de corte o de cierre).' },
-  { code: 'desviacion',       nombre: 'Desviación del coste social',unidad: '%',    mejor: 'baja',
+  { code: 'rot_voluntaria',    nombre: 'Rotación voluntaria', corto: 'Rot. voluntaria',
+    unidad: '%', mejor: 'baja', acumula: 'suma',
+    def: 'Bajas voluntarias del mes ÷ plantilla media del mes × 100.' },
+  { code: 'rot_involuntaria',  nombre: 'Rotación involuntaria', corto: 'Rot. involuntaria',
+    unidad: '%', mejor: 'baja', acumula: 'suma',
+    def: 'Bajas no voluntarias del mes (despidos, fin de contrato) ÷ plantilla media del mes × 100.' },
+  { code: 'absentismo',        nombre: 'Absentismo', corto: 'Absentismo',
+    unidad: '%', mejor: 'baja', acumula: 'media',
+    def: 'Horas de ausencia (incapacidad temporal, accidentes, permisos no retribuidos) ÷ horas teóricas × 100.' },
+  { code: 'bajas_larga',       nombre: 'Bajas de larga duración', corto: 'Bajas > 30 días',
+    unidad: 'n', mejor: 'baja', acumula: 'ultimo',
+    def: 'Personas de baja desde hace más de 30 días, a final de mes.' },
+  { code: 'vacantes',          nombre: 'Vacantes abiertas', corto: 'Vacantes',
+    unidad: 'n', mejor: 'baja', acumula: 'ultimo',
+    def: 'Puestos sin cubrir a final de mes.' },
+  { code: 'lead_time',         nombre: 'Tiempo medio de selección', corto: 'Tiempo selección',
+    unidad: 'días', mejor: 'baja', acumula: 'media',
+    def: 'Días desde que se abre una vacante hasta que se cubre (media de las cubiertas en el mes).' },
+  { code: 'cobertura_interna', nombre: 'Cobertura interna', corto: 'Cobertura interna',
+    unidad: '%', mejor: 'sube', acumula: 'media',
+    def: 'Vacantes cubiertas con personas de la compañía ÷ vacantes cubiertas × 100.' },
+  { code: 'enps',              nombre: 'eNPS', corto: 'eNPS',
+    unidad: 'pts', mejor: 'sube', acumula: 'ultimo',
+    def: '% de promotores − % de detractores en la última encuesta (de −100 a +100).' },
+  { code: 'coste_social',      nombre: 'Coste social', corto: 'Coste social',
+    unidad: '€', mejor: '', acumula: 'suma',
+    def: 'Coste de personal real del mes: salarios y Seguridad Social.' },
+  { code: 'desviacion',        nombre: 'Desviación del coste social', corto: 'Desv. coste social',
+    unidad: '%', mejor: 'baja', acumula: 'ratio',
     def: '(Coste social real − presupuesto) ÷ presupuesto × 100. Positivo: por encima del presupuesto; negativo: por debajo.' },
+  { code: 'presupuesto',       nombre: 'Presupuesto de coste social', corto: 'Presupuesto',
+    unidad: '€', mejor: '', acumula: 'suma', soporte: true,
+    def: 'Presupuesto de coste social del mes. No se enseña: sirve para calcular la desviación.' },
 ];
 
 // Los hoteles no están en el código: se dan de alta en la pestaña Hoteles (y, desde la fase 3,
