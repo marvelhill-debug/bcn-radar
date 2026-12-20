@@ -264,6 +264,8 @@ a { color: var(--accent-text); }
 .error:empty { display: none; }
 .meta-line { font-size: 14px; color: var(--muted); }
 .code-input { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.input[readonly] { background: var(--surface-2); color: var(--muted); cursor: default; }
+.input[readonly]:focus { outline: none; box-shadow: none; }
 form.dlg-body .btn.primary { justify-self: start; }
 .input {
   width: 100%; height: 44px; padding: 0 12px;

@@ -278,7 +278,11 @@ function openHotel(id) {
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="dlg-body">
-      <p class="meta-line">Código de hotel <span class="code">${esc(h.data.codigo)}</span></p>
+      <div class="field">
+        <label for="ht-codigo-fijo">Código de hotel</label>
+        <input id="ht-codigo-fijo" class="input code-input" value="${esc(h.data.codigo)}" readonly aria-describedby="ht-codigo-hint">
+        <small class="hint" id="ht-codigo-hint">No se puede cambiar: identifica al hotel en todos tus dispositivos y en el Excel.</small>
+      </div>
       ${campos(h.data)}
       <p class="error" id="ht-err" role="alert"></p>
       <span class="saved" id="ht-st" aria-live="polite"></span>

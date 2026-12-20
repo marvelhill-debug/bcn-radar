@@ -140,6 +140,7 @@ const marcas = (page) => page.evaluate(async () => (await import('./js/core/stor
   await pc.waitForSelector('#dlg-hotel[open]');
   ok((await pc.$$eval('#ht-marcas option', (os) => os.map((o) => o.value))).join('|') === 'Alba Hotels|Marca Libre', 'La marca se elige de la lista (sin duplicar «alba hotels»)');
   ok(!/Teléfono|Estrellas|Habitaciones|Datos del hotel/.test(await pc.textContent('#dlg-hotel')), 'Sin teléfono, estrellas, habitaciones ni dirección postal');
+  ok((await pc.inputValue('#ht-codigo-fijo')) === '11' && (await pc.getAttribute('#ht-codigo-fijo', 'readonly')) !== null, 'El código del hotel se ve en «Editar», sin poder cambiarlo');
 
   // Foto grande y con ruido: se reduce a unos 200 KB
   const grande = await imagen(pc, { ancho: 3000, alto: 2000, ruido: true });
