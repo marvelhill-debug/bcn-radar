@@ -14,6 +14,12 @@ export const comparaConBcn = (i) => ['%', 'días', 'pts'].includes(i?.unidad);
 /** Cómo se calcula el acumulado del año. «ratio» no se elige: se recalcula con otros indicadores. */
 export const ACUMULA = { suma: 'Se suman', media: 'Media', ultimo: 'Dato de cierre' };
 
+/** Unidades posibles de un indicador (también de los que das de alta tú). */
+export const UNIDADES = ['%', 'n', 'días', 'pts', '€'];
+
+/** Acumulado por defecto de un indicador nuevo: los euros se suman; las personas, el dato de cierre; el resto, la media. */
+export const acumulaDefecto = (unidad) => (unidad === '€' ? 'suma' : unidad === 'n' ? 'ultimo' : 'media');
+
 // ── Lo que estás mirando: mes o acumulado, y qué mes ────────────────────────
 
 const CLAVE = 'bcn-ind';
@@ -54,7 +60,13 @@ function idx() {
     meta.set(d.periodo, { cierre: m.cierre && !!d.cierre, fechaCorte: [m.fechaCorte, d.fechaCorte || ''].sort().pop() });
   }
   const ajustes = new Map(list('catalogo').map((c) => [c.data.indicador, c.data]));
-  const cat = INDICADORES.map((i) => {
+  // Los indicadores que das de alta tú (desde el Excel del catálogo) van detrás de los de serie.
+  const deSerie = new Set(INDICADORES.map((i) => i.code));
+  const propios = [...ajustes.values()]
+    .filter((a) => a.indicador && !deSerie.has(a.indicador) && a.nombre && UNIDADES.includes(a.unidad))
+    .map((a) => ({ code: a.indicador, nombre: a.nombre, corto: a.corto || a.nombre, unidad: a.unidad, mejor: '', acumula: acumulaDefecto(a.unidad), def: '', propio: true }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+  const cat = [...INDICADORES, ...propios].map((i) => {
     const a = ajustes.get(i.code) || {};
     return {
       ...i,

@@ -4,7 +4,7 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 3 · indicadores** (v0.5.0): panel y catálogo listos; la carga desde Excel llega en la 2.3. Ver el plan más abajo.
+> Estado: **fase 3 · carga desde Excel** (v0.6.0): indicadores, catálogo y carga masiva con plantillas. Ver el plan más abajo.
 
 ## Probarla en local
 
@@ -92,6 +92,36 @@ no se calcula: se carga como un hotel más, con el código **BCN**.
   Personas y euros (vacantes, bajas largas, coste social, presupuesto) son sumas: el total BCN no se compara con un
   hotel ni con el objetivo, que es por hotel. La desviación del coste social se recalcula con coste y presupuesto.
 
+## Carga desde Excel
+
+**Datos y ajustes → Carga desde Excel.** Para dar de alta o poner al día muchas cosas de golpe.
+
+- **Plantillas:** Hoteles, Personas, Marcas, Catálogo de indicadores, Datos de indicadores, Interacciones (con su
+  hoja de Tareas) y **Todo en un archivo**. Vienen **con tus datos de ahora** (las interacciones, vacías; los datos
+  de indicadores, con una fila por hotel y otra para BCN del mes en curso), con listas desplegables donde toca
+  y una hoja **Instrucciones** que explica cada columna. Las columnas en gris son para orientarte: la app no las lee.
+- **Subir Excel** (`.xlsx` o `.csv`; el `.xls` antiguo no: guárdalo antes como `.xlsx`). Cada hoja se reconoce por
+  su nombre o, si no, por sus columnas, así que se pueden juntar varias en un archivo.
+- **Vista previa antes de guardar nada:** por hoja, cuántas filas entran nuevas, cuántas cambian, cuántas siguen igual
+  y cuántas se rechazan, **con la fila y el motivo**. **Aplicar la carga** guarda todo de una vez (o nada), después
+  de una **copia de seguridad**, y queda en «Últimas cargas».
+- **Nunca borra nada.** Una celda vacía deja lo que hubiera. Subir dos veces el mismo archivo no duplica: sale «sin cambios».
+  Si una misma fila aparece dos veces en el archivo, no entra ninguna de las dos.
+
+Reglas por tipo:
+
+| Hoja | Se reconoce por | Qué hace |
+|---|---|---|
+| Marcas | nombre | Solo crea las que faltan (también se crean al escribirlas en Hoteles). Los logos, en la app |
+| Hoteles | código (número) | Alta o actualización. BCN no es un hotel. La foto, en la app |
+| Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas) | Si el nombre coincide con dos personas, se rechaza y pide el ID. Cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». **Fecha de salida** cierra su puesto sin borrar a nadie |
+| Catálogo | código | Visible, acumulado, mejor si, objetivo y definición. Un código nuevo da de alta **un indicador propio**. No se borran: Visible = No. Un guion (-) quita el objetivo o vuelve a la definición de serie |
+| Datos de indicadores | código de hotel (o BCN) + mes | Una columna por indicador. Provisional (con fecha de corte) o cierre. Un cierre sustituye al provisional; un provisional no toca un mes cerrado ni un corte más antiguo. Corregir un cierre es volver a cargarlo: el valor anterior queda en el historial. La desviación no se carga: se calcula |
+| Interacciones y Tareas | fecha, hora, hotel, tipo y asunto | Solo altas (lo que ya está se cambia en la app). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
+
+Los datos de indicadores no se editan a mano en la app: se corrigen volviendo a cargarlos. Al sincronizar, dos
+versiones del mismo dato nunca son un conflicto: gana el cierre y, si no, el corte más reciente; la otra va al historial.
+
 ## El hotel en el que estás
 
 Arriba de todas las pestañas hay una barra con **Todos** y tus hoteles. El hotel elegido **filtra todo**:
@@ -166,7 +196,9 @@ js/core/ubicacion.js    Distancias, permiso de ubicación y lectura de coordenad
 js/core/sync.js         Exportar e importar archivos JSON, combinar versiones, conflictos y copias de seguridad
 js/core/ids.js          Identificadores únicos, revisiones y huellas
 js/core/indicadores.js  Catálogo con tus cambios, valores del mes o acumulados, total BCN, objetivo y variaciones
-js/views/*.js           Una vista por pestaña, piezas comunes (comun.js), el gráfico (grafico.js) y «Datos y ajustes»
+js/core/xlsx.js        Leer y escribir Excel (.xlsx) y leer .csv, sin librerías
+js/core/carga.js       Plantillas, lectura con vista previa y aplicación de la carga desde Excel
+js/views/*.js           Una vista por pestaña, piezas comunes (comun.js), el gráfico (grafico.js), «Datos y ajustes» y la carga (carga.js)
 tests/                  Pruebas automáticas en navegador (Playwright)
 ```
 
@@ -186,7 +218,7 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 | `nota` | **Lo importante**: interacción, texto, autor, fecha. Sin estado |
 | `tarea` | **Lo pendiente**: interacción, descripción, quién la registra, responsable, fecha prevista, estado y fecha real de fin |
 | `indicador` | hotel (o `bcn`, el total de Barcelona) · indicador · mes (`AAAA-MM`), valor, fecha de corte, provisional o cierre, e historial de valores anteriores |
-| `catalogo` | tus cambios a un indicador: visible, cómo se acumula, mejor si sube o baja, objetivo y definición |
+| `catalogo` | tus cambios a un indicador: visible, cómo se acumula, mejor si sube o baja, objetivo y definición. Los indicadores propios (dados de alta desde Excel) llevan además nombre y unidad |
 | `importacion` | archivo, fecha, tipo (Excel o JSON) y resultado |
 
 **Indicadores (mensuales):** rotación voluntaria e involuntaria, absentismo, bajas de larga duración,
@@ -220,6 +252,7 @@ node tests/fase2.test.js
 node tests/inicio.test.js
 node tests/identidad.test.js
 node tests/indicadores.test.js
+node tests/carga.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, las 4 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -239,6 +272,10 @@ y fotos y logos que viajan a otro dispositivo y, si chocan, se eligen viéndolos
 La de indicadores carga datos hechos para comprobar las cuentas a mano: total BCN, mes y acumulado (suma, media,
 dato de cierre y desviación recalculada), objetivos y su juicio, mes provisional, el catálogo, la barrita, el
 gráfico con ratón y teclado, y el móvil.
+La de carga descarga las 7 plantillas y sube archivos hechos con openpyxl (como los de Excel), con LibreOffice y en CSV
+(`tests/fixtures/generar-carga.py` los vuelve a generar): filas buenas y malas de cada tipo con su motivo, nada
+guardado antes de aplicar, resubir sin duplicar, cambio de hotel y salida, cierre sobre provisional con historial,
+corrección, indicador propio, sincronización sin conflictos y el móvil.
 
 ## Plan
 
@@ -249,7 +286,7 @@ gráfico con ratón y teclado, y el móvil.
 | **2 · Sincronización** ✅ | Exportar e importar JSON, combinación campo a campo, estados 🟢🟠🔴, conflictos, copias de seguridad |
 | **2.1 · Inicio** ✅ | Fuera la Agenda (duplicaba Outlook). Inicio con días sin visita por hotel; «Sin contacto reciente» en Personas |
 | **2.2 · Identidad del hotel** ✅ | Foto con encuadre, logo por marca, franja del hotel, Personas por hotel y buscador |
-| 2.3 · Carga desde Excel | Plantillas descargables (hoteles, personas, marcas, catálogo, datos de indicadores, interacciones), vista previa e histórico |
+| **2.3 · Carga desde Excel** ✅ | Plantillas descargables (hoteles, personas, marcas, catálogo, datos de indicadores, interacciones), vista previa e histórico |
 | **3 · Indicadores** ✅ | Barrita en la ficha, pestaña con total BCN, objetivo, gráfico y detalle por hotel, catálogo |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 

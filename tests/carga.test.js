@@ -1,0 +1,338 @@
+// Pruebas de la carga desde Excel: plantillas (descarga, con tus datos, ida y vuelta), lectura de
+// archivos de openpyxl, de LibreOffice y CSV de Windows, vista previa con rechazos y avisos, aplicar,
+// volver a subir sin duplicar, cambios de hotel y de estado de los indicadores, e indicadores sin
+// conflictos al sincronizar. Uso:
+//   python3 -m http.server 8765 --bind 127.0.0.1   (desde la carpeta del proyecto)
+//   node tests/carga.test.js [carpeta-capturas]
+// Los archivos de tests/fixtures se generan con tests/fixtures/generar-carga.py (datos ficticios).
+const { chromium, devices } = require('playwright');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+
+const BASE = process.env.BASE_URL || 'http://127.0.0.1:8765/';
+const SHOTS = process.argv[2] || null;
+const FIX = path.join(__dirname, 'fixtures');
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'bcn-carga-'));
+
+let failures = 0;
+const ok = (cond, msg) => {
+  console.log(`${cond ? '✓' : '✗'} ${msg}`);
+  if (!cond) failures++;
+};
+const shot = async (page, name) => SHOTS && page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
+function watchErrors(page, bag) {
+  page.on('pageerror', (e) => bag.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && bag.push(`console: ${m.text()}`));
+}
+
+async function bienvenida(page, autor = 'Ana', disp = 'Ordenador') {
+  await page.waitForSelector('#dlg-bienvenida[open]');
+  await page.fill('#bv-autor', autor);
+  await page.fill('#bv-disp', disp);
+  await page.click('#dlg-bienvenida button[type=submit]');
+  await page.waitForSelector('#dlg-bienvenida', { state: 'detached' });
+}
+
+const ir = async (page, tab) => {
+  await page.evaluate((t) => (location.hash = t), tab);
+  await page.waitForTimeout(150);
+};
+const contar = (page) =>
+  page.evaluate(async () => {
+    const s = await import('./js/core/store.js');
+    const out = {};
+    for (const t of ['marca', 'hotel', 'persona', 'asignacion', 'interaccion', 'nota', 'tarea', 'indicador', 'catalogo', 'importacion']) out[t] = s.list(t).length;
+    return out;
+  });
+const cuentas = (page, hoja) =>
+  page.evaluate((hoja) => {
+    const el = document.querySelector(`#dlg-carga [data-hoja="${hoja}"]`);
+    if (!el) return null;
+    const n = (cls) => Number(el.querySelector(`.cg-cuentas .${cls} b`)?.textContent || 0);
+    return { nuevos: n('n-nuevo'), actualizados: n('n-cambia'), iguales: n('n-igual'), rechazadas: n('n-rech') };
+  }, hoja);
+const textoHoja = (page, hoja) => page.locator(`#dlg-carga [data-hoja="${hoja}"]`).innerText();
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+async function abrirCarga(page) {
+  if (!(await page.locator('#dlg-ajustes[open]').count())) {
+    await page.evaluate(async () => (await import('./js/views/ajustes.js')).openAjustes({ seccion: 'carga' }));
+    await page.waitForSelector('#dlg-ajustes[open] #aj-carga');
+  }
+}
+async function subir(page, archivo) {
+  await abrirCarga(page);
+  await page.setInputFiles('#aj-carga [data-carga-archivo]', archivo);
+  await page.waitForSelector('#dlg-carga[open], #dlg-aviso[open]');
+}
+async function aplicar(page) {
+  await page.click('#dlg-carga [data-aplicar]');
+  await page.waitForSelector('#dlg-carga', { state: 'detached' });
+  await page.waitForTimeout(150);
+}
+const cerrarCarga = (page) => page.click('#dlg-carga [data-close]:not(.icon-btn)');
+
+/** Descarga una plantilla desde Ajustes y la guarda. */
+async function descargar(page, clave) {
+  await abrirCarga(page);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click(`#aj-carga [data-plantilla="${clave}"]`)]);
+  const destino = path.join(TMP, dl.suggestedFilename());
+  await dl.saveAs(destino);
+  return { destino, nombre: dl.suggestedFilename() };
+}
+/** Lee un archivo con el lector de la app (en el navegador). */
+const leer = (page, archivo) =>
+  page.evaluate(
+    async ([b64, nombre]) => {
+      const X = await import('./js/core/xlsx.js');
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const l = await X.leerLibro(u8.buffer, nombre);
+      return l.hojas.map((h) => ({ nombre: h.nombre, cab: (h.filas[0] || []).map((c) => c?.v ?? null), filas: h.filas.length }));
+    },
+    [fs.readFileSync(archivo).toString('base64'), path.basename(archivo)],
+  );
+
+async function sinDesborde(page) {
+  return page.evaluate(() => {
+    const d = document.querySelector('#dlg-carga');
+    return d && d.scrollWidth <= d.clientWidth + 1;
+  });
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const errores = [];
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  watchErrors(page, errores);
+  await page.goto(BASE);
+  await bienvenida(page);
+
+  // ── Plantillas vacías y acceso desde Hoteles ──────────────────────────────
+  await page.click('#view [data-carga-excel]');
+  await page.waitForSelector('#dlg-ajustes[open] #aj-carga');
+  ok((await page.locator('#aj-carga [data-plantilla]').count()) === 7, 'Hoteles vacío → «Cargarlos desde Excel» abre Ajustes con las 7 plantillas');
+  ok((await page.locator('#aj-carga h3').innerText()) === 'Carga desde Excel', 'Sección «Carga desde Excel»');
+  await shot(page, 'carga-1-ajustes');
+
+  const NOMBRES = {
+    hoteles: ['Hoteles', 'Instrucciones'],
+    personas: ['Personas', 'Instrucciones'],
+    marcas: ['Marcas', 'Instrucciones'],
+    catalogo: ['Catálogo', 'Instrucciones'],
+    indicadores: ['Indicadores', 'Instrucciones'],
+    interacciones: ['Interacciones', 'Tareas', 'Instrucciones'],
+    todo: ['Hoteles', 'Personas', 'Marcas', 'Catálogo', 'Indicadores', 'Interacciones', 'Tareas', 'Instrucciones'],
+  };
+  const vacias = {};
+  for (const [clave, hojas] of Object.entries(NOMBRES)) {
+    const d = await descargar(page, clave);
+    vacias[clave] = d;
+    const l = await leer(page, d.destino);
+    ok(/^bcn-radar_[a-z]+_\d{4}-\d{2}-\d{2}\.xlsx$/.test(d.nombre) && igual(l.map((h) => h.nombre), hojas), `Plantilla ${clave}: ${d.nombre} con hojas ${hojas.join(', ')}`);
+    if (clave === 'catalogo') ok(l[0].filas === 12, 'La plantilla del catálogo trae los 11 indicadores de serie');
+    if (clave === 'indicadores') {
+      ok(igual(l[0].cab.slice(0, 5), ['Código hotel', 'Hotel', 'Mes', 'Estado', 'Fecha de corte']) && l[0].cab.includes('Rot. voluntaria (%)') && !l[0].cab.some((c) => /^Desv/.test(c)), 'Datos de indicadores: columnas fijas, una por indicador y sin la desviación');
+      ok(l[0].filas === 2, 'Sin hoteles, la plantilla de datos trae solo la fila del total BCN');
+    }
+  }
+
+  // ── Archivo completo (openpyxl): vista previa ─────────────────────────────
+  await subir(page, path.join(FIX, 'carga-completa.xlsx'));
+  ok(await page.locator('#dlg-carga[open]').count(), 'Al subir el Excel se abre la vista previa');
+  ok(igual(await cuentas(page, 'marcas'), { nuevos: 2, actualizados: 0, iguales: 0, rechazadas: 0 }), 'Marcas: 2 nuevas');
+  ok(igual(await cuentas(page, 'hoteles'), { nuevos: 3, actualizados: 0, iguales: 0, rechazadas: 3 }), 'Hoteles: 3 nuevos y 3 rechazados');
+  let t = await textoHoja(page, 'hoteles');
+  ok(t.includes('no «A12»') && (t.match(/Repetida en el archivo \(filas 6 y 7\)/g) || []).length === 2, 'Hoteles: código con letras y código repetido (se rechazan las dos filas)');
+  ok(igual(await cuentas(page, 'catalogo'), { nuevos: 1, actualizados: 2, iguales: 1, rechazadas: 1 }), 'Catálogo: 1 indicador nuevo, 2 cambios, 1 igual y 1 rechazado');
+  t = await textoHoja(page, 'catalogo');
+  ok(t.includes('la desviación siempre se recalcula') && t.includes('«inventado» no es ningún indicador'), 'Catálogo: aviso de la desviación y código desconocido');
+  ok(igual(await cuentas(page, 'personas'), { nuevos: 3, actualizados: 0, iguales: 0, rechazadas: 2 }), 'Personas: 3 nuevas y 2 rechazadas');
+  t = await textoHoja(page, 'personas');
+  ok(t.includes('No hay ningún hotel con el código 999') && t.includes('Falta el puesto'), 'Personas: hotel que no existe y falta el puesto');
+  ok(igual(await cuentas(page, 'interacciones'), { nuevos: 2, actualizados: 0, iguales: 0, rechazadas: 2 }), 'Interacciones: 2 nuevas y 2 rechazadas');
+  t = await textoHoja(page, 'interacciones');
+  ok(t.includes('«Comida» no es ninguno de la lista') && t.includes('«Persona Desconocida» no está en Personas'), 'Interacciones: tipo fuera de lista y persona que no está');
+  ok(igual(await cuentas(page, 'tareas'), { nuevos: 2, actualizados: 0, iguales: 0, rechazadas: 2 }), 'Tareas: 2 nuevas y 2 rechazadas');
+  t = await textoHoja(page, 'tareas');
+  ok(t.includes('Su interacción (fila 5 de Interacciones) se ha rechazado') && t.includes('Ref «9»'), 'Tareas: su interacción rechazada y Ref que no existe');
+  ok(igual(await cuentas(page, 'indicadores'), { nuevos: 4, actualizados: 0, iguales: 0, rechazadas: 5 }), 'Datos de indicadores: 4 filas nuevas y 5 rechazadas');
+  t = await textoHoja(page, 'indicadores');
+  ok(t.includes('La columna «Desv. coste social (%)» no se carga'), 'Indicadores: la columna de desviación no se carga y lo dice');
+  ok(t.includes('un porcentaje va de 0 a 100') && t.includes('«x» no es un número'), 'Indicadores: valor imposible y texto que no es un número');
+  ok(t.includes('ene 2030 es un mes futuro') && t.includes('No hay ningún hotel con el código 999') && (t.match(/Repetida en el archivo/g) || []).length === 2, 'Indicadores: mes futuro, hotel desconocido y hotel·mes repetido');
+  ok(!(await page.locator('#dlg-carga [data-hoja="instrucciones"]').count()) && !(await page.locator('#dlg-carga .aviso:has-text("No se cargan estas hojas")').count()), 'La hoja Instrucciones se ignora sin avisar');
+  ok(igual(await contar(page), { marca: 0, hotel: 0, persona: 0, asignacion: 0, interaccion: 0, nota: 0, tarea: 0, indicador: 0, catalogo: 0, importacion: 0 }), 'La vista previa no guarda nada');
+  await shot(page, 'carga-2-vista-previa');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(150);
+  ok(await sinDesborde(page), 'Vista previa en el móvil, sin desbordarse a lo ancho');
+  await shot(page, 'carga-3-vista-previa-movil');
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // ── Aplicar ───────────────────────────────────────────────────────────────
+  await aplicar(page);
+  const n1 = await contar(page);
+  ok(igual(n1, { marca: 2, hotel: 3, persona: 3, asignacion: 3, interaccion: 2, nota: 1, tarea: 2, indicador: 20, catalogo: 3, importacion: 1 }), `Aplicado: ${JSON.stringify(n1)}`);
+  const datos = await page.evaluate(async () => {
+    const s = await import('./js/core/store.js');
+    const C = await import('./js/core/consultas.js');
+    const I = await import('./js/core/indicadores.js');
+    const per = (n) => s.list('persona').find((p) => p.data.nombre === n);
+    const ind = (h, c, p) => s.list('indicador').find((r) => r.data.hotelId === h && r.data.indicador === c && r.data.periodo === p)?.data;
+    const int1 = s.list('interaccion').find((i) => i.data.titulo === 'Ronda de otoño');
+    const int2 = s.list('interaccion').find((i) => i.data.tipo === 'One-to-one');
+    const tareas = s.list('tarea');
+    const copias = await (await import('./js/core/sync.js')).listarCopias();
+    return {
+      beta: s.get('hot_202')?.data,
+      alfa: s.get('hot_101')?.data,
+      laura: C.asignacionActual(per('Laura Ejemplo').id)?.data,
+      nuria: { actual: C.asignacionActual(per('Núria Ejemplo').id), todas: C.asignacionesDe(per('Núria Ejemplo').id).map((a) => a.data) },
+      int1: { ...int1.data, personas: int1.data.personaIds.map((id) => s.get(id).data.nombre), nota: C.notasDe(int1.id)[0]?.data.texto },
+      int2: int2?.data,
+      tareas: tareas.map((x) => ({ d: x.data.descripcion, resp: x.data.responsable, respId: !!x.data.responsableId, estado: x.data.estado, fin: x.data.fechaFin, prev: x.data.fechaPrevista })),
+      abs: ind('hot_101', 'absentismo', '2026-10'),
+      costeBeta: ind('hot_202', 'coste_social', '2026-11'),
+      rotBeta: ind('hot_202', 'rot_voluntaria', '2026-11'),
+      alfaNov: ind('hot_101', 'rot_voluntaria', '2026-11'),
+      bcn: ind('bcn', 'vacantes', '2026-11'),
+      horas: I.indicador('horas_formacion'),
+      absCat: I.indicador('absentismo'),
+      vacCat: I.indicador('vacantes'),
+      origen: s.list('hotel')[0].origin,
+      copia: copias[0]?.motivo,
+      excelAt: !!s.getMeta('lastExcelAt'),
+    };
+  });
+  ok(datos.alfa.marca === 'Alba' && datos.alfa.foco === true && datos.alfa.ubicacion?.lat === 41.3874 && datos.beta.marca === 'Costa' && datos.beta.foco === false, 'Hoteles: marca con la grafía que ya tenías («costa» → Costa), foco y ubicación');
+  ok(datos.laura?.hotelId === 'hot_101' && datos.laura.puesto === 'Directora de hotel' && datos.laura.desde === '2025-01-01', 'Personas: hotel, puesto y «Desde» de una fecha de Excel');
+  ok(!datos.nuria.actual && datos.nuria.todas[0]?.hasta === '2026-10-31' && datos.nuria.todas[0]?.desde === '', 'Personas: con fecha de salida queda en «Antes en este hotel», sin inventar «Desde»');
+  ok(datos.int1.hora === '10:30' && datos.int1.fecha === '2026-11-20' && igual(datos.int1.personas, ['Laura Ejemplo', 'Marc Ejemplo']) && datos.int1.nota === 'Todo en orden.' && datos.int1.registradoPor === 'Ana', 'Interacción: fecha, hora, personas (sin mirar mayúsculas), nota y firmada por ti');
+  ok(datos.int2?.fecha === '2026-12-05' && datos.int2.registradoPor === 'Otra Persona', 'Interacción: fecha escrita como texto, tipo «one-to-one» y «Registrado por»');
+  const tPlan = datos.tareas.find((x) => x.d === 'Mandar el plan de turnos');
+  const tVac = datos.tareas.find((x) => x.d === 'Revisar vacantes');
+  ok(tPlan?.respId && tPlan.estado === 'pendiente' && tPlan.prev === '2026-12-15' && !tVac?.respId && tVac?.resp === 'Alguien de fuera' && tVac.estado === 'completada' && tVac.fin === '2026-11-30', 'Tareas: responsable enlazado si está en Personas, estado y fechas');
+  ok(datos.abs?.valor === 5 && datos.abs.cierre === true && datos.abs.fechaCorte === '2026-10-31', 'Indicadores: 0,05 con formato de % entra como 5 %, cierre a fin de mes');
+  ok(datos.costeBeta?.valor === 412300 && datos.rotBeta?.valor === 1.6, 'Indicadores: «412.300» y «1,6» escritos como texto');
+  ok(datos.alfaNov?.valor === 0.8 && datos.alfaNov.cierre === false && datos.alfaNov.fechaCorte === '2026-11-15', 'Indicadores: provisional con su fecha de corte y el mes como fecha «nov-26»');
+  ok(datos.bcn?.valor === 20, 'Indicadores: el total BCN entra con su código');
+  ok(datos.horas?.propio && datos.horas.unidad === 'n' && datos.horas.acumula === 'suma' && datos.horas.mejor === 'sube' && datos.horas.objetivo === 10 && datos.horas.visible, 'Catálogo: «horas_formacion» da de alta un indicador propio');
+  ok(datos.absCat.objetivo === 4.5 && datos.vacCat.visible === false && datos.vacCat.objetivo === 5, 'Catálogo: objetivo 4,5 % desde 0,045 con formato de % y vacantes ocultas');
+  ok(datos.origen === 'excel' && /Antes de cargar carga-completa\.xlsx/.test(datos.copia || '') && datos.excelAt, 'Origen «excel», copia de seguridad previa y fecha de la última carga');
+  await page.waitForSelector('#aj-carga .carga-hechas li');
+  ok((await page.locator('#aj-carga .carga-hechas li').first().innerText()).includes('carga-completa.xlsx'), 'Ajustes: «Últimas cargas» muestra el archivo');
+
+  // ── Volver a subir: nada nuevo ────────────────────────────────────────────
+  await subir(page, path.join(FIX, 'carga-completa.xlsx'));
+  ok((await page.locator('#dlg-carga .imp-nada').innerText()).startsWith('No hay nada que cambiar') && !(await page.locator('#dlg-carga [data-aplicar]').count()), 'Subir otra vez el mismo archivo: no hay nada que cambiar');
+  ok((await cuentas(page, 'interacciones')).iguales === 2 && (await cuentas(page, 'tareas')).iguales === 2, 'Interacciones y tareas ya cargadas salen «sin cambios»');
+  await cerrarCarga(page);
+  await subir(page, path.join(FIX, 'carga-completa-libreoffice.xlsx'));
+  ok((await page.locator('#dlg-carga .imp-nada').count()) === 1 && (await cuentas(page, 'indicadores')).iguales === 4, 'El mismo archivo guardado por LibreOffice se lee igual');
+  await cerrarCarga(page);
+  ok(igual(await contar(page), n1), 'Nada se ha duplicado');
+
+  // ── Plantillas con tus datos: ida y vuelta ────────────────────────────────
+  const todo = await descargar(page, 'todo');
+  const lt = await leer(page, todo.destino);
+  const hojaT = (n) => lt.find((h) => h.nombre === n);
+  ok(hojaT('Hoteles').filas === 4 && hojaT('Personas').filas === 4 && hojaT('Marcas').filas === 3 && hojaT('Catálogo').filas === 13, 'La plantilla «todo» viene con tus hoteles, personas, marcas y catálogo (con el indicador propio)');
+  ok(hojaT('Indicadores').cab.includes('Horas de formación (n)') && hojaT('Indicadores').filas === 5, 'Datos de indicadores: columna del indicador propio y una fila por hotel más BCN');
+  await subir(page, todo.destino);
+  ok((await page.locator('#dlg-carga .imp-nada').count()) === 1 && (await page.locator('#dlg-carga .cg-det.rech').count()) === 0, 'Subir la plantilla con tus datos sin tocarla: ni cambios ni rechazos');
+  await cerrarCarga(page);
+
+  // ── Cambios: de hotel, salida, cierre sobre provisional, corrección ───────
+  await subir(page, path.join(FIX, 'carga-cambios.xlsx'));
+  ok(igual(await cuentas(page, 'personas'), { nuevos: 0, actualizados: 2, iguales: 0, rechazadas: 0 }), 'Personas: cambio de hotel y fecha de salida');
+  await aplicar(page);
+  await subir(page, path.join(FIX, 'carga-indicadores.csv'));
+  ok(igual(await cuentas(page, 'indicadores'), { nuevos: 0, actualizados: 2, iguales: 0, rechazadas: 1 }), 'CSV de Windows (con «;» y tildes): 2 actualizados y 1 rechazado');
+  ok((await textoHoja(page, 'indicadores')).includes('el mes ya está cerrado; un provisional no lo cambia'), 'Un provisional no cambia un mes cerrado');
+  await aplicar(page);
+  const cambios = await page.evaluate(async () => {
+    const s = await import('./js/core/store.js');
+    const C = await import('./js/core/consultas.js');
+    const per = (n) => s.list('persona').find((p) => p.data.nombre === n);
+    const ind = (h, c, p) => s.list('indicador').find((r) => r.data.hotelId === h && r.data.indicador === c && r.data.periodo === p)?.data;
+    const marc = per('Marc Ejemplo');
+    return {
+      marc: C.asignacionesDe(marc.id).map((a) => `${a.data.hotelId} ${a.data.desde}→${a.data.hasta}`),
+      laura: { actual: !!C.asignacionActual(per('Laura Ejemplo').id), hasta: C.asignacionesDe(per('Laura Ejemplo').id)[0].data.hasta },
+      alfaNov: ind('hot_101', 'rot_voluntaria', '2026-11'),
+      alfaOct: ind('hot_101', 'rot_voluntaria', '2026-10'),
+      betaNov: ind('hot_202', 'rot_voluntaria', '2026-11'),
+      personas: s.list('persona').length,
+    };
+  });
+  ok(igual(cambios.marc, ['hot_101 2026-12-01→', 'hot_202 2024-06-01→2026-12-01']) && cambios.personas === 3, 'Cambio de hotel: se cierra la etapa anterior y empieza la nueva, sin duplicar a la persona');
+  ok(!cambios.laura.actual && cambios.laura.hasta === '2026-12-10', 'Fecha de salida: cierra su puesto sin borrarla');
+  ok(cambios.alfaNov.valor === 0.9 && cambios.alfaNov.cierre && cambios.alfaNov.historial?.[0]?.valor === 0.8 && cambios.alfaNov.historial[0].cierre === false, 'Cierre sobre provisional: actualiza y el provisional pasa al historial');
+  ok(cambios.alfaOct.valor === 1.3 && cambios.alfaOct.historial?.[0]?.valor === 1.2, 'Cierre sobre cierre: corrección, con el valor anterior en el historial');
+  ok(cambios.betaNov.valor === 1.6 && cambios.betaNov.cierre, 'El mes cerrado de Beta no cambia');
+
+  // ── Sincronizar: los datos de indicadores no dan conflicto ────────────────
+  const sync = await page.evaluate(async () => {
+    const s = await import('./js/core/store.js');
+    const Y = await import('./js/core/sync.js');
+    const L = s.list('indicador').find((r) => r.data.hotelId === 'bcn' && r.data.indicador === 'vacantes');
+    const R = { ...structuredClone(L), rev: 'r-otro-dispositivo', revs: [...L.revs], updatedAt: new Date(Date.now() + 60000).toISOString(), data: { ...L.data, valor: 99, cierre: false, fechaCorte: '2026-11-25' } };
+    const plan = Y.planificar([R]);
+    const R2 = { ...R, rev: 'r-otro-2', data: { ...L.data, valor: 21, cierre: true, fechaCorte: '2026-11-30', archivo: 'otro.xlsx' } };
+    const plan2 = Y.planificar([R2]);
+    return { conflictos: plan.conflictos.length + plan2.conflictos.length, gana: plan.put[0].data.valor, hist: plan.put[0].data.historial.map((h) => h.valor), gana2: plan2.put[0].data.valor };
+  });
+  ok(sync.conflictos === 0 && sync.gana === 20 && sync.hist.includes(99), 'Sincronizar: un provisional de otro dispositivo no gana a un cierre y queda en el historial, sin conflicto');
+  ok(sync.gana2 === 21, 'Sincronizar: entre dos cierres gana el último cargado');
+
+  // ── En pantalla ───────────────────────────────────────────────────────────
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#dlg-ajustes', { state: 'detached' });
+  await page.evaluate(async () => (await import('./js/core/indicadores.js')).setVista({ periodo: '2026-11', modo: 'mes', ver: 'todos' }));
+  await ir(page, '#indicadores');
+  await page.waitForSelector('#view .ind-card');
+  ok((await page.locator('#view .ind-card[data-ind="horas_formacion"]').count()) === 1, 'La pestaña Indicadores enseña el indicador propio');
+  ok((await page.locator('#view .ind-card[data-ind="coste_social"] .ind-tabla tbody').innerText()).includes('412 k€'), 'Coste social de Beta: 412 k€');
+  await shot(page, 'carga-4-indicadores');
+
+  // ── Archivos que no se pueden leer ────────────────────────────────────────
+  const viejo = path.join(TMP, 'viejo.xls');
+  fs.writeFileSync(viejo, Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0]));
+  await subir(page, viejo);
+  ok((await page.locator('#dlg-aviso[open]').innerText()).includes('Excel antiguo (.xls)'), 'Un .xls antiguo: mensaje claro y no se cambia nada');
+  await page.click('#dlg-aviso [data-close]');
+  const raro = path.join(TMP, 'notas.csv');
+  fs.writeFileSync(raro, 'Lo que sea;Otra cosa\n1;2\n');
+  await subir(page, raro);
+  ok((await page.locator('#dlg-carga .alerta').innerText()).includes('No encuentro nada que cargar'), 'Un CSV que no es de ninguna plantilla: «No encuentro nada que cargar»');
+  await cerrarCarga(page);
+
+  // ── Móvil: la sección se ve entera ────────────────────────────────────────
+  const movil = await browser.newContext({ ...devices['iPhone 13'] });
+  const pm = await movil.newPage();
+  watchErrors(pm, errores);
+  await pm.goto(BASE);
+  await bienvenida(pm, 'Ana', 'Móvil');
+  await pm.evaluate(async () => (await import('./js/views/ajustes.js')).openAjustes({ seccion: 'carga' }));
+  await pm.waitForSelector('#dlg-ajustes[open] #aj-carga');
+  const anchoOk = await pm.evaluate(() => {
+    const d = document.querySelector('#dlg-ajustes');
+    return d.scrollWidth <= d.clientWidth + 1;
+  });
+  ok(anchoOk, 'Ajustes en el móvil: la sección de carga no se desborda');
+  await pm.screenshot({ path: SHOTS ? path.join(SHOTS, 'carga-5-ajustes-movil.png') : path.join(TMP, 'x.png') });
+  await movil.close();
+
+  ok(!errores.length, `Sin errores en la consola${errores.length ? `: ${errores.join(' | ')}` : ''}`);
+  await browser.close();
+  fs.rmSync(TMP, { recursive: true, force: true });
+  console.log(failures ? `\n${failures} fallo(s)` : '\nTodo correcto');
+  process.exit(failures ? 1 : 0);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

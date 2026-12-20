@@ -130,22 +130,31 @@ async function persist(rec) {
   return rec;
 }
 
-/** Crea o actualiza un registro. Devuelve el registro guardado (ya en disco). */
-export async function save(type, id, data, { origin = 'manual' } = {}) {
+/**
+ * El registro tal como quedaría al guardar `data` (sin escribir nada), o null si no cambia nada.
+ * Sirve para escribir muchos de una vez con commit() (la carga desde Excel).
+ */
+export function preparar(type, id, data, { origin = 'manual' } = {}) {
   if (!TYPES[type]) throw new Error(`Tipo de registro desconocido: ${type}`);
   const prev = id ? records.get(id) : null;
   if (prev && prev.type !== type) throw new Error('Ese ID pertenece a otro tipo de registro.');
-  if (prev && !prev.deleted && sameContent(prev.data, data)) return prev; // nada que guardar
+  if (prev && !prev.deleted && sameContent(prev.data, data)) return null; // nada que guardar
   const device = getMeta('device').id;
   const t = nowISO();
   if (!prev) {
-    return persist({
+    return {
       id: id || newId(TYPES[type].prefix), type, data: clone(data), deleted: false,
       rev: newRev(), revs: [], createdAt: t, updatedAt: t, createdBy: device, updatedBy: device,
       origin, pending: true, shared: false, base: null,
-    });
+    };
   }
-  return persist({ ...prev, data: clone(data), deleted: false, updatedAt: t, updatedBy: device, pending: true, ...nextRev(prev) });
+  return { ...prev, data: clone(data), deleted: false, updatedAt: t, updatedBy: device, pending: true, ...nextRev(prev) };
+}
+
+/** Crea o actualiza un registro. Devuelve el registro guardado (ya en disco). */
+export async function save(type, id, data, opts = {}) {
+  const rec = preparar(type, id, data, opts);
+  return rec ? persist(rec) : records.get(id);
 }
 
 /** Borra un registro. Si ya salió del dispositivo se marca como borrado para que el borrado viaje. */

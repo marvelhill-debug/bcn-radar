@@ -898,3 +898,42 @@ button.chip:hover { background: var(--line); }
   .ind-barra .sec-head { row-gap: 4px; }
   .ind-barra .sec-head .link-btn { min-height: 32px; }
 }
+
+/* ── Carga desde Excel ────────────────────────────────────────────────── */
+
+.carga-bloque { display: grid; gap: 6px; }
+.carga-tit { font-size: 13px; font-weight: 600; color: var(--muted); }
+.carga-tit small { font-weight: 400; font-size: 13px; }
+.carga-plantillas { display: flex; flex-wrap: wrap; gap: 6px; }
+.carga-plantillas .btn { gap: 6px; }
+.file-btn { position: relative; cursor: pointer; }
+.file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.carga-hechas { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.carga-hechas li { display: grid; gap: 1px; padding: 6px 0; border-top: 1px solid var(--line); }
+.carga-hechas li:first-child { border-top: 0; padding-top: 0; }
+.carga-hechas strong { font-weight: 600; overflow-wrap: anywhere; }
+.carga-hechas small { font-size: 13px; color: var(--muted); }
+
+.cg-total { font-size: 15px; }
+.cg-hoja { display: grid; gap: 8px; background: var(--bg); border-radius: 12px; padding: 12px; }
+.cg-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cg-head h3 { font-size: 16px; }
+.cg-cuentas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cg-cuentas li { border-radius: 999px; padding: 3px 10px; font-size: 13px; background: var(--surface); }
+.cg-cuentas b { font-weight: 700; }
+.cg-cuentas .n-nuevo, .cg-cuentas .n-cambia { background: var(--olive-soft); color: var(--olive-text); }
+.cg-cuentas .n-rech { background: color-mix(in srgb, var(--st-err) 14%, var(--surface)); color: var(--mal-txt); }
+.cg-det summary { cursor: pointer; font-size: 14px; font-weight: 600; padding: 2px 0; }
+.cg-det.rech summary { color: var(--mal-txt); }
+.cg-filas { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 0; }
+.cg-filas li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: start; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.cg-filas li:first-child { border-top: 0; }
+.cg-filas li.cg-mas { display: block; color: var(--muted); }
+.cg-filas .chip { justify-self: start; font-size: 12px; }
+.cg-filas .chip.nuevo { background: var(--olive-soft); color: var(--olive-text); }
+.cg-n { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
+.cg-txt { display: grid; gap: 2px; min-width: 0; }
+.cg-txt strong { font-weight: 600; overflow-wrap: anywhere; }
+.cg-motivo { color: var(--mal-txt); }
+.cg-aviso { color: var(--muted); }
+.cg-aviso::before { content: '⚠ '; }

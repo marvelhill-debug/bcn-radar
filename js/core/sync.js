@@ -11,6 +11,7 @@
 //   · las dos cambiaron por separado          → se combinan campo a campo partiendo de la última
 //     versión común; si los dos cambiaron el mismo campo de forma distinta, es un conflicto 🔴
 //     y eliges tú. Un borrado frente a una modificación también es un conflicto.
+//     Excepción: los datos de indicadores no dan conflicto (gana el cierre o el corte más reciente).
 // Nada que no venga en el archivo se toca. Antes de aplicar cambios sobre datos existentes
 // se guarda una copia de seguridad, y todo se escribe de una vez (o nada).
 
@@ -196,6 +197,24 @@ function fusionar(L, R, base) {
   return { data, deleted: false, campos, borrado: false };
 }
 
+/**
+ * Dos versiones del mismo dato (hotel · indicador · mes) cargadas por separado: gana el cierre sobre el
+ * provisional; entre dos iguales, el de fecha de corte más reciente (y, si empatan, el último cargado).
+ */
+export function ganaIndicador(L, R) {
+  const rango = (x) => `${x.data.cierre ? 1 : 0}|${x.data.fechaCorte || ''}|${x.updatedAt || ''}`;
+  const [gana, pierde] = rango(R) > rango(L) ? [R, L] : [L, R];
+  const foto = (d) => ({ valor: d.valor, fechaCorte: d.fechaCorte || '', cierre: !!d.cierre, archivo: d.archivo || '' });
+  const visto = new Set([str(foto(gana.data))]);
+  const historial = [...(gana.data.historial || []), foto(pierde.data), ...(pierde.data.historial || [])].filter((h) => {
+    const k = str(h);
+    if (visto.has(k)) return false;
+    visto.add(k);
+    return true;
+  });
+  return { ...gana.data, historial: historial.slice(0, 24) };
+}
+
 /** Registro resultante de combinar L (aquí) y R (archivo) en `data`/`deleted`. */
 function resultado(L, R, data, deleted, ahora, device) {
   const todas = (sin) => union([L.rev], L.revs, [R.rev], R.revs).filter((x) => x !== sin).slice(0, MAX_REVS);
@@ -289,6 +308,13 @@ export function planificar(entrantes, elecciones = {}) {
       plan.iguales++;
       continue;
     }
+    if (L.type === 'indicador' && !L.deleted && !R.deleted) {
+      // Los datos de indicadores nunca dan conflicto: se queda el más nuevo y el otro pasa al historial.
+      plan.put.push(resultado(L, R, ganaIndicador(L, R), false, ahora, device));
+      plan.combinados++;
+      plan.tocaExistentes = true;
+      continue;
+    }
     const f = fusionar(L, R, baseComun(L, R));
     const grupos = [...new Set(f.campos.map((k) => GRUPO[k] || k))];
     plan.tocaExistentes = true;
@@ -341,7 +367,7 @@ export async function importar(pendiente, elecciones = {}) {
 
 // ── Copias de seguridad ─────────────────────────────────────────────────────
 
-function copia(motivo) {
+export function copia(motivo) {
   const recs = allRecords();
   return {
     id: newId('bak'),
@@ -357,7 +383,7 @@ export async function listarCopias() {
   return (await getAll('backups')).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-async function podarCopias() {
+export async function podarCopias() {
   const sobran = (await listarCopias()).slice(MAX_COPIAS);
   if (sobran.length) await write('backups', (s) => sobran.forEach((b) => s.backups.delete(b.id)));
 }

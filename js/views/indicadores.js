@@ -12,6 +12,7 @@ import { hoteles } from '../core/consultas.js';
 import { hotelActual, elegirHotel } from '../contexto.js';
 import { esc, icon, dialog, plural } from '../ui.js';
 import { grafico, pintarGraficos } from './grafico.js';
+import { openAjustes } from './ajustes.js';
 
 const EXPLICA = {
   suma: 'En el acumulado se suman los meses.',
@@ -102,8 +103,12 @@ export function renderIndicadores(el) {
       <section class="empty">
         ${icon('chart', 32)}
         <p>Todavía no hay datos. Cada mes se carga un dato por hotel e indicador desde Excel (provisional o de cierre), y el total de Barcelona con el código BCN. Mientras, en el catálogo eliges qué indicadores ver y sus objetivos.</p>
+        <div class="row-btns"><button class="btn primary" data-carga-excel>${icon('upload', 18)}Carga desde Excel</button></div>
       </section>`;
-    el.onclick = (e) => e.target.closest('[data-catalogo]') && openCatalogo();
+    el.onclick = (e) => {
+      if (e.target.closest('[data-catalogo]')) openCatalogo();
+      else if (e.target.closest('[data-carga-excel]')) openAjustes({ seccion: 'carga' });
+    };
     return;
   }
 

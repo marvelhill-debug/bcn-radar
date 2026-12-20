@@ -1,4 +1,4 @@
-// Panel «Datos y ajustes»: sincronización, autor, dispositivo, marcas, tema y almacenamiento.
+// Panel «Datos y ajustes»: sincronización, carga desde Excel, autor, dispositivo, marcas, tema y almacenamiento.
 // No es una pestaña: se abre desde el indicador de estado o desde el botón de ajustes.
 
 import { getMeta, setMeta, subscribe, storageInfo, requestPersistence } from '../core/store.js';
@@ -7,8 +7,10 @@ import { getThemePref, setThemePref } from '../theme.js';
 import { APP_VERSION, APP_PHASE } from '../core/version.js';
 import { pintarSync, pintarCopias, clicSync } from './sincronizar.js';
 import { pintarMarcas, engancharMarcas } from './marcas.js';
+import { pintarCarga, engancharCarga } from './carga.js';
 
-export function openAjustes() {
+/** `seccion: 'carga'` abre el panel directamente en «Carga desde Excel». */
+export function openAjustes({ seccion = null } = {}) {
   const author = getMeta('author') || '';
   const device = getMeta('device');
   const theme = getThemePref();
@@ -22,6 +24,8 @@ export function openAjustes() {
     </div>
     <div class="dlg-body" aria-labelledby="aj-title">
       <section class="block" id="aj-sync"></section>
+
+      <section class="block" id="aj-carga"></section>
 
       <section class="block">
         <h3>Tú y este dispositivo</h3>
@@ -98,11 +102,18 @@ export function openAjustes() {
   pintarMarcas(marcasEl);
   engancharMarcas(marcasEl);
   const stopMarcas = vivo(marcasEl, pintarMarcas, subscribe);
+  // Carga desde Excel: plantillas, subir y últimas cargas.
+  const cargaEl = d.querySelector('#aj-carga');
+  pintarCarga(cargaEl);
+  engancharCarga(cargaEl);
+  const stopCarga = vivo(cargaEl, pintarCarga, subscribe);
   d.addEventListener('close', () => {
     stop();
     stopMarcas();
+    stopCarga();
   });
   d.addEventListener('click', (e) => clicSync(e, { copiasEl }));
+  if (seccion === 'carga') requestAnimationFrame(() => cargaEl.scrollIntoView({ block: 'start' }));
 }
 
 async function renderStorage(el) {

@@ -3,7 +3,7 @@
 //  · Con «Todos» elegido: los hoteles (primero los foco; después, los que llevan más días sin visita).
 //    Tocar un hotel lo pone en contexto.
 //  · Con un hotel en contexto: su ficha (última visita, indicadores, contexto, lo pendiente, personas e interacciones).
-// Los hoteles no vienen escritos en el código: los das de alta tú (o, más adelante, desde Excel).
+// Los hoteles no vienen escritos en el código: los das de alta tú, uno a uno o desde Excel.
 
 import { get, save } from '../core/store.js';
 import { CODIGO_HOTEL, hotelId, UMBRAL_VISITA } from '../core/schema.js';
@@ -15,6 +15,7 @@ import { esc, icon, dialog, autosaveStatus, bindAutosave, toast, fmtFecha, fmtDi
 import { avatar, puestoDe, listaPendientes, clicTarea, hace } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 import { importarDesdeArchivo } from './sincronizar.js';
+import { openAjustes } from './ajustes.js';
 import { openPersona, openNuevaPersona } from './personas.js';
 import { fotoHotel, logoMarca } from './identidad.js';
 import { guardarLogo } from './marcas.js';
@@ -64,6 +65,7 @@ function renderRejilla(el) {
             <p>Todavía no hay hoteles. Da de alta los que sigues, cada uno con su número de código de hotel: ese número lo identifica en todos tus dispositivos y en el Excel.</p>
             <div class="row-btns">
               <button class="btn primary" data-hotel-new>${icon('plus', 18)}Añadir el primero</button>
+              <button class="btn ghost" data-carga-excel>${icon('upload', 18)}Cargarlos desde Excel</button>
               <button class="btn ghost" data-importar-datos>${icon('download', 18)}Traer los datos de otro dispositivo</button>
             </div>
           </section>`
@@ -71,6 +73,7 @@ function renderRejilla(el) {
   el.onclick = (e) => {
     if (e.target.closest('[data-hotel-new]')) return openNuevoHotel();
     if (e.target.closest('[data-importar-datos]')) return importarDesdeArchivo();
+    if (e.target.closest('[data-carga-excel]')) return openAjustes({ seccion: 'carga' });
     const card = e.target.closest('[data-hotel]');
     if (card) elegirHotel(card.dataset.hotel);
   };
