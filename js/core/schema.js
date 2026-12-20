@@ -1,6 +1,7 @@
 // Modelo de datos de BCN Radar.
 // Cada entidad es un tipo de registro. Las relaciones se hacen SIEMPRE por ID, nunca copiando datos.
 //
+//  marca ──< hotel                              (por el nombre de la marca: logo una vez por marca)
 //  hotel ─┬─< asignacion >── persona          (histórico de hotel/puesto de cada persona)
 //         ├─< interaccion >─< persona          (personaIds: varias personas por interacción)
 //         │      ├─< nota    (Lo importante)
@@ -13,6 +14,7 @@ import { codeId } from './ids.js';
 export const SCHEMA_VERSION = 1;
 
 export const TYPES = {
+  marca:       { prefix: 'mar', label: 'Marca',        plural: 'Marcas' },
   hotel:       { prefix: 'hot', label: 'Hotel',        plural: 'Hoteles' },
   persona:     { prefix: 'per', label: 'Persona',      plural: 'Personas' },
   asignacion:  { prefix: 'asg', label: 'Asignación',   plural: 'Asignaciones' },
@@ -24,7 +26,10 @@ export const TYPES = {
 };
 
 // Campos previstos por entidad (referencia para las fases 1 a 3).
-//  hotel        codigo, nombre, marca, foco, contexto, ubicacion {lat, lon}
+//  marca        nombre, logo (imagen reducida, data URL)
+//  hotel        codigo, nombre, marca (nombre de la marca), foco, contexto, ubicacion {lat, lon},
+//               foto (imagen reducida, data URL), encuadre ('arriba' | 'centro' | 'abajo'),
+//               direccion, telefono, estrellas, habitaciones
 //  persona      nombre, contacto, contexto   (el hotel y el puesto van en asignacion)
 //  asignacion   personaId, hotelId, puesto, departamento, desde, hasta (vacío = actual)
 //  interaccion  fecha, hora, hotelId, personaIds[], tipo, titulo, registradoPor
@@ -83,3 +88,6 @@ export const INDICADORES = [
 export const CODIGO_HOTEL = /^\d{1,10}$/;
 
 export const hotelId = (codigo) => codeId('hot', String(codigo).trim().replace(/^0+(?=\d)/, ''));
+
+// La marca se identifica por su nombre (sin tildes ni mayúsculas): el logo se sube una vez por marca.
+export const marcaId = (nombre) => (String(nombre || '').trim() ? codeId('mar', nombre) : null);

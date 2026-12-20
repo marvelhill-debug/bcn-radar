@@ -178,15 +178,18 @@ a { color: var(--accent-text); }
 .grid-hotels { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; align-content: start; }
 @media (max-width: 899.98px) { .grid-hotels { gap: 6px; } }
 .hotel-card {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-content: start; align-items: center;
-  padding: 10px 14px; border: 0; width: 100%; text-align: left;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 12px; align-content: start; align-items: center;
+  padding: 10px 14px 10px 10px; border: 0; width: 100%; text-align: left;
 }
+.hotel-card .foto.thumb { grid-row: 1 / span 2; width: 48px; height: 48px; border-radius: 8px; }
+.hotel-card .hc-top { grid-column: 2; }
+.hotel-card .visita { grid-column: 3; }
 .hotel-card:hover { background: var(--surface-2); }
 .hc-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .code { font-weight: 600; color: var(--accent-text); }
 .hotel-card .name { font-family: var(--font-head); font-weight: 600; font-size: 16px; line-height: 1.15; overflow-wrap: anywhere; }
 .head-action { margin-left: auto; align-self: center; }
-.hotel-card .meta { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.hotel-card .meta { grid-column: 2 / -1; font-size: 13px; color: var(--muted); }
 .hc-meta > span + span::before { content: ' · '; color: var(--muted); font-weight: 400; }
 @media (max-width: 899.98px) { .hc-marca { display: none; } }
 .hotel-card .visita { justify-self: end; }
@@ -194,8 +197,9 @@ a { color: var(--accent-text); }
 .vt-pre { display: none; }
 @media (min-width: 900px) {
   /* Escritorio: nombre, visita y datos en tres líneas; en el móvil, la visita va a la derecha del nombre. */
-  .hotel-card { grid-template-columns: minmax(0, 1fr); }
-  .hotel-card .visita { justify-self: start; }
+  .hotel-card { grid-template-columns: auto minmax(0, 1fr); }
+  .hotel-card .foto.thumb { grid-row: 1 / span 3; width: 64px; height: 64px; align-self: start; }
+  .hotel-card .visita { grid-column: 2; justify-self: start; }
   .vt-pre { display: inline; }
 }
 
@@ -205,10 +209,12 @@ a { color: var(--accent-text); }
 .visita svg { flex: none; }
 .ficha-head .sub .visita svg { color: inherit; vertical-align: 0; }
 /* Personas: «Sin contacto reciente» encima del directorio (móvil) o a su derecha (pantallas anchas). */
-.per-layout { display: grid; gap: 12px; align-items: start; }
+.per-layout { display: grid; gap: 12px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.per-layout.buscando > .sec-radar { display: none; }
 @media (min-width: 1200px) {
   .per-layout:has(> .sec-radar) { grid-template-columns: minmax(0, 1fr) minmax(320px, 390px); }
-  .per-layout > .sec-radar { grid-column: 2; grid-row: 1; }
+  .per-layout > .sec-radar { grid-column: 2; grid-row: 1 / span 3; }
+  .per-layout > :not(.sec-radar) { grid-column: 1; }
 }
 .sec-radar { gap: 0; }
 .sec-radar .sec-head { margin-bottom: 4px; }
@@ -476,7 +482,7 @@ button.chip:hover { background: var(--line); }
   background: var(--surface); text-align: left;
 }
 .per-row:hover { background: var(--surface-2); }
-.per-main { display: grid; flex: 1; }
+.per-main { display: grid; flex: 1; min-width: 0; }
 .per-main .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .per-main .m, .per-side .m { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .per-side { display: grid; justify-items: end; gap: 2px; flex: none; }
@@ -615,4 +621,97 @@ button.chip:hover { background: var(--line); }
 
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+
+/* ── Identidad del hotel: foto, logo de la marca y franja ─────────────── */
+
+.foto { display: block; object-fit: cover; background: var(--surface-2); }
+.foto.patron {
+  position: relative; overflow: hidden;
+  background:
+    radial-gradient(circle at 18% 118%, var(--accent) 0 30%, transparent calc(30% + 1px)),
+    radial-gradient(circle at 88% -18%, var(--mustard) 0 26%, transparent calc(26% + 1px)),
+    radial-gradient(circle at 62% 64%, var(--olive) 0 11%, transparent calc(11% + 1px)),
+    var(--surface-2);
+}
+.hero { margin-bottom: 0; }
+.foto.portada { width: 100%; height: 190px; border-radius: var(--radius); }
+@media (min-width: 900px) { .foto.portada { height: 240px; } }
+@media (max-width: 899.98px) { .hero { margin: -14px -12px 0; } .foto.portada { border-radius: 0; } }
+/* Sin foto, la portada se queda en una tira discreta: no ocupa media pantalla con un dibujo */
+.foto.portada.patron { height: 64px; }
+
+/* Placa blanca para el logo: se ve igual en claro y en oscuro, sin bordes ni sombras */
+.placa {
+  display: grid; place-items: center; flex: none;
+  width: 112px; height: 64px; padding: 8px 12px; border-radius: 12px; background: #FFFFFF;
+}
+.placa img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.placa.sm { width: 64px; height: 36px; padding: 5px 7px; border-radius: 8px; }
+@media (max-width: 899.98px) { .placa:not(.sm) { width: 96px; height: 56px; } }
+
+.ficha-head { margin-top: 12px; }
+.ficha-head.con-logo .placa { grid-column: 1; grid-row: 1; margin: -44px 0 0 16px; justify-self: start; }
+.ficha-head.con-logo [data-hotel-edit] { grid-column: 2; grid-row: 1; align-self: start; }
+.ficha-head.con-logo .ficha-tit { grid-column: 1 / -1; grid-row: 2; margin-top: 4px; }
+.hero-datos {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+  margin-top: 4px; font-size: 14px; color: var(--muted);
+}
+.hero-datos > * { display: inline-flex; align-items: center; gap: 5px; }
+.hero-datos svg { color: var(--accent); flex: none; }
+.hero-datos a { color: var(--accent-text); font-weight: 600; text-decoration: none; }
+.estrellas { color: var(--mustard); letter-spacing: 1px; font-size: 15px; }
+.link-in { border: 0; padding: 0; background: none; color: var(--accent-text); font-weight: 600; font-size: inherit; }
+
+/* Franja del hotel elegido (Personas, Interacciones, Indicadores) */
+.franja-wrap { width: 100%; max-width: 1440px; margin: 0 auto; padding: 6px 22px 0; }
+@media (max-width: 899.98px) { .franja-wrap { padding: 8px 12px 0; } }
+.franja {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 10px 8px 8px; border-radius: var(--radius); background: var(--surface);
+}
+.foto.mini { width: 72px; height: 44px; border-radius: 8px; flex: none; }
+.franja-txt { display: grid; min-width: 0; flex: 1; }
+.franja-txt strong { font-family: var(--font-head); font-weight: 600; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.franja-txt .m { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.franja-x { flex: none; }
+@media (max-width: 599.98px) { .franja .placa { display: none; } .franja-x span { display: none; } }
+
+/* Personas: buscador */
+.buscador { position: relative; display: block; }
+.buscador > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.buscador .input { padding-left: 40px; background: var(--surface); }
+.per-nada { padding: 4px 2px; }
+
+/* Personas con hotel: a quién te toca ver, dirección destacada y «antes en este hotel» */
+.toca { margin-bottom: 12px; }
+.toca-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.toca-chip {
+  display: grid; justify-items: center; gap: 2px; flex: none; min-width: 84px;
+  padding: 8px 6px; border: 0; border-radius: 10px; background: var(--bg);
+}
+.toca-chip:hover { background: var(--surface-2); }
+.toca-chip .nm { font-weight: 600; font-size: 14px; }
+.toca-chip .dias { font-size: 13px; font-weight: 600; color: var(--accent-text); }
+.av.lg { width: 44px; height: 44px; font-size: 15px; }
+.per-row.destacada { padding: 6px 12px 6px 6px; margin-bottom: 6px; gap: 8px; }
+.per-open { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 6px; border: 0; border-radius: 10px; background: transparent; text-align: left; }
+.per-open:hover { background: var(--surface-2); }
+.per-main .etq { font-size: 13px; font-weight: 600; color: var(--olive-text); }
+.per-side .dias { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.per-side .dias.late { color: var(--accent-text); }
+.antes { margin-top: 12px; }
+.antes summary {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+  min-height: 36px; padding: 0 6px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--muted);
+}
+.antes summary::-webkit-details-marker { display: none; }
+.antes summary svg { transform: rotate(-90deg); transition: transform .15s; }
+.antes[open] summary svg { transform: none; }
+.antes .per-list { margin-top: 6px; }
+@media (max-width: 599.98px) {
+  .per-row.destacada { flex-wrap: wrap; row-gap: 2px; }
+  .per-row.destacada > .per-open { flex-basis: 100%; }
+  .per-row.destacada > .btn { margin: 0 0 6px 62px; }
 }

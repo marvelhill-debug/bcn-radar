@@ -2,7 +2,7 @@
 // Se calculan una vez por versión de los datos y se reutilizan hasta el siguiente cambio.
 
 import { list, get, dataVersion } from './store.js';
-import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel } from './schema.js';
+import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel, marcaId } from './schema.js';
 import { hoyISO, parseISODate, toISODate, diasDesdeHoy } from '../ui.js';
 
 const porNombre = (a, b) => a.data.nombre.localeCompare(b.data.nombre, 'es', { sensitivity: 'base' });
@@ -61,7 +61,22 @@ export function ordenTareas(a, b) {
 
 export const hoteles = () => idx().hoteles;
 
+/** Marca de un hotel (con su logo), si está dada de alta en Ajustes → Marcas. */
+export const marcaDe = (hotel) => (hotel ? get(marcaId(hotel.data.marca)) : null);
+
 // ── Personas ────────────────────────────────────────────────────────────────
+
+/** Dirección del hotel: quien está ahora en él con puesto de director/a (sale sola de Personas). */
+export const direccionDe = (hotelId) => personasDe(hotelId).filter((p) => esDireccionHotel(asignacionActual(p.id)?.data.puesto));
+
+/** Personas que estuvieron en un hotel y ya no están en él (de la más reciente a la más antigua). */
+export function antesEn(hotelId) {
+  const { personas, asgPorPersona, actual } = idx();
+  return personas
+    .map((p) => ({ persona: p, asg: (asgPorPersona.get(p.id) || []).find((a) => a.data.hotelId === hotelId && a.data.hasta) }))
+    .filter((x) => x.asg && actual.get(x.persona.id)?.data.hotelId !== hotelId)
+    .sort((a, b) => (b.asg.data.hasta || '').localeCompare(a.asg.data.hasta || ''));
+}
 
 export const asignacionesDe = (personaId) => idx().asgPorPersona.get(personaId) || [];
 export const asignacionActual = (personaId) => idx().actual.get(personaId) || null;

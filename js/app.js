@@ -7,7 +7,8 @@ import { flushAll } from './core/autosave.js';
 import { esc, icon, logo, fmtDateTime, vivo } from './ui.js';
 import { initTheme } from './theme.js';
 import { syncLabel, syncShort } from './sync-label.js';
-import { initContexto, renderCtxBar, hotelActualId } from './contexto.js';
+import { initContexto, renderCtxBar, hotelActualId, hotelActual, elegirHotel } from './contexto.js';
+import { franjaHotel } from './views/identidad.js';
 import { renderHoteles } from './views/hoteles.js';
 import { renderPersonas } from './views/personas.js';
 import { renderInteracciones, openNuevaInteraccion } from './views/interacciones.js';
@@ -49,6 +50,7 @@ function shell() {
     </header>
     <main class="main">
       <nav class="ctx" id="ctx" aria-label="Hotel" hidden></nav>
+      <div id="franja" class="franja-wrap" hidden></div>
       <div id="view" class="view" tabindex="-1"></div>
     </main>
     <button class="fab" data-action="nueva-int" aria-label="Nueva interacción">${icon('plus', 22)}<span>Interacción</span></button>
@@ -62,6 +64,7 @@ function shell() {
     const a = e.target.closest('[data-action]');
     if (a?.dataset.action === 'ajustes') openAjustes();
     if (a?.dataset.action === 'nueva-int') openNuevaInteraccion();
+    if (e.target.closest('[data-ctx-todos]')) elegirHotel(null);
   });
 }
 
@@ -94,6 +97,14 @@ function renderBadges() {
   });
 }
 
+/** Franja del hotel elegido encima de las pestañas que no son Hoteles (allí ya está su ficha). */
+function renderFranja() {
+  const el = document.getElementById('franja');
+  const h = current !== 'hoteles' ? hotelActual() : null;
+  el.hidden = !h;
+  el.innerHTML = h ? franjaHotel(h) : '';
+}
+
 function currentTab() {
   return TABS.find((t) => t.id === current) || TABS[0];
 }
@@ -115,6 +126,7 @@ function route() {
     if (a.dataset.tab === tab.id) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  renderFranja();
   renderView();
   document.title = `${tab.label} · BCN Radar`;
   if (changed) {
@@ -186,6 +198,7 @@ async function boot() {
     if (d.id || d.remote || d.ui || d.meta === 'contexto') {
       renderBadges();
       renderCtxBar(ctxEl);
+      renderFranja();
     }
   });
   // La vista se repinta con cada cambio, pero nunca mientras escribes en ella.

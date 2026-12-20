@@ -27,6 +27,7 @@ const ASSETS = [
   'js/views/ajustes.js',
   'js/views/comun.js',
   'js/views/hoteles.js',
+  'js/views/identidad.js',
   'js/views/interacciones.js',
   'js/views/personas.js',
   'js/views/sincronizar.js',

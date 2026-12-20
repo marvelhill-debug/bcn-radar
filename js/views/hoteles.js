@@ -7,7 +7,7 @@
 
 import { get, save } from '../core/store.js';
 import { CODIGO_HOTEL, hotelId, UMBRAL_VISITA } from '../core/schema.js';
-import { personasDe, tareasPendientes, interaccionesDe, resumenTareas, ultimaVisita, hotelesPorVisita } from '../core/consultas.js';
+import { personasDe, tareasPendientes, interaccionesDe, resumenTareas, ultimaVisita, hotelesPorVisita, direccionDe } from '../core/consultas.js';
 import { posicionActual, parseCoords, RADIO_AQUI } from '../core/ubicacion.js';
 import { hotelActual, elegirHotel, distanciaA, usarPosicion } from '../contexto.js';
 import { esc, icon, dialog, autosaveStatus, bindAutosave, toast, fmtFecha, fmtDistancia, plural } from '../ui.js';
@@ -15,6 +15,7 @@ import { avatar, puestoDe, listaPendientes, clicTarea, hace } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 import { importarDesdeArchivo } from './sincronizar.js';
 import { openPersona, openNuevaPersona } from './personas.js';
+import { fotoHotel, logoMarca } from './identidad.js';
 
 const distTexto = (h) => {
   const d = distanciaA(h);
@@ -85,6 +86,7 @@ function tarjeta({ hotel: h, dias }) {
     dist ? `<span>${esc(dist)}</span>` : '',
   ].join('');
   return `<button class="card hotel-card" data-hotel="${esc(h.id)}" aria-label="${esc(h.data.nombre)}. Última visita: ${esc(visita)}. Ver ficha">
+    ${fotoHotel(h, 'thumb')}
     <span class="hc-top"><span class="name">${esc(h.data.nombre)}</span>${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}</span>
     <span class="visita${visitaTarde(dias) ? ' late' : ''}" title="Última visita">${icon('calendar', 14)}${
       dias == null ? '' : '<span class="vt-pre">Última visita</span>'
@@ -101,13 +103,17 @@ function renderFicha(el, h) {
   const ints = interaccionesDe({ hotelId: h.id });
   const dist = distTexto(h);
   const { dias } = ultimaVisita(h.id);
+  const logo = logoMarca(h);
   el.innerHTML = `
-    <div class="view-head ficha-head">
+    <div class="hero">${fotoHotel(h, 'portada')}</div>
+    <div class="view-head ficha-head${logo ? ' con-logo' : ''}">
+      ${logo}
       <div class="ficha-tit"><h1>${esc(h.data.nombre)}</h1>${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}</div>
       <button class="btn ghost sm" data-hotel-edit>${icon('edit', 16)}Editar</button>
       <span class="sub"><span class="code">${esc(h.data.codigo)}</span>${h.data.marca ? ` · ${esc(h.data.marca)}` : ''}${
         dist ? ` · ${icon('pin', 13)} ${esc(dist)}` : h.data.ubicacion ? '' : ' · sin ubicación'
       } · <span class="visita${visitaTarde(dias) ? ' late' : ''}">${icon('calendar', 13)}${dias == null ? 'sin visitas registradas' : `última visita ${esc(hace(dias))}`}</span></span>
+      ${datosHotel(h)}
     </div>
     <div class="ficha-grid">
       <section class="card sec sec-ctx">
@@ -176,6 +182,26 @@ function renderFicha(el, h) {
     if (i) return abrirInteraccion(i.dataset.int);
     clicTarea(e, { abrirInteraccion });
   };
+}
+
+/** Dirección postal, cómo llegar, teléfono, estrellas, habitaciones y quién dirige el hotel. */
+function datosHotel(h) {
+  const d = h.data;
+  const destino = d.ubicacion ? `${d.ubicacion.lat},${d.ubicacion.lon}` : d.direccion;
+  const dir = direccionDe(h.id);
+  const datos = [
+    d.direccion ? `<span>${icon('pin', 14)}${esc(d.direccion)}</span>` : '',
+    destino
+      ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}" target="_blank" rel="noopener">${icon('route', 14)}Cómo llegar</a>`
+      : '',
+    d.telefono ? `<a href="tel:${esc(String(d.telefono).replace(/[^\d+]/g, ''))}">${icon('phone', 14)}${esc(d.telefono)}</a>` : '',
+    d.estrellas ? `<span class="estrellas" aria-label="${d.estrellas} estrellas">${'★'.repeat(d.estrellas)}</span>` : '',
+    d.habitaciones ? `<span>${esc(d.habitaciones)} hab.</span>` : '',
+    dir.length
+      ? `<span>Dirección: ${dir.map((p) => `<button class="link-in" data-per="${esc(p.id)}">${esc(p.data.nombre)}</button>`).join(', ')}</span>`
+      : '',
+  ].filter(Boolean);
+  return datos.length ? `<div class="hero-datos">${datos.join('')}</div>` : '';
 }
 
 // ── Alta y edición ──────────────────────────────────────────────────────────

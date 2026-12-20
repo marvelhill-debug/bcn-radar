@@ -1,41 +1,148 @@
-// Pestaña Personas: «Sin contacto reciente» (a quién llevas más tiempo sin ver) y el directorio con el hotel
-// y el puesto actuales y el histórico de cambios. Con un hotel elegido, solo su gente.
+// Pestaña Personas.
+//  · Con «Todos»: buscador, «Sin contacto reciente» (a quién llevas más tiempo sin ver) y el directorio.
+//  · Con un hotel elegido: «A quién te toca ver», la dirección del hotel destacada, los jefes de departamento
+//    y, plegado, quién estuvo antes en el hotel.
 // El hotel de cada persona vive en sus asignaciones (desde/hasta): cambiar de hotel cierra la
 // asignación actual y abre otra, así nunca se pierde por dónde ha pasado.
 
 import { get, save, remove, subscribe } from '../core/store.js';
-import { personasDe, asignacionActual, asignacionesDe, interaccionesDe, tareasDeResponsable, radarPersonas } from '../core/consultas.js';
+import { personasDe, asignacionActual, asignacionesDe, interaccionesDe, tareasDeResponsable, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn } from '../core/consultas.js';
 import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural } from '../ui.js';
-import { avatar, puestoDe, opcionesHotel, filaTarea, clicTarea, filaRadar } from './comun.js';
+import { avatar, puestoDe, opcionesHotel, filaTarea, clicTarea, filaRadar, hace } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 
 export function renderPersonas(el) {
   const ctx = hotelActual();
-  const personas = personasDe(ctx?.id || null);
-  el.innerHTML = `
-    <div class="view-head">
-      <h1>Personas</h1>
-      <span class="sub">${personas.length ? plural(personas.length, 'persona', 'personas') : ''}${ctx ? ` · ${esc(ctx.data.nombre)}` : ''}</span>
-      <button class="btn ghost sm head-action" data-per-nueva>${icon('plus', 18)}Añadir persona</button>
-    </div>
-    ${
-      personas.length
-        ? `<div class="per-layout">
-             ${seccionRadar(ctx?.id || null)}
-             <div class="per-list">${personas.map((p) => filaPersona(p, { conHotel: !ctx })).join('')}</div>
-           </div>`
-        : `<section class="empty">${icon('people', 32)}<p>${ctx ? `Nadie en ${esc(ctx.data.nombre)} todavía.` : 'Aún no hay personas.'} Añade a las personas con las que trabajas: su puesto, su hotel y, si cambian de hotel, el histórico.</p>
-            <button class="btn primary" data-per-nueva>${icon('plus', 18)}Añadir persona</button></section>`
-    }`;
+  if (ctx) renderHotel(el, ctx);
+  else renderTodos(el);
   el.onclick = (e) => {
     if (e.target.closest('[data-per-nueva]')) return openNuevaPersona();
     const t = e.target.closest('[data-radar]');
     if (t) return alternarRadar(el, t.dataset.radar);
+    const n = e.target.closest('[data-int-con]');
+    if (n) return openNuevaInteraccion({ hotelId: hotelActualId(), personaId: n.dataset.intCon });
     const r = e.target.closest('[data-per]');
     if (r) openPersona(r.dataset.per);
   };
+}
+
+const cabecera = (n, extra = '') => `
+  <div class="view-head">
+    <h1>Personas</h1>
+    <span class="sub">${n ? plural(n, 'persona', 'personas') : ''}${extra}</span>
+    <button class="btn ghost sm head-action" data-per-nueva>${icon('plus', 18)}Añadir persona</button>
+  </div>`;
+
+const vacio = (ctx) => `<section class="empty">${icon('people', 32)}<p>${ctx ? `Nadie en ${esc(ctx.data.nombre)} todavía.` : 'Aún no hay personas.'} Añade a las personas con las que trabajas: su puesto, su hotel y, si cambian de hotel, el histórico.</p>
+  <button class="btn primary" data-per-nueva>${icon('plus', 18)}Añadir persona</button></section>`;
+
+// ── Con «Todos»: buscador, sin contacto reciente y directorio ────────────────
+
+const normal = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+let consulta = ''; // se conserva al repintar
+
+function renderTodos(el) {
+  const personas = personasDe(null);
+  if (!personas.length) {
+    el.innerHTML = cabecera(0) + vacio(null);
+    return;
+  }
+  el.innerHTML = `${cabecera(personas.length)}
+    <div class="per-layout${consulta ? ' buscando' : ''}">
+      <label class="buscador">${icon('search', 18)}<span class="sr">Buscar personas</span>
+        <input type="search" id="per-q" class="input" placeholder="Buscar por nombre, puesto u hotel" value="${esc(consulta)}" autocomplete="off" enterkeyhint="search">
+      </label>
+      ${seccionRadar(null)}
+      <div class="per-list">${personas.map((p) => filaPersona(p, { conHotel: true })).join('')}</div>
+      <p class="hint per-nada" hidden></p>
+    </div>`;
+  const q = el.querySelector('#per-q');
+  const filtrar = () => {
+    consulta = q.value.trim();
+    const t = normal(consulta);
+    let n = 0;
+    el.querySelectorAll('.per-list .per-row').forEach((r) => {
+      const si = !t || r.dataset.q.includes(t);
+      r.hidden = !si;
+      n += si;
+    });
+    el.querySelector('.per-layout').classList.toggle('buscando', !!t);
+    const nada = el.querySelector('.per-nada');
+    nada.hidden = n > 0;
+    nada.textContent = n ? '' : `Nadie coincide con «${consulta}».`;
+  };
+  q.oninput = filtrar;
+  if (consulta) filtrar();
+}
+
+// ── Con un hotel elegido ────────────────────────────────────────────────────
+
+function renderHotel(el, ctx) {
+  const personas = personasDe(ctx.id);
+  const antes = antesEn(ctx.id);
+  if (!personas.length && !antes.length) {
+    el.innerHTML = cabecera(0) + vacio(ctx);
+    return;
+  }
+  const dir = direccionDe(ctx.id);
+  const jefes = personas.filter((p) => !dir.includes(p));
+  const { conContacto, nunca } = radarPersonas(ctx.id);
+  const toca = [...conContacto.filter((x) => x.fuera), ...nunca];
+  el.innerHTML = `${cabecera(personas.length)}
+    <section class="card sec toca" aria-label="A quién te toca ver">
+      <div class="sec-head"><h2>A quién te toca ver</h2><span class="sub">${
+        toca.length ? `${plural(toca.length, 'persona', 'personas')} pasan del umbral o sin ninguna interacción` : 'Todo el mundo al día'
+      }</span></div>
+      ${
+        toca.length
+          ? `<div class="toca-row">${toca
+              .map(
+                ({ persona: p, dias }) => `<button class="toca-chip" data-per="${esc(p.id)}">${avatar(p.data.nombre)}<span class="nm">${esc(p.data.nombre.split(' ')[0])}</span><span class="dias late">${
+                  dias == null ? 'nunca' : `${dias} días`
+                }</span></button>`,
+              )
+              .join('')}</div>`
+          : ''
+      }
+    </section>
+    ${dir.map(filaDireccion).join('')}
+    <div class="per-list">${jefes.map((p) => filaPersona(p, { conHotel: false, contacto: true })).join('')}</div>
+    ${
+      antes.length
+        ? `<details class="antes"><summary>${icon('chevron', 16)}Antes en este hotel · ${antes.length}</summary>
+            <div class="per-list">${antes.map(filaAntes).join('')}</div></details>`
+        : ''
+    }`;
+}
+
+/** Último contacto: «hace 12 días» en terracota si pasa de su umbral; «sin contacto» si nunca. */
+function contactoDe(p) {
+  const { dias } = ultimoContacto(p.id);
+  const tarde = dias == null || dias > umbralContacto(p.id);
+  return `<span class="dias${tarde ? ' late' : ''}">${dias == null ? 'sin contacto' : esc(hace(dias))}</span>`;
+}
+
+function filaDireccion(p) {
+  const pend = tareasDeResponsable(p.id).length;
+  return `<div class="per-row destacada">
+    <button class="per-open" data-per="${esc(p.id)}">
+      ${avatar(p.data.nombre, 'lg')}
+      <span class="per-main"><span class="etq">Dirección del hotel</span><span class="nm">${esc(p.data.nombre)}</span><span class="m">${esc(puestoDe(p.id))}</span></span>
+      <span class="per-side">${contactoDe(p)}${pend ? `<span class="st open">${plural(pend, 'pendiente', 'pendientes')}</span>` : ''}</span>
+    </button>
+    <button class="btn olive sm" data-int-con="${esc(p.id)}">${icon('plus', 16)}Interacción</button>
+  </div>`;
+}
+
+function filaAntes({ persona: p, asg }) {
+  const ahora = get(asignacionActual(p.id)?.data.hotelId);
+  const linea = [asg.data.puesto, `hasta ${fmtFecha(asg.data.hasta)}`, ahora ? `ahora en ${ahora.data.nombre}` : 'ya no está en ningún hotel'];
+  return `<button class="per-row" data-per="${esc(p.id)}">
+    ${avatar(p.data.nombre)}
+    <span class="per-main"><span class="nm">${esc(p.data.nombre)}</span><span class="m">${esc(linea.filter(Boolean).join(' · '))}</span></span>
+  </button>`;
 }
 
 // ── Sin contacto reciente ───────────────────────────────────────────────────
@@ -83,17 +190,18 @@ function alternarRadar(el, clave) {
   el.querySelector(`[data-radar="${clave}"]`)?.focus({ preventScroll: true });
 }
 
-function filaPersona(p, { conHotel }) {
+function filaPersona(p, { conHotel, contacto = false }) {
   const a = asignacionActual(p.id);
   const ultima = interaccionesDe({ personaId: p.id })[0];
   const pend = tareasDeResponsable(p.id).length;
-  const linea = [puestoDe(p.id), conHotel ? get(a?.data.hotelId)?.data.nombre || 'Sin hotel' : null].filter(Boolean).join(' · ');
-  return `<button class="per-row" data-per="${esc(p.id)}">
+  const hotel = get(a?.data.hotelId)?.data.nombre || 'Sin hotel';
+  const linea = [puestoDe(p.id), conHotel ? hotel : null].filter(Boolean).join(' · ');
+  return `<button class="per-row" data-per="${esc(p.id)}" data-q="${esc(normal(`${p.data.nombre} ${puestoDe(p.id)} ${hotel}`))}">
     ${avatar(p.data.nombre)}
     <span class="per-main"><span class="nm">${esc(p.data.nombre)}</span>${linea ? `<span class="m">${esc(linea)}</span>` : ''}</span>
     <span class="per-side">
+      ${contacto ? contactoDe(p) : ultima ? `<span class="m">${esc(fmtFecha(ultima.data.fecha))}</span>` : ''}
       ${pend ? `<span class="st open">${plural(pend, 'pendiente', 'pendientes')}</span>` : ''}
-      ${ultima ? `<span class="m">${esc(fmtFecha(ultima.data.fecha))}</span>` : ''}
     </span>
   </button>`;
 }
