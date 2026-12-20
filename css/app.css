@@ -848,7 +848,9 @@ button.chip:hover { background: var(--line); }
 .ind-barra { display: grid; gap: 8px; margin-bottom: 12px; padding: 10px 12px 12px; }
 .ind-barra .sec-head .link-btn { margin-left: auto; }
 .ind-barra.vacia { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-.kpi-fila { display: grid; gap: 6px; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); }
+.kpi-fila { position: relative; display: grid; gap: 6px; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); }
+/* «relative»: lo oculto para lectores de pantalla (absoluto) se queda dentro de la fila que se desliza */
+.ind-card, .kpi-t { position: relative; }
 .kpi-t {
   display: grid; align-content: start; gap: 0; padding: 7px 10px 8px; border-radius: 10px;
   background: var(--bg); color: var(--ink); text-decoration: none; container-type: inline-size;
@@ -869,32 +871,27 @@ button.chip:hover { background: var(--line); }
   .ind-barra .sec-head .chip { order: 4; }
 }
 
-/* Catálogo: una fila por indicador (nombre · mejor si · objetivo) y la definición debajo */
+/* Catálogo: por indicador, el nombre (con «visible»), una fila de ajustes y la definición */
 .cat-body { gap: 10px; }
 .cat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.cat-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 16px;
-  padding: 8px 12px 10px; border-radius: 10px; background: var(--bg);
-}
-.cat-vis { min-height: 0; align-items: flex-start; gap: 10px; }
-.cat-vis input { margin-top: 1px; }
+.cat-row { display: grid; gap: 6px; padding: 8px 12px 10px; border-radius: 10px; background: var(--bg); }
+.cat-vis { min-height: 0; align-items: center; gap: 10px; }
+.cat-vis > span { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
 .cat-vis strong { font-weight: 600; }
-.cat-campos { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 14px; }
+.cat-vis small { display: inline; }
+.cat-campos, .cat-def, .cat-row .error { padding-left: 30px; }
+.cat-campos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
 .cat-campo { display: flex; align-items: center; gap: 8px; }
 .cat-campo .lbl { font-size: 13px; color: var(--muted); white-space: nowrap; }
-.cat-def, .cat-row .error { grid-column: 1 / -1; }
+.cat-fijo { font-size: 13px; color: var(--muted); padding: 7px 0; }
 .cat-row .error { margin: 0; }
 .con-unidad { display: inline-flex; align-items: center; gap: 6px; }
 .con-unidad .input { width: 84px; height: 36px; padding-top: 4px; padding-bottom: 4px; }
-.con-unidad > span { color: var(--muted); font-size: 14px; min-width: 2.2em; }
+.con-unidad > span { color: var(--muted); font-size: 14px; min-width: 1.4em; }
 .cat-row .input { background: var(--surface); }
 .cat-row .input.area { min-height: 0; padding: 6px 10px; font-size: 14px; line-height: 1.4; resize: none; overflow: hidden; }
 .cat-row:has([data-cat-visible]:not(:checked)) :is(.cat-campos, .cat-def) { opacity: .5; }
-@media (max-width: 699.98px) {
-  .cat-row { grid-template-columns: minmax(0, 1fr); }
-  .cat-campos { justify-content: flex-start; padding-left: 30px; }
-  .cat-def { padding-left: 30px; }
-}
+.aviso-bcn { margin: -4px 0 12px; }
 
 /* Cabecera de la barrita en el móvil: título y «Ver detalle» arriba; estado y mes/acumulado debajo */
 @media (max-width: 599.98px) {

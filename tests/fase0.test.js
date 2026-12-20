@@ -111,7 +111,7 @@ function watchErrors(page, bag) {
   await shot(page, 'escritorio-oscuro-indicadores');
   await page.click('#view [data-catalogo]');
   await page.waitForSelector('#dlg-catalogo[open]');
-  ok((await page.locator('#dlg-catalogo .cat-row').count()) === 10, 'Indicadores: catálogo de 10 indicadores');
+  ok((await page.locator('#dlg-catalogo .cat-row').count()) === 11, 'Indicadores: catálogo con los 11 indicadores');
   await page.click('#dlg-catalogo [data-close]');
 
   // Persistencia tras recargar

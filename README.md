@@ -4,7 +4,7 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 2 · identidad del hotel** (v0.4.1). Ver el plan más abajo.
+> Estado: **fase 3 · indicadores** (v0.5.0): panel y catálogo listos; la carga desde Excel llega en la 2.3. Ver el plan más abajo.
 
 ## Probarla en local
 
@@ -70,6 +70,27 @@ La app abre siempre en **Hoteles**, que hace de inicio.
   la dirección destacada con un botón directo de **Interacción**, los jefes y, plegado, **Antes en este hotel**.
 - Fotos y logos viajan en el archivo de sincronización; si chocan, se eligen viéndolos. **Nunca están en el código**:
   el repositorio es público, así que cada imagen la subes tú y se queda en tus dispositivos.
+
+## Indicadores
+
+Un dato al mes por hotel e indicador (provisional, con su fecha de corte, o de cierre). El **total de Barcelona**
+no se calcula: se carga como un hotel más, con el código **BCN**.
+
+- **Barrita en la ficha del hotel:** cada indicador visible con su valor y tres comparaciones: **vs mes anterior**,
+  **vs total BCN** y **vs objetivo** (✓ cumple / ✗ no cumple). Verde es bueno y rojo malo según el indicador sea
+  mejor si baja o si sube; siempre con flecha o ✓/✗, nunca solo color. Tocar una tesela lleva a ese indicador.
+- **Pestaña Indicadores con «Todos» los hoteles:** por indicador, el total BCN, el objetivo, un gráfico de líneas
+  con bolitas de los últimos 12 meses (el objetivo en discontinua) y la tabla de hoteles (foco primero, luego por
+  nombre) con su valor, vs mes anterior y vs objetivo. Tocar un hotel lo elige.
+- **Con un hotel elegido:** solo ese hotel, y en el gráfico el hotel, el total BCN en gris y el objetivo.
+- **Mes / Acumulado** (del año): en el acumulado el gráfico va de enero al mes elegido. **Visibles / Todos**:
+  los visibles son los que marcas en el catálogo (también los de la barrita).
+- **Catálogo:** todos los indicadores; si se ven, cómo se acumulan (**se suman**, **media** o **dato de cierre**,
+  el del último mes), si es mejor que suban o bajen, el **objetivo, común para todos los hoteles** (mensual si se
+  suma: en el acumulado, por los meses que van) y la definición. Se guarda solo y viaja al sincronizar.
+- Las diferencias van en **pp** (puntos porcentuales) en los %, y en su unidad en el resto (días, pts, k€).
+  Personas y euros (vacantes, bajas largas, coste social, presupuesto) son sumas: el total BCN no se compara con un
+  hotel ni con el objetivo, que es por hotel. La desviación del coste social se recalcula con coste y presupuesto.
 
 ## El hotel en el que estás
 
@@ -144,7 +165,8 @@ js/core/consultas.js    Relaciones entre registros (personas de un hotel, pendie
 js/core/ubicacion.js    Distancias, permiso de ubicación y lectura de coordenadas pegadas
 js/core/sync.js         Exportar e importar archivos JSON, combinar versiones, conflictos y copias de seguridad
 js/core/ids.js          Identificadores únicos, revisiones y huellas
-js/views/*.js           Una vista por pestaña, piezas comunes (comun.js) y el panel «Datos y ajustes»
+js/core/indicadores.js  Catálogo con tus cambios, valores del mes o acumulados, total BCN, objetivo y variaciones
+js/views/*.js           Una vista por pestaña, piezas comunes (comun.js), el gráfico (grafico.js) y «Datos y ajustes»
 tests/                  Pruebas automáticas en navegador (Playwright)
 ```
 
@@ -163,12 +185,14 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 | `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra |
 | `nota` | **Lo importante**: interacción, texto, autor, fecha. Sin estado |
 | `tarea` | **Lo pendiente**: interacción, descripción, quién la registra, responsable, fecha prevista, estado y fecha real de fin |
-| `indicador` | hotel · indicador · mes (`AAAA-MM`), valor, fecha de corte, provisional o cierre, e historial de valores anteriores |
+| `indicador` | hotel (o `bcn`, el total de Barcelona) · indicador · mes (`AAAA-MM`), valor, fecha de corte, provisional o cierre, e historial de valores anteriores |
+| `catalogo` | tus cambios a un indicador: visible, cómo se acumula, mejor si sube o baja, objetivo y definición |
 | `importacion` | archivo, fecha, tipo (Excel o JSON) y resultado |
 
 **Indicadores (mensuales):** rotación voluntaria e involuntaria, absentismo, bajas de larga duración,
-vacantes abiertas, tiempo medio de selección, cobertura interna, eNPS, coste social y desviación del coste social
-(% frente a presupuesto: (real − presupuesto) ÷ presupuesto × 100; positivo = por encima del presupuesto).
+vacantes abiertas, tiempo medio de selección, cobertura interna, eNPS, coste social, presupuesto de coste social
+(no visible de serie) y desviación del coste social (% frente a presupuesto: (real − presupuesto) ÷ presupuesto × 100;
+positivo = por encima del presupuesto).
 
 ### Control de versiones y conflictos
 
@@ -195,6 +219,7 @@ node tests/fase1.test.js
 node tests/fase2.test.js
 node tests/inicio.test.js
 node tests/identidad.test.js
+node tests/indicadores.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, las 4 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -211,6 +236,9 @@ el orden de hoteles y personas, «Ver todos» y el buscador en Personas, la vist
 La de identidad dibuja imágenes en el navegador: una foto de varios MB que se queda en unos 200 KB, el encuadre,
 el logo compartido por la marca, Ajustes → Marcas, la franja, que nada que no sea una imagen se pinte,
 y fotos y logos que viajan a otro dispositivo y, si chocan, se eligen viéndolos.
+La de indicadores carga datos hechos para comprobar las cuentas a mano: total BCN, mes y acumulado (suma, media,
+dato de cierre y desviación recalculada), objetivos y su juicio, mes provisional, el catálogo, la barrita, el
+gráfico con ratón y teclado, y el móvil.
 
 ## Plan
 
@@ -221,8 +249,8 @@ y fotos y logos que viajan a otro dispositivo y, si chocan, se eligen viéndolos
 | **2 · Sincronización** ✅ | Exportar e importar JSON, combinación campo a campo, estados 🟢🟠🔴, conflictos, copias de seguridad |
 | **2.1 · Inicio** ✅ | Fuera la Agenda (duplicaba Outlook). Inicio con días sin visita por hotel; «Sin contacto reciente» en Personas |
 | **2.2 · Identidad del hotel** ✅ | Foto con encuadre, logo por marca, franja del hotel, Personas por hotel y buscador |
-| 2.3 · Carga desde Excel | Carga masiva de hoteles y personas con plantilla, vista previa e histórico |
-| 3 · Indicadores | Plantilla Excel, importación validada, panel de indicadores |
+| 2.3 · Carga desde Excel | Plantillas descargables (hoteles, personas, marcas, catálogo, datos de indicadores, interacciones), vista previa e histórico |
+| **3 · Indicadores** ✅ | Barrita en la ficha, pestaña con total BCN, objetivo, gráfico y detalle por hotel, catálogo |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

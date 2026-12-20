@@ -1,23 +1,33 @@
 // Indicadores: catálogo (lo de serie + lo que cambias en la app), valores del mes o acumulados del año,
-// media de Barcelona, objetivo, variaciones y formato. Todo se calcula a partir de los registros
+// total de Barcelona, objetivo, variaciones y formato. Todo se calcula a partir de los registros
 // `indicador` (un valor por hotel · indicador · mes) y `catalogo` (tus cambios a cada indicador).
+// El total de Barcelona no se calcula: se carga como un hotel más, con el código BCN.
 
 import { list, get, save, dataVersion, notify } from './store.js';
-import { INDICADORES } from './schema.js';
-import { hoteles } from './consultas.js';
+import { INDICADORES, BCN } from './schema.js';
+
+export { BCN };
+
+/** ¿Tiene sentido comparar un hotel con el total de Barcelona? Sí en tasas, días y puntos; no en sumas (personas, euros). */
+export const comparaConBcn = (i) => ['%', 'días', 'pts'].includes(i?.unidad);
+
+/** Cómo se calcula el acumulado del año. «ratio» no se elige: se recalcula con otros indicadores. */
+export const ACUMULA = { suma: 'Se suman', media: 'Media', ultimo: 'Dato de cierre' };
 
 // ── Lo que estás mirando: mes o acumulado, y qué mes ────────────────────────
 
 const CLAVE = 'bcn-ind';
 let vista = (() => {
   try {
-    return { modo: 'mes', periodo: null, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') };
+    return { modo: 'mes', periodo: null, ver: 'visibles', ...JSON.parse(localStorage.getItem(CLAVE) || '{}') };
   } catch {
-    return { modo: 'mes', periodo: null };
+    return { modo: 'mes', periodo: null, ver: 'visibles' };
   }
 })();
 
 export const modo = () => (vista.modo === 'acum' ? 'acum' : 'mes');
+/** En la pestaña: solo los visibles (los que eliges en el catálogo) o todos. */
+export const ver = () => (vista.ver === 'todos' ? 'todos' : 'visibles');
 
 export function setVista(cambios) {
   vista = { ...vista, ...cambios };
@@ -51,7 +61,8 @@ function idx() {
       def: a.definicion ?? i.def,
       mejor: a.mejor ?? i.mejor,
       objetivo: typeof a.objetivo === 'number' ? a.objetivo : null,
-      visible: a.visible ?? true,
+      visible: a.visible ?? i.visible !== false,
+      acumula: i.acumula !== 'ratio' && ACUMULA[a.acumula] ? a.acumula : i.acumula,
     };
   });
   cache = { v: dataVersion(), valores, periodos: [...periodos].sort(), meta, cat, porCodigo: new Map(cat.map((i) => [i.code, i])) };
@@ -60,9 +71,12 @@ function idx() {
 
 // ── Catálogo ────────────────────────────────────────────────────────────────
 
-/** Cada indicador con tus cambios encima de los de serie (sin los de soporte, salvo que pidas todos). */
-export const catalogo = ({ todos = false } = {}) => idx().cat.filter((i) => todos || !i.soporte);
+/** Todos los indicadores, con tus cambios encima de los de serie. */
+export const catalogo = () => idx().cat;
+/** Los que marcas como visibles en el catálogo: salen en la ficha del hotel y en «Visibles». */
 export const visibles = () => catalogo().filter((i) => i.visible);
+/** Los que enseña la pestaña según «Visibles» / «Todos». */
+export const enPestana = () => (ver() === 'todos' ? catalogo() : visibles());
 export const indicador = (code) => idx().porCodigo.get(code);
 
 /** Guarda tus cambios a un indicador del catálogo (viajan al sincronizar). */
@@ -106,24 +120,17 @@ export function valor(hotelId, code, p, m = modo()) {
   if (!i || !p) return null;
   const meses = m === 'acum' ? mesesDelAno(p) : [p];
   if (i.acumula === 'ratio') {
-    return desv(suma(con(meses.map((q) => crudo(hotelId, 'coste_social', q)))), suma(con(meses.map((q) => crudo(hotelId, 'presupuesto', q)))));
+    const r = desv(suma(con(meses.map((q) => crudo(hotelId, 'coste_social', q)))), suma(con(meses.map((q) => crudo(hotelId, 'presupuesto', q)))));
+    // Sin coste o presupuesto cargados, vale la desviación del mes si viene en el Excel.
+    return r ?? (m === 'mes' ? crudo(hotelId, code, p) ?? null : null);
   }
   const xs = con(meses.map((q) => crudo(hotelId, code, q)));
   if (m === 'mes' || i.acumula === 'ultimo') return xs.length ? xs[xs.length - 1] : null;
   return i.acumula === 'suma' ? suma(xs) : media(xs);
 }
 
-/** Media de Barcelona: la de los hoteles con dato. La desviación se recalcula con los totales. */
-export function bcn(code, p, m = modo()) {
-  const i = indicador(code);
-  if (!i || !p) return null;
-  const hs = hoteles();
-  if (i.acumula === 'ratio') {
-    const tot = (c) => suma(con(hs.map((h) => valor(h.id, c, p, m))));
-    return desv(tot('coste_social'), tot('presupuesto'));
-  }
-  return media(con(hs.map((h) => valor(h.id, code, p, m))));
-}
+/** Total de Barcelona: el que cargas con el código BCN, acumulado igual que un hotel. */
+export const bcn = (code, p, m = modo()) => valor(BCN, code, p, m);
 
 /** Objetivo: el mensual; en el acumulado, si el indicador se suma, el mensual por los meses que van. */
 export function objetivo(code, p, m = modo()) {
@@ -132,7 +139,7 @@ export function objetivo(code, p, m = modo()) {
   return m === 'acum' && i.acumula === 'suma' ? i.objetivo * M(p) : i.objetivo;
 }
 
-const de = (hotelId, code, q, m) => (hotelId ? valor(hotelId, code, q, m) : bcn(code, q, m));
+const de = (hotelId, code, q, m) => valor(hotelId || BCN, code, q, m);
 
 /**
  * Meses del gráfico: en «mes», los 12 últimos hasta `p`; en «acumulado», de enero a `p`
@@ -140,14 +147,19 @@ const de = (hotelId, code, q, m) => (hotelId ? valor(hotelId, code, q, m) : bcn(
  */
 export const mesesGrafico = (p, m = modo()) => (m === 'acum' ? mesesDelAno(p) : Array.from({ length: 12 }, (_, k) => mover(p, k - 11)));
 
-/** Las series del gráfico: la del hotel (o la media de Barcelona si hotelId es null), la media y el objetivo. */
+/**
+ * Las series del gráfico: la del hotel (o el total de Barcelona si hotelId es null), el total para comparar
+ * y el objetivo. Si el indicador es una suma (personas, euros), el total no se compara con un hotel
+ * ni con el objetivo, que es por hotel.
+ */
 export function series(hotelId, code, p, m = modo()) {
   const ps = mesesGrafico(p, m);
+  const comparable = comparaConBcn(indicador(code));
   return {
     periodos: ps,
     valor: ps.map((q) => de(hotelId, code, q, m)),
-    bcn: hotelId ? ps.map((q) => bcn(code, q, m)) : null,
-    objetivo: ps.map((q) => objetivo(code, q, m)),
+    bcn: hotelId && comparable ? ps.map((q) => bcn(code, q, m)) : null,
+    objetivo: hotelId || comparable ? ps.map((q) => objetivo(code, q, m)) : ps.map(() => null),
   };
 }
 
@@ -160,8 +172,9 @@ export function comparar(hotelId, code, p, m = modo()) {
   const i = indicador(code);
   const v = de(hotelId, code, p, m);
   const prev = m === 'acum' && M(p) === 1 ? null : de(hotelId, code, mover(p, -1), m);
-  const b = hotelId ? bcn(code, p, m) : null;
-  const o = objetivo(code, p, m);
+  const comparable = comparaConBcn(i);
+  const b = hotelId && comparable ? bcn(code, p, m) : null;
+  const o = hotelId || comparable ? objetivo(code, p, m) : null;
   const dif = (x) => (v == null || x == null ? null : redondear(code, v - x));
   const dMes = dif(prev);
   const dBcn = dif(b);

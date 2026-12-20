@@ -69,9 +69,10 @@ export function esDireccionHotel(puesto) {
 // (acumulado a la fecha de corte) o de cierre de mes.
 // Catálogo de indicadores (mensuales, por hotel). En la app se cambian: si se ven, el objetivo,
 // si es mejor que suba o que baje y la definición. «acumula» dice cómo se calcula el acumulado del año:
-//   suma   → se suman los meses (rotación, coste)        media  → media de los meses con dato
-//   ultimo → el último mes con dato (una foto a fin de mes)  ratio  → se recalcula con los acumulados
-// «corto»: el nombre en la barrita de la ficha. «soporte»: se carga, pero no se enseña (sirve para calcular otro).
+//   suma   → se suman los meses (rotación, coste)               media → media de los meses con dato
+//   ultimo → dato de cierre: el del último mes (una foto a fin de mes)  ratio → se recalcula con otros
+// «corto»: el nombre en la barrita de la ficha. «visible»: si sale de serie (luego lo eliges en el catálogo).
+// Todo esto (menos el código, el nombre y la unidad) se cambia en el catálogo.
 export const INDICADORES = [
   { code: 'rot_voluntaria',    nombre: 'Rotación voluntaria', corto: 'Rot. voluntaria',
     unidad: '%', mejor: 'baja', acumula: 'suma',
@@ -104,9 +105,12 @@ export const INDICADORES = [
     unidad: '%', mejor: 'baja', acumula: 'ratio',
     def: '(Coste social real − presupuesto) ÷ presupuesto × 100. Positivo: por encima del presupuesto; negativo: por debajo.' },
   { code: 'presupuesto',       nombre: 'Presupuesto de coste social', corto: 'Presupuesto',
-    unidad: '€', mejor: '', acumula: 'suma', soporte: true,
-    def: 'Presupuesto de coste social del mes. No se enseña: sirve para calcular la desviación.' },
+    unidad: '€', mejor: '', acumula: 'suma', visible: false,
+    def: 'Presupuesto de coste social del mes. Con él se calcula la desviación.' },
 ];
+
+// El total de Barcelona se carga como un hotel más, con este código (en el Excel, «BCN»).
+export const BCN = 'bcn';
 
 // Los hoteles no están en el código: se dan de alta en la pestaña Hoteles (y, desde la fase 3,
 // también desde Excel). Cada hotel se identifica por su número de código de hotel, solo cifras.
