@@ -2,7 +2,7 @@
 // Se calculan una vez por versión de los datos y se reutilizan hasta el siguiente cambio.
 
 import { list, get, dataVersion } from './store.js';
-import { TIPOS_A_DISTANCIA } from './schema.js';
+import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel } from './schema.js';
 import { hoyISO, parseISODate, toISODate, diasDesdeHoy } from '../ui.js';
 
 const porNombre = (a, b) => a.data.nombre.localeCompare(b.data.nombre, 'es', { sensitivity: 'base' });
@@ -112,32 +112,51 @@ export const hotelDeTarea = (t) => get(get(t.data.interaccionId)?.data.hotelId) 
 
 const yaPaso = (i, hoy) => !!i.data.fecha && i.data.fecha <= hoy;
 const diasDesde = (i) => (i ? -diasDesdeHoy(i.data.fecha) : null);
+const masDias = (x) => (x.dias == null ? Infinity : x.dias);
 
-/** Última visita a un hotel (interacción en él que no sea a distancia) y días que han pasado. */
+/** Última visita a un hotel (interacción de tipo «Visita» en él) y días que han pasado (null = nunca). */
 export function ultimaVisita(hotelId) {
   const hoy = hoyISO();
-  const i = idx().interacciones.find((x) => x.data.hotelId === hotelId && yaPaso(x, hoy) && !TIPOS_A_DISTANCIA.includes(x.data.tipo)) || null;
+  const i = idx().interacciones.find((x) => x.data.hotelId === hotelId && x.data.tipo === TIPO_VISITA && yaPaso(x, hoy)) || null;
   return { interaccion: i, dias: diasDesde(i) };
 }
 
-/** Última interacción (de cualquier tipo) con una persona y días que han pasado. */
+/** Hoteles para el inicio: primero los foco y, dentro de cada grupo, los que llevan más días sin visita (nunca = primero). */
+export function hotelesPorVisita() {
+  return hoteles()
+    .map((hotel) => ({ hotel, ...ultimaVisita(hotel.id) }))
+    .sort((a, b) => Number(!!b.hotel.data.foco) - Number(!!a.hotel.data.foco) || masDias(b) - masDias(a) || porNombre(a.hotel, b.hotel));
+}
+
+/** Última interacción (de cualquier tipo) con una persona y días que han pasado (null = nunca). */
 export function ultimoContacto(personaId) {
   const hoy = hoyISO();
   const i = (idx().intsPorPersona.get(personaId) || []).find((x) => yaPaso(x, hoy)) || null;
   return { interaccion: i, dias: diasDesde(i) };
 }
 
+/** Días sin contacto a partir de los cuales una persona se marca: menos para la dirección del hotel. */
+export const umbralContacto = (personaId) =>
+  esDireccionHotel(asignacionActual(personaId)?.data.puesto) ? UMBRAL_CONTACTO_DIRECCION : UMBRAL_CONTACTO;
+
 /**
- * Personas ordenadas de más a menos tiempo sin interacción; las que nunca han tenido una, primero.
- * Con hotel: las que están ahora en él. Sin hotel: todas menos las que ya no están en ninguno.
+ * Radar de personas. Con hotel: las que están ahora en él. Sin hotel: todas menos las que ya no están en ninguno.
+ *  · conContacto: primero las que pasan de su umbral y, dentro de cada grupo, las que llevan más días.
+ *  · nunca: sin ninguna interacción todavía, por nombre.
+ *  · fuera: cuántas de conContacto pasan de su umbral.
  */
-export function sinContacto(hotelId = null) {
+export function radarPersonas(hotelId = null) {
   const { actual, asgPorPersona } = idx();
   const gente = hotelId ? personasDe(hotelId) : personasDe(null).filter((p) => actual.has(p.id) || !asgPorPersona.has(p.id));
-  const peso = (x) => (x.dias == null ? Infinity : x.dias);
-  return gente
-    .map((persona) => ({ persona, ...ultimoContacto(persona.id) }))
-    .sort((a, b) => peso(b) - peso(a) || porNombre(a.persona, b.persona));
+  const conContacto = [];
+  const nunca = [];
+  gente.forEach((persona) => {
+    const c = ultimoContacto(persona.id);
+    const umbral = umbralContacto(persona.id);
+    (c.dias == null ? nunca : conContacto).push({ persona, ...c, umbral, fuera: c.dias != null && c.dias > umbral });
+  });
+  conContacto.sort((a, b) => Number(b.fuera) - Number(a.fuera) || b.dias - a.dias || porNombre(a.persona, b.persona));
+  return { conContacto, nunca, fuera: conContacto.filter((x) => x.fuera).length };
 }
 
 /** Agrupa tareas pendientes: vencidas, esta semana, más adelante y sin fecha. */

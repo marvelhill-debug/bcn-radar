@@ -1,0 +1,216 @@
+// Pruebas del inicio (pestaña Hoteles): días sin visita por hotel y personas sin contacto reciente. Uso:
+//   python3 -m http.server 8765 --bind 127.0.0.1   (desde la carpeta del proyecto)
+//   node tests/inicio.test.js [carpeta-capturas]
+// Todos los datos son ficticios.
+const { chromium, devices } = require('playwright');
+const path = require('path');
+
+const BASE = process.env.BASE_URL || 'http://127.0.0.1:8765/';
+const SHOTS = process.argv[2] || null;
+
+let failures = 0;
+const ok = (cond, msg) => {
+  console.log(`${cond ? '✓' : '✗'} ${msg}`);
+  if (!cond) failures++;
+};
+const shot = async (page, name) => SHOTS && page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
+function watchErrors(page, bag) {
+  page.on('pageerror', (e) => bag.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && bag.push(`console: ${m.text()}`));
+}
+
+async function bienvenida(page) {
+  await page.waitForSelector('#dlg-bienvenida[open]');
+  await page.fill('#bv-autor', 'Ana');
+  await page.click('#dlg-bienvenida button[type=submit]');
+  await page.waitForSelector('#dlg-bienvenida', { state: 'detached' });
+}
+
+// Hoteles, personas e interacciones ficticios. Días en negativo = hace N días; en positivo = futuro.
+const seed = (page) =>
+  page.evaluate(async () => {
+    const s = await import('./js/core/store.js');
+    const iso = (off) => {
+      const d = new Date();
+      d.setDate(d.getDate() + off);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const H = [
+      ['11', 'Hotel Alfa', true],
+      ['22', 'Hotel Beta', false],
+      ['33', 'Hotel Gamma', true],
+      ['44', 'Hotel Delta', false],
+      ['55', 'Hotel Épsilon', false],
+      ['66', 'Hotel Zeta', false],
+    ];
+    for (const [c, n, f] of H) await s.save('hotel', `hot_${c}`, { codigo: c, nombre: n, marca: '', foco: f, contexto: '', ubicacion: null });
+    const P = [
+      // [id, nombre, hotel, puesto, cerrada]
+      ['p1', 'Marta Soler', '11', 'Directora de hotel'],
+      ['p2', 'Jordi Puig', '11', 'Jefe de recepción'],
+      ['p3', 'Laia Ferrer', '22', 'Gobernanta'],
+      ['p4', 'Pau Vidal', '22', 'Director'],
+      ['p5', 'Núria Roca', '33', 'Jefa de cocina'],
+      ['p6', 'Àlex Mas', '33', 'Director general'],
+      ['p7', 'Clara Font', '44', 'Jefa de sala'],
+      ['p8', 'Sergi Pons', '44', 'Hotel manager'],
+      ['p9', 'Eva Serra', '55', 'Jefa de mantenimiento'],
+      ['p10', 'Toni Riera', '66', 'Jefe de cocina'],
+      ['p11', 'Rosa Vila', '66', 'Gobernanta'],
+      ['p12', 'Joan Prat', '11', 'Jefe de sala', true], // ya no está en ningún hotel
+    ];
+    let k = 0;
+    for (const [id, n, h, puesto, cerrada] of P) {
+      await s.save('persona', `per_${id}`, { nombre: n, contacto: '', contexto: '' });
+      await s.save('asignacion', `asg_${++k}`, { personaId: `per_${id}`, hotelId: `hot_${h}`, puesto, departamento: '', desde: iso(-500), hasta: cerrada ? iso(-200) : '' });
+    }
+    const I = [
+      // [hotel, días, tipo, personas]
+      ['11', -3, 'Visita', ['p1']],
+      ['11', 5, 'Visita', ['p2']], // futura: ni visita ni contacto
+      ['11', -300, 'Visita', ['p12']],
+      ['22', -22, 'Visita', ['p3']],
+      ['22', -2, 'Llamada', ['p4']], // una llamada no es una visita, pero sí un contacto
+      ['33', -15, 'Visita', ['p5']], // justo en el umbral: no se marca
+      ['33', -31, 'Reunión', ['p6']], // director: pasa de 30
+      ['44', -16, 'Visita', ['p7']],
+      ['44', -29, 'Videollamada', ['p8']], // hotel manager a 29 días: dentro
+      ['55', -40, 'Reunión', ['p9']], // reunión: no es visita
+      ['66', -91, 'Visita', ['p10']], // jefe a 91 días: pasa de 90
+      ['66', -90, 'One-to-one', ['p11']], // 90 justos: dentro
+    ];
+    let j = 0;
+    for (const [h, d, tipo, ps] of I) {
+      await s.save('interaccion', `int_${++j}`, {
+        fecha: iso(d), hora: '10:00', hotelId: `hot_${h}`, personaIds: ps.map((x) => `per_${x}`), tipo, titulo: `${tipo} de prueba`, registradoPor: 'Ana',
+      });
+    }
+  });
+
+const textos = (page, sel) => page.locator(sel).allTextContents().then((xs) => xs.map((x) => x.replace(/\s+/g, ' ').trim()));
+
+const legible = (page) =>
+  page.evaluate(() => {
+    const visibles = [...document.querySelectorAll('body *')].filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed');
+    const conTexto = visibles.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+    return {
+      minFont: Math.min(...conTexto.map((e) => parseFloat(getComputedStyle(e).fontSize))),
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+
+(async () => {
+  const browser = await chromium.launch();
+  const errors = [];
+
+  // ── Escritorio ──────────────────────────────────────────────────────────
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await page.goto(BASE + '#personas');
+  await bienvenida(page);
+  await seed(page);
+
+  // La app abre siempre en el inicio (Hoteles), aunque la última pestaña fuera otra
+  await page.goto(BASE);
+  await page.waitForSelector('.grid-hotels .hotel-card');
+  ok(new URL(page.url()).hash === '#hoteles', 'Al abrir la app sin pestaña en la dirección, va a Hoteles');
+
+  // Orden: primero los foco; dentro de cada grupo, más días sin visita (nunca = primero)
+  const orden = await textos(page, '.hotel-card .name');
+  ok(orden.join('|') === 'Hotel Gamma|Hotel Alfa|Hotel Épsilon|Hotel Zeta|Hotel Beta|Hotel Delta', `Orden de hoteles: ${orden.join(', ')}`);
+
+  const visita = (id) => page.locator(`[data-hotel="${id}"] .visita`);
+  ok((await visita('hot_11').textContent()).includes('hace 3 días'), 'Una visita futura no cuenta: Alfa, hace 3 días');
+  ok((await visita('hot_22').textContent()).includes('hace 22 días'), 'Una llamada no es una visita: Beta, hace 22 días');
+  ok((await visita('hot_55').textContent()).includes('Sin visitas'), 'Una reunión no es una visita: Épsilon, sin visitas');
+  ok((await visita('hot_11').textContent()).includes('Última visita'), 'Escritorio: «Última visita hace…»');
+  const tarde = async (id) => (await visita(id).getAttribute('class')).includes('late');
+  ok(!(await tarde('hot_33')), '15 días justos: no se marca');
+  ok(await tarde('hot_44'), '16 días: en terracota');
+  ok(await tarde('hot_55'), 'Sin visitas: en terracota');
+  ok(!(await tarde('hot_11')), '3 días: sin marcar');
+  ok((await page.textContent('.view-head .sub')).includes('4 llevan más de 15 días sin visita'), 'Cabecera: cuántos hoteles pasan del umbral');
+
+  // Sin contacto reciente: 5 primeras, las que pasan del umbral delante
+  const filas = () => textos(page, '.sec-radar .rad-row .nm');
+  const top = await filas();
+  ok(top.length === 5, `Plegado: 5 personas (${top.length})`);
+  ok(top.slice(0, 2).join('|') === 'Toni Riera|Àlex Mas', `Primero las que pasan del umbral, por días: ${top.join(', ')}`);
+  ok(top[2] === 'Rosa Vila', 'Después, dentro del umbral, la que más días lleva (90)');
+  ok(!top.includes('Joan Prat'), 'Quien ya no está en ningún hotel no sale');
+  const rowDe = (nombre) => page.locator('.sec-radar .rad-row', { hasText: nombre });
+  ok(!(await rowDe('Rosa Vila').locator('.dias').getAttribute('class')).includes('late'), '90 días justos: no pasa del umbral');
+  ok((await rowDe('Àlex Mas').locator('.dias').getAttribute('class')).includes('late'), 'Director general a 31 días: en terracota (umbral 30)');
+  ok((await page.textContent('.sec-radar .sec-head .sub')).includes('2 pasan del umbral'), 'Resumen: 2 pasan del umbral');
+  ok((await page.textContent('.sec-radar .sec-head .sub')).includes('1 sin ninguna interacción'), 'Resumen: 1 sin ninguna interacción');
+  ok((await page.textContent('[data-radar="*"]')).includes('Ver todos (11)'), '«Ver todos (11)»');
+
+  await page.click('[data-radar="*"]');
+  await page.waitForSelector('[data-radar="*"][aria-expanded="true"]');
+  const todas = await filas();
+  ok(todas.length === 11, `Desplegado: las 11 personas (${todas.length})`);
+  const grupos = await textos(page, '.sec-radar h4');
+  ok(grupos.join('|') === 'Pasan del umbral · 2|Dentro del umbral · 8|Sin ninguna interacción · 1', `Grupos: ${grupos.join(', ')}`);
+  ok(todas[todas.length - 1] === 'Jordi Puig', 'Una interacción futura no es contacto: Jordi, sin ninguna');
+  ok((await rowDe('Pau Vidal').locator('.dias').textContent()) === 'hace 2 días', 'Una llamada sí es contacto: Pau, hace 2 días');
+  ok(!(await rowDe('Sergi Pons').locator('.dias').getAttribute('class')).includes('late'), 'Hotel manager a 29 días: dentro del umbral');
+  await shot(page, 'inicio-escritorio-todos');
+
+  // Sigue desplegado al cambiar los datos
+  await page.evaluate(async () => {
+    const s = await import('./js/core/store.js');
+    await s.save('interaccion', 'int_nueva', { fecha: new Date().toLocaleDateString('sv-SE'), hora: '09:00', hotelId: 'hot_66', personaIds: ['per_p10'], tipo: 'Visita', titulo: 'Visita hoy', registradoPor: 'Ana' });
+  });
+  await page.waitForFunction(() => document.querySelector('[data-hotel="hot_66"] .visita')?.textContent.includes('hoy'));
+  ok((await page.locator('[data-radar="*"][aria-expanded="true"]').count()) === 1, 'La lista sigue desplegada al cambiar los datos');
+  ok((await rowDe('Toni Riera').locator('.dias').textContent()) === 'hoy', 'Una visita hoy: «hoy»');
+  ok((await textos(page, '.hotel-card .name')).indexOf('Hotel Zeta') === 5, 'Zeta, recién visitado, pasa al final');
+  await page.click('[data-radar="*"]');
+  await page.waitForSelector('[data-radar="*"][aria-expanded="false"]');
+  ok((await filas()).length === 5, '«Ver menos» vuelve a las 5');
+
+  // Ficha del hotel: última visita y su propio radar
+  await page.click('[data-hotel="hot_11"]');
+  await page.waitForSelector('.ficha-grid');
+  ok((await page.textContent('.ficha-head .sub')).includes('última visita hace 3 días'), 'Ficha: última visita en la cabecera');
+  const ficha = await filas();
+  ok(ficha.join('|') === 'Marta Soler', `Ficha: solo la gente del hotel con contacto (${ficha.join(', ')})`);
+  ok((await page.textContent('.sec-radar .sec-head .sub')).includes('1 sin ninguna interacción'), 'Ficha: Jordi, sin ninguna interacción');
+  await page.click('[data-radar="hot_11"]');
+  await page.waitForSelector('[data-radar="hot_11"][aria-expanded="true"]');
+  ok((await filas()).join('|') === 'Marta Soler|Jordi Puig', 'Ficha desplegada: también quien no tiene ninguna');
+  await shot(page, 'inicio-escritorio-ficha');
+  await page.click('.sec-radar [data-per="per_p1"]');
+  await page.waitForSelector('#dlg-per[open]');
+  ok(true, 'Tocar una persona abre su ficha');
+  await page.click('#dlg-per [data-close]');
+  await ctx.close();
+
+  // ── Móvil ───────────────────────────────────────────────────────────────
+  for (const scheme of ['light', 'dark']) {
+    const m = await browser.newContext({ ...devices['Pixel 7'], colorScheme: scheme });
+    const mp = await m.newPage();
+    watchErrors(mp, errors);
+    await mp.goto(BASE);
+    await bienvenida(mp);
+    await seed(mp);
+    await mp.waitForSelector('.sec-radar .rad-row');
+    const caja = await mp.evaluate(() => {
+      const c = document.querySelector('[data-hotel="hot_44"]');
+      const n = c.querySelector('.name').getBoundingClientRect();
+      const v = c.querySelector('.visita').getBoundingClientRect();
+      return { misma: Math.abs(n.top - v.top) < 12, derecha: v.right > c.getBoundingClientRect().right - 30, pre: getComputedStyle(c.querySelector('.vt-pre')).display };
+    });
+    ok(caja.misma && caja.derecha && caja.pre === 'none', `Móvil (${scheme}): días de visita a la derecha del nombre, sin «Última visita»`);
+    await shot(mp, `inicio-movil-${scheme}`);
+    const l = await legible(mp);
+    ok(l.overflow <= 0 && l.minFont >= 13, `Móvil (${scheme}): sin desbordamiento (${l.overflow}px), texto mínimo ${l.minFont}px`);
+    await m.close();
+  }
+
+  ok(errors.length === 0, `Sin errores en consola ${errors.join(' | ')}`);
+  await browser.close();
+  console.log(failures ? `\n${failures} prueba(s) fallida(s)` : '\nTodo correcto');
+  process.exit(failures ? 1 : 0);
+})();

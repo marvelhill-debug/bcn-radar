@@ -38,10 +38,25 @@ export const TYPES = {
 // Tipos de interacción (el primero es el que se propone por defecto al crear una).
 export const TIPOS_INTERACCION = ['Visita', 'Reunión', 'One-to-one', 'Llamada', 'Videollamada', 'Briefing', 'Otro'];
 
-// Radar de contacto (inicio). Una visita a un hotel es cualquier interacción en él que no sea a distancia.
-export const TIPOS_A_DISTANCIA = ['Llamada', 'Videollamada'];
-export const DIAS_SIN_VISITA = 30; // a partir de aquí, el hotel se marca en terracota
-export const DIAS_SIN_CONTACTO = 60; // ídem para una persona sin ninguna interacción
+// Radar de contacto (inicio = pestaña Hoteles).
+//  · Visita a un hotel: interacción de tipo «Visita» en ese hotel.
+//  · Contacto con una persona: cualquier interacción en la que aparezca.
+// Al pasar el umbral (más de N días), el hotel o la persona se marcan en terracota.
+export const TIPO_VISITA = 'Visita';
+export const UMBRAL_VISITA = 15;
+export const UMBRAL_CONTACTO = 90;
+export const UMBRAL_CONTACTO_DIRECCION = 30; // director/a del hotel
+
+/** ¿El puesto es la dirección del hotel? Director/a, director/a de hotel o general, hotel manager o general manager. */
+export function esDireccionHotel(puesto) {
+  const p = String(puesto || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[.\s]+/g, ' ')
+    .trim();
+  return /^director(a|\/a)?( (de|del) hotel| general( (de|del) hotel)?)?$/.test(p) || /^(hotel|general) manager$/.test(p);
+}
 
 // Indicadores de RR. HH. Siempre mensuales: el dato puede ser provisional
 // (acumulado a la fecha de corte) o de cierre de mes.

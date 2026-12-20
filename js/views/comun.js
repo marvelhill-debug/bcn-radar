@@ -16,6 +16,21 @@ export function avatar(nombre, cls = '') {
   return `<span class="av ${TONOS[h % TONOS.length]} ${cls}" aria-hidden="true">${esc(iniciales(nombre))}</span>`;
 }
 
+/** «hoy» · «ayer» · «hace 12 días» */
+export const hace = (dias) => (dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`);
+
+/** Fila del radar de personas: quién es, su puesto (y su hotel) y cuánto hace del último contacto. */
+export function filaRadar({ persona: p, dias, fuera }, { conHotel = false } = {}) {
+  const a = asignacionActual(p.id);
+  const linea = [a?.data.puesto, conHotel ? get(a?.data.hotelId)?.data.nombre : null].filter(Boolean).join(' · ');
+  const cuando = dias == null ? 'nunca' : hace(dias);
+  return `<button class="rad-row" data-per="${esc(p.id)}" aria-label="${esc(p.data.nombre)}. Último contacto: ${esc(cuando)}">
+    ${avatar(p.data.nombre)}
+    <span class="rad-main"><span class="nm">${esc(p.data.nombre)}</span>${linea ? `<span class="m">${esc(linea)}</span>` : ''}</span>
+    <span class="dias${dias == null || fuera ? ' late' : ''}">${esc(cuando)}</span>
+  </button>`;
+}
+
 /** «Recepción · Jefa de recepción» a partir de la asignación actual. */
 export function puestoDe(personaId) {
   const a = asignacionActual(personaId);

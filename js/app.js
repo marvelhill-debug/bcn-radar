@@ -26,14 +26,6 @@ const TABS = [
 const app = document.getElementById('app');
 let current = null;
 
-const lastTab = () => {
-  try {
-    return localStorage.getItem('bcn-tab');
-  } catch {
-    return null;
-  }
-};
-
 function shell() {
   const links = (withIcon) =>
     TABS.map(
@@ -115,15 +107,10 @@ function renderView() {
 
 function route() {
   const wanted = location.hash.slice(1);
-  const tab = TABS.find((t) => t.id === wanted) || TABS.find((t) => t.id === lastTab()) || TABS[0];
+  const tab = TABS.find((t) => t.id === wanted) || TABS[0]; // sin pestaña en la dirección: el inicio
   if (wanted !== tab.id) history.replaceState(null, '', `#${tab.id}`);
   const changed = current !== tab.id;
   current = tab.id;
-  try {
-    localStorage.setItem('bcn-tab', tab.id);
-  } catch {
-    /* sin localStorage */
-  }
   document.querySelectorAll('[data-tab]').forEach((a) => {
     if (a.dataset.tab === tab.id) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');

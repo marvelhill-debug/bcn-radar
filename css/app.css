@@ -175,14 +175,55 @@ a { color: var(--accent-text); }
 .chip.foco { background: var(--mustard); color: #2A221C; font-weight: 600; }
 .chip .unit { color: var(--muted); }
 
-.grid-hotels { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
-.hotel-card { display: grid; gap: 2px; align-content: start; padding: 10px 14px; border: 0; width: 100%; text-align: left; }
+.grid-hotels { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; align-content: start; }
+@media (max-width: 899.98px) { .grid-hotels { gap: 6px; } }
+.hotel-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-content: start; align-items: center;
+  padding: 10px 14px; border: 0; width: 100%; text-align: left;
+}
 .hotel-card:hover { background: var(--surface-2); }
-.hotel-card .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hc-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .code { font-weight: 600; color: var(--accent-text); }
-.hotel-card .name { font-family: var(--font-head); font-weight: 600; font-size: 16px; line-height: 1.15; }
+.hotel-card .name { font-family: var(--font-head); font-weight: 600; font-size: 16px; line-height: 1.15; overflow-wrap: anywhere; }
 .head-action { margin-left: auto; align-self: center; }
-.hotel-card .meta { font-size: 13px; color: var(--muted); }
+.hotel-card .meta { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.hc-meta > span + span::before { content: ' · '; color: var(--muted); font-weight: 400; }
+@media (max-width: 899.98px) { .hc-marca { display: none; } }
+.hotel-card .visita { justify-self: end; }
+.hc-top .chip { flex: none; }
+.vt-pre { display: none; }
+@media (min-width: 900px) {
+  /* Escritorio: nombre, visita y datos en tres líneas; en el móvil, la visita va a la derecha del nombre. */
+  .hotel-card { grid-template-columns: minmax(0, 1fr); }
+  .hotel-card .visita { justify-self: start; }
+  .vt-pre { display: inline; }
+}
+
+/* Radar de visitas y contactos (inicio) */
+.visita { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--olive-text); white-space: nowrap; }
+.visita.late { color: var(--accent-text); }
+.visita svg { flex: none; }
+.ficha-head .sub .visita svg { color: inherit; vertical-align: 0; }
+.inicio { display: grid; gap: 12px; align-items: start; }
+@media (min-width: 1200px) { .inicio:has(> .sec-radar) { grid-template-columns: minmax(0, 1fr) minmax(320px, 390px); } }
+.sec-radar { gap: 0; }
+.sec-radar .sec-head { margin-bottom: 4px; }
+.sec-radar h4 { margin: 10px 0 0; padding-bottom: 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.sec-radar .sec-head + h4 { margin-top: 2px; }
+.rad-row {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 7px 0; border: 0; border-top: 1px solid var(--line); background: transparent; text-align: left;
+}
+.sec-head + .rad-row, h4 + .rad-row { border-top: 0; }
+.rad-main { display: grid; flex: 1; min-width: 0; }
+.rad-main .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rad-main .m { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rad-row .dias { flex: none; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.rad-row .dias.late { color: var(--accent-text); }
+.rad-row:hover .nm { color: var(--accent-text); }
+.rad-mas { justify-self: start; margin-top: 4px; }
+.rad-mas[aria-expanded='true'] svg { transform: rotate(180deg); }
+.sec-radar > .hint { margin-top: 6px; }
 .view > .hint { margin-top: 14px; }
 
 .empty {

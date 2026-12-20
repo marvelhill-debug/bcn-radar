@@ -4,7 +4,7 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 2 · sincronización** (v0.3.0). Ver el plan más abajo.
+> Estado: **fase 2 · sincronización** (v0.3.1). Ver el plan más abajo.
 
 ## Probarla en local
 
@@ -40,6 +40,21 @@ de modo que el navegador no borra los datos aunque le falte espacio.
 Al publicar una versión nueva, sube `VERSION` en `sw.js` y `APP_VERSION` en `js/core/version.js`
 (deben coincidir). La app mostrará «Hay una versión nueva» y se actualizará al pulsar **Actualizar**,
 después de guardar todo lo pendiente.
+
+## El inicio: a quién llevas tiempo sin ver
+
+La app abre siempre en **Hoteles**, que hace de inicio.
+
+- **Hoteles:** primero los hoteles foco y, después, los que llevan **más días sin visita**. Cada tarjeta dice
+  cuándo fue la última. Cuenta como visita una interacción de tipo **Visita** en ese hotel (una llamada o una
+  reunión no). Con **más de 15 días**, o sin ninguna visita, sale en terracota.
+- **Sin contacto reciente:** las 5 personas que más tiempo llevan sin una interacción contigo (de cualquier tipo).
+  Primero las que pasan de su umbral: **90 días**, o **30** si es la dirección del hotel (puesto «Director/a»,
+  «Director/a de hotel» o «general», «Hotel manager» o «General manager»). **Ver todos** despliega la lista
+  completa, con las personas con las que aún no hay ninguna interacción al final. Quien ya no está en ningún hotel no sale.
+- **Con un hotel elegido**, su ficha dice cuándo fue la última visita y trae su propio «Sin contacto reciente»
+  con la gente de ese hotel: con quién te toca hablar estando allí.
+- Lo que tiene fecha futura no cuenta: ni es una visita ni un contacto.
 
 ## El hotel en el que estás
 
@@ -109,8 +124,8 @@ js/sync-label.js        Textos del estado 🟢 🟠 🔴
 js/core/db.js           IndexedDB (almacenes: records, meta, backups)
 js/core/store.js        Registros con control de versiones, guardado y estado de sincronización
 js/core/autosave.js     Guardado automático al dejar de escribir y al cerrar la app
-js/core/schema.js       Modelo de datos y catálogo de indicadores
-js/core/consultas.js    Relaciones entre registros (personas de un hotel, tareas pendientes…), en caché
+js/core/schema.js       Modelo de datos, reglas del inicio (umbrales) y catálogo de indicadores
+js/core/consultas.js    Relaciones entre registros (personas de un hotel, pendientes, última visita…), en caché
 js/core/ubicacion.js    Distancias, permiso de ubicación y lectura de coordenadas pegadas
 js/core/sync.js         Exportar e importar archivos JSON, combinar versiones, conflictos y copias de seguridad
 js/core/ids.js          Identificadores únicos, revisiones y huellas
@@ -162,6 +177,7 @@ python3 -m http.server 8765 --bind 127.0.0.1 &
 node tests/fase0.test.js            # opcional: carpeta para capturas como argumento
 node tests/fase1.test.js
 node tests/fase2.test.js
+node tests/inicio.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, las 4 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -173,6 +189,8 @@ La fase 2 simula **dos dispositivos** (PC y móvil) que se pasan archivos de ver
 cambios en paralelo que se combinan solos, conflictos resueltos campo a campo, borrados que viajan, importación
 a medias que sobrevive a una recarga, copias y restauración, archivos dañados o ajenos, archivos antiguos
 y un menú de compartir cancelado. Al final, PC y móvil quedan con los mismos datos y versiones.
+La del inicio comprueba qué cuenta como visita y como contacto, los umbrales (15 días; 90 y 30 para la dirección),
+el orden de hoteles y personas, «Ver todos», la ficha del hotel y el móvil.
 
 ## Plan
 
@@ -181,6 +199,7 @@ y un menú de compartir cancelado. Al final, PC y móvil quedan con los mismos d
 | **0 · Cimientos** ✅ | PWA instalable y offline, pestañas, temas, base de datos con versiones, guardado automático, alta de hoteles |
 | **1 · Núcleo** ✅ | Hotel en el que estás (ubicación o manual) filtrando todo, fichas de hotel, Personas con histórico, Interacciones con notas y tareas |
 | **2 · Sincronización** ✅ | Exportar e importar JSON, combinación campo a campo, estados 🟢🟠🔴, conflictos, copias de seguridad |
+| **2.1 · Inicio** ✅ | Fuera la Agenda (duplicaba Outlook). Inicio con días sin visita por hotel y personas sin contacto reciente |
 | 3 · Indicadores | Plantilla Excel, importación validada, panel de indicadores |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
