@@ -1,11 +1,12 @@
-// Panel «Datos y ajustes»: sincronización, autor, dispositivo, tema y almacenamiento.
+// Panel «Datos y ajustes»: sincronización, autor, dispositivo, marcas, tema y almacenamiento.
 // No es una pestaña: se abre desde el indicador de estado o desde el botón de ajustes.
 
 import { getMeta, setMeta, subscribe, storageInfo, requestPersistence } from '../core/store.js';
-import { esc, icon, fmtBytes, dialog, bindAutosave } from '../ui.js';
+import { esc, icon, fmtBytes, dialog, bindAutosave, vivo } from '../ui.js';
 import { getThemePref, setThemePref } from '../theme.js';
 import { APP_VERSION, APP_PHASE } from '../core/version.js';
 import { pintarSync, pintarCopias, clicSync } from './sincronizar.js';
+import { pintarMarcas, engancharMarcas } from './marcas.js';
 
 export function openAjustes() {
   const author = getMeta('author') || '';
@@ -35,6 +36,12 @@ export function openAjustes() {
           <span class="saved" id="aj-disp-st" aria-live="polite"></span>
           <small class="hint">Sirve para saber de qué dispositivo viene cada archivo al sincronizar.</small>
         </div>
+      </section>
+
+      <section class="block">
+        <h3>Marcas</h3>
+        <p class="hint">El logo se sube una vez por marca y sale en todos sus hoteles. Se reduce solo, a unos 30 KB, y viaja al sincronizar.</p>
+        <div id="aj-marcas"></div>
       </section>
 
       <section class="block">
@@ -86,7 +93,15 @@ export function openAjustes() {
     pintarSync(syncEl);
     if (ev.remote) pintarCopias(copiasEl);
   });
-  d.addEventListener('close', stop);
+  // Marcas: se repintan con los datos, pero nunca encima de un nombre que estás escribiendo.
+  const marcasEl = d.querySelector('#aj-marcas');
+  pintarMarcas(marcasEl);
+  engancharMarcas(marcasEl);
+  const stopMarcas = vivo(marcasEl, pintarMarcas, subscribe);
+  d.addEventListener('close', () => {
+    stop();
+    stopMarcas();
+  });
   d.addEventListener('click', (e) => clicSync(e, { copiasEl }));
 }
 

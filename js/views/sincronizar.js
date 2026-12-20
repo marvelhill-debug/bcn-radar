@@ -7,6 +7,8 @@ import {
   listarCopias, crearCopia, restaurarCopia, copiaComoArchivo,
 } from '../core/sync.js';
 import { TYPES } from '../core/schema.js';
+import { esImagen } from '../core/imagenes.js';
+import { ENCUADRE } from './identidad.js';
 import { esc, icon, dialog, toast, confirmar, fmtDateTime, fmtFecha, plural } from '../ui.js';
 import { syncLabel } from '../sync-label.js';
 
@@ -164,7 +166,11 @@ const CAMPOS = {
   desde: 'Desde', hasta: 'Hasta', fecha: 'Fecha', hora: 'Hora', personaIds: 'Personas', tipo: 'Tipo', titulo: 'Asunto',
   registradoPor: 'Registrado por', interaccionId: 'Interacción', texto: 'Texto', descripcion: 'Descripción',
   responsable: 'Responsable', fechaPrevista: 'Fecha prevista', estado: 'Estado', fechaFin: 'Fecha de fin',
+  foto: 'Foto', encuadre: 'Encuadre', logo: 'Logo',
 };
+
+/** Campos con imagen: en un conflicto se enseña la imagen, nunca su texto. */
+const IMAGEN = new Set(['foto', 'logo']);
 
 const recorta = (t, n = 70) => {
   const s = String(t || '').replace(/\s+/g, ' ').trim();
@@ -214,6 +220,7 @@ function abrirImportacion(pendiente, elecciones) {
     if (g === 'hotelId' || g === 'personaId') return buscar(v)?.data.nombre || 'Eliminado';
     if (g === 'interaccionId') return titulo(buscar(v)) || 'Eliminada';
     if (g === 'personaIds') return v.map((id) => buscar(id)?.data.nombre || 'Persona eliminada').join(', ');
+    if (g === 'encuadre') return { arriba: 'Arriba', centro: 'Centro', abajo: 'Abajo' }[v] || String(v);
     if (g === 'ubicacion') return v && v.lat != null ? `${Number(v.lat).toFixed(5)}, ${Number(v.lon).toFixed(5)}` : '';
     if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return fmtFecha(v);
     return typeof v === 'object' ? JSON.stringify(v) : String(v);
@@ -235,6 +242,12 @@ function abrirImportacion(pendiente, elecciones) {
     }
   }
   const val = (t) => (t ? esc(t) : '<em>(vacío)</em>');
+  const imagen = (src, g) => {
+    const v = src.data?.[g];
+    if (!esImagen(v)) return `<em>(sin ${g === 'logo' ? 'logo' : 'foto'})</em>`;
+    const pos = g === 'foto' ? ` style="object-position:${ENCUADRE[src.data.encuadre] || 'center'}"` : '';
+    return `<img class="conf-img${g === 'logo' ? ' logo' : ''}" src="${esc(v)}" alt=""${pos}>`;
+  };
 
   const opcion = (c, i, campo, lado, etiqueta, texto) => `
     <label class="conf-op">
@@ -253,8 +266,8 @@ function abrirImportacion(pendiente, elecciones) {
       : c.grupos
           .map(
             (g) => `<fieldset class="conf-campo"><legend>${esc(CAMPOS[g] || g)}</legend>
-              ${opcion(c, i, g, 'local', 'Este dispositivo', val(valor(c.L, g)))}
-              ${opcion(c, i, g, 'remote', `«${otro}»`, val(valor(c.R, g)))}
+              ${opcion(c, i, g, 'local', 'Este dispositivo', IMAGEN.has(g) ? imagen(c.L, g) : val(valor(c.L, g)))}
+              ${opcion(c, i, g, 'remote', `«${otro}»`, IMAGEN.has(g) ? imagen(c.R, g) : val(valor(c.R, g)))}
             </fieldset>`,
           )
           .join('');

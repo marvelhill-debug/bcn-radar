@@ -7,15 +7,17 @@
 
 import { get, save } from '../core/store.js';
 import { CODIGO_HOTEL, hotelId, UMBRAL_VISITA } from '../core/schema.js';
-import { personasDe, tareasPendientes, interaccionesDe, resumenTareas, ultimaVisita, hotelesPorVisita, direccionDe } from '../core/consultas.js';
+import { personasDe, tareasPendientes, interaccionesDe, resumenTareas, ultimaVisita, hotelesPorVisita, direccionDe, marcasConHoteles, marcaLlamada } from '../core/consultas.js';
+import { comprimirFoto, esImagen, pesoDataURL } from '../core/imagenes.js';
 import { posicionActual, parseCoords, RADIO_AQUI } from '../core/ubicacion.js';
 import { hotelActual, elegirHotel, distanciaA, usarPosicion } from '../contexto.js';
-import { esc, icon, dialog, autosaveStatus, bindAutosave, toast, fmtFecha, fmtDistancia, plural } from '../ui.js';
+import { esc, icon, dialog, autosaveStatus, bindAutosave, toast, fmtFecha, fmtDistancia, fmtBytes, plural } from '../ui.js';
 import { avatar, puestoDe, listaPendientes, clicTarea, hace } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 import { importarDesdeArchivo } from './sincronizar.js';
 import { openPersona, openNuevaPersona } from './personas.js';
 import { fotoHotel, logoMarca } from './identidad.js';
+import { guardarLogo } from './marcas.js';
 
 const distTexto = (h) => {
   const d = distanciaA(h);
@@ -184,19 +186,12 @@ function renderFicha(el, h) {
   };
 }
 
-/** Dirección postal, cómo llegar, teléfono, estrellas, habitaciones y quién dirige el hotel. */
+/** Cómo llegar (si el hotel tiene ubicación) y quién dirige el hotel (sale solo de Personas). */
 function datosHotel(h) {
-  const d = h.data;
-  const destino = d.ubicacion ? `${d.ubicacion.lat},${d.ubicacion.lon}` : d.direccion;
+  const u = h.data.ubicacion;
   const dir = direccionDe(h.id);
   const datos = [
-    d.direccion ? `<span>${icon('pin', 14)}${esc(d.direccion)}</span>` : '',
-    destino
-      ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}" target="_blank" rel="noopener">${icon('route', 14)}Cómo llegar</a>`
-      : '',
-    d.telefono ? `<a href="tel:${esc(String(d.telefono).replace(/[^\d+]/g, ''))}">${icon('phone', 14)}${esc(d.telefono)}</a>` : '',
-    d.estrellas ? `<span class="estrellas" aria-label="${d.estrellas} estrellas">${'★'.repeat(d.estrellas)}</span>` : '',
-    d.habitaciones ? `<span>${esc(d.habitaciones)} hab.</span>` : '',
+    u ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${u.lat},${u.lon}" target="_blank" rel="noopener">${icon('route', 14)}Cómo llegar</a>` : '',
     dir.length
       ? `<span>Dirección: ${dir.map((p) => `<button class="link-in" data-per="${esc(p.id)}">${esc(p.data.nombre)}</button>`).join(', ')}</span>`
       : '',
@@ -213,7 +208,9 @@ const campos = (h = {}) => `
   </div>
   <div class="field">
     <label for="ht-marca">Marca <span class="opt">(opcional)</span></label>
-    <input id="ht-marca" class="input" value="${esc(h.marca)}" autocomplete="off">
+    <input id="ht-marca" class="input" value="${esc(h.marca)}" autocomplete="off" list="ht-marcas">
+    <datalist id="ht-marcas">${marcasConHoteles().map((m) => `<option value="${esc(m.nombre)}"></option>`).join('')}</datalist>
+    <div class="logo-marca" id="ht-logo"></div>
   </div>
   <label class="check">
     <input type="checkbox" id="ht-foco" ${h.foco ? 'checked' : ''}>
@@ -286,6 +283,12 @@ function openHotel(id) {
       <p class="error" id="ht-err" role="alert"></p>
       <span class="saved" id="ht-st" aria-live="polite"></span>
       <section class="block">
+        <h3>Foto</h3>
+        <div id="ht-foto"></div>
+        <p class="error" id="ht-foto-err" role="alert"></p>
+        <small class="hint">Se reduce sola, a unos 200 KB, y viaja al sincronizar. Sale en la ficha, en el inicio y encima de las demás pestañas.</small>
+      </section>
+      <section class="block">
         <h3>Ubicación</h3>
         <p class="hint">Sirve para que BCN Radar sepa en qué hotel estás. Tu posición no se guarda: solo la del hotel.</p>
         <p class="ubi-estado" id="ht-ubi"></p>
@@ -310,12 +313,93 @@ function openHotel(id) {
   // Se guarda solo, al dejar de escribir; el código no cambia nunca porque de él sale el ID.
   const saver = autosaveStatus($('#ht-st'), (data) => save('hotel', id, { ...get(id).data, ...data }));
   d.addEventListener('input', (e) => {
-    if (e.target.id === 'ht-coords') return;
+    if (e.target.id === 'ht-coords' || e.target.type === 'file' || e.target.name === 'ht-encuadre') return;
     const data = leer(d);
     err.textContent = data.nombre ? '' : 'El nombre no puede quedar vacío.';
     if (data.nombre) saver.schedule(data);
+    if (e.target.id === 'ht-marca') pintarLogo();
   });
   d.addEventListener('close', () => saver.flush());
+
+  // Logo de la marca: se sube desde aquí o desde Ajustes → Marcas; lo comparten todos sus hoteles.
+  const pintarLogo = () => {
+    const nombre = $('#ht-marca').value.trim();
+    const m = marcaLlamada(nombre);
+    const tiene = esImagen(m?.data.logo);
+    $('#ht-logo').hidden = !nombre;
+    $('#ht-logo').innerHTML = nombre
+      ? `${tiene ? `<span class="placa sm"><img src="${esc(m.data.logo)}" alt="Logo de ${esc(nombre)}"></span>` : '<span class="placa sm vacia">sin logo</span>'}
+        <label class="btn ghost sm file-btn">${icon('upload', 16)}${tiene ? 'Cambiar logo' : 'Subir logo de la marca'}
+          <input type="file" accept="image/*" data-logo hidden>
+        </label>
+        <small class="hint">Lo comparten todos los hoteles de ${esc(nombre)}.</small>
+        <p class="error" id="ht-logo-err" role="alert"></p>`
+      : '';
+  };
+  pintarLogo();
+  $('#ht-logo').addEventListener('change', async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      await saver.flush();
+      await guardarLogo($('#ht-marca').value, f);
+      pintarLogo();
+      toast('Logo guardado');
+    } catch (x) {
+      pintarLogo();
+      $('#ht-logo-err').textContent = x.message;
+    }
+  });
+
+  // Foto: se reduce en el dispositivo y se guarda al momento, con su encuadre.
+  const pintarFoto = (ocupado = false) => {
+    const hh = get(id);
+    const hay = esImagen(hh.data.foto);
+    const enc = hh.data.encuadre || 'centro';
+    $('#ht-foto').innerHTML = `
+      ${fotoHotel(hh, 'previa')}
+      <div class="row-btns">
+        <label class="btn ghost sm file-btn${ocupado ? ' disabled' : ''}">${icon('upload', 16)}${ocupado ? 'Reduciendo la foto…' : hay ? 'Cambiar foto' : 'Subir foto'}
+          <input type="file" accept="image/*" data-foto hidden ${ocupado ? 'disabled' : ''}>
+        </label>
+        ${hay ? '<button class="btn ghost sm" type="button" data-foto-quitar>Quitar</button>' : ''}
+      </div>
+      ${
+        hay
+          ? `<div class="encuadre"><span class="hint">Encuadre</span>
+              <div class="seg" role="radiogroup" aria-label="Encuadre de la foto">
+                ${[['arriba', 'Arriba'], ['centro', 'Centro'], ['abajo', 'Abajo']]
+                  .map(([v, l]) => `<label><input type="radio" name="ht-encuadre" value="${v}" ${enc === v ? 'checked' : ''}><span>${l}</span></label>`)
+                  .join('')}
+              </div>
+            </div>`
+          : ''
+      }`;
+  };
+  const guardarFoto = async (cambios) => {
+    await saver.flush();
+    await save('hotel', id, { ...get(id).data, ...cambios });
+    pintarFoto();
+  };
+  pintarFoto();
+  $('#ht-foto').addEventListener('change', async (e) => {
+    if (e.target.name === 'ht-encuadre') return guardarFoto({ encuadre: e.target.value });
+    const f = e.target.matches('[data-foto]') && e.target.files?.[0];
+    if (!f) return;
+    $('#ht-foto-err').textContent = '';
+    pintarFoto(true);
+    try {
+      const foto = await comprimirFoto(f);
+      await guardarFoto({ foto, encuadre: get(id).data.encuadre || 'centro' });
+      toast(`Foto guardada (${fmtBytes(pesoDataURL(foto))})`);
+    } catch (x) {
+      pintarFoto();
+      $('#ht-foto-err').textContent = x.message;
+    }
+  });
+  $('#ht-foto').addEventListener('click', (e) => {
+    if (e.target.closest('[data-foto-quitar]')) guardarFoto({ foto: null });
+  });
 
   const pintarUbi = () => {
     const u = get(id)?.data.ubicacion;

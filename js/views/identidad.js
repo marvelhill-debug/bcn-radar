@@ -3,15 +3,16 @@
 // Las fotos y los logos los sube cada uno desde la app: nunca están en el código (el repositorio es público).
 
 import { marcaDe, ultimaVisita } from '../core/consultas.js';
+import { esImagen } from '../core/imagenes.js';
 import { esc, icon } from '../ui.js';
 import { hace } from './comun.js';
 
-const ENCUADRE = { arriba: 'center 20%', centro: 'center', abajo: 'center 80%' };
+export const ENCUADRE = { arriba: 'center 20%', centro: 'center', abajo: 'center 80%' };
 
 /** Foto del hotel; sin foto, un dibujo geométrico con los colores de la app. */
 export function fotoHotel(h, cls = '') {
   const f = h.data.foto;
-  return f
+  return esImagen(f)
     ? `<img class="foto ${cls}" src="${esc(f)}" alt="" style="object-position:${ENCUADRE[h.data.encuadre] || 'center'}">`
     : `<span class="foto patron ${cls}" aria-hidden="true"></span>`;
 }
@@ -19,7 +20,7 @@ export function fotoHotel(h, cls = '') {
 /** Logo de la marca del hotel sobre una placa blanca (se ve igual en modo claro y oscuro). */
 export function logoMarca(h, cls = '') {
   const m = marcaDe(h);
-  return m?.data.logo ? `<span class="placa ${cls}"><img src="${esc(m.data.logo)}" alt="${esc(m.data.nombre)}"></span>` : '';
+  return esImagen(m?.data.logo) ? `<span class="placa ${cls}"><img src="${esc(m.data.logo)}" alt="${esc(m.data.nombre)}"></span>` : '';
 }
 
 /** Franja del hotel elegido: foto, logo, nombre, última visita y vuelta a «Todos». */

@@ -4,7 +4,7 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 2 · sincronización** (v0.3.2). Ver el plan más abajo.
+> Estado: **fase 2 · identidad del hotel** (v0.4.0). Ver el plan más abajo.
 
 ## Probarla en local
 
@@ -52,8 +52,24 @@ La app abre siempre en **Hoteles**, que hace de inicio.
   (de cualquier tipo). Primero las que pasan de su umbral: **90 días**, o **30** si es la dirección del hotel
   (puesto «Director/a», «Director/a de hotel» o «general», «Hotel manager» o «General manager»). **Ver todos**
   despliega la lista completa, con las personas con las que aún no hay ninguna interacción al final.
-  Con un hotel elegido, solo su gente: con quién te toca hablar estando allí. Quien ya no está en ningún hotel no sale.
+  Quien ya no está en ningún hotel no sale. Encima, un **buscador** por nombre, puesto u hotel (sin tildes).
 - Lo que tiene fecha futura no cuenta: ni es una visita ni un contacto.
+
+## Cada hotel con su cara
+
+- **Foto del hotel:** se sube desde **Editar** en la ficha. Se reduce en el propio dispositivo a unos **200 KB**
+  y se elige el encuadre (arriba, centro o abajo). Sale como portada de la ficha, en miniatura en el inicio y en la
+  franja del hotel. Sin foto, un dibujo con los colores de la app.
+- **Logo de la marca:** una vez por marca (unos **30 KB**), sobre una placa blanca que se ve igual en claro y en
+  oscuro. Se sube desde el propio hotel o desde **Ajustes → Marcas**, donde también se añaden, se renombran
+  (cambia en todos sus hoteles) y se borran. La marca se reconoce por el nombre, sin tildes ni mayúsculas.
+- **Quién dirige el hotel** sale solo, a partir del puesto en Personas; con ubicación guardada, **Cómo llegar**.
+- **Franja del hotel:** con un hotel elegido, Personas, Interacciones e Indicadores llevan arriba su foto, logo,
+  nombre y última visita, con **Ver todos** para volver a todos los hoteles.
+- **Personas con un hotel elegido:** «A quién te toca ver» (quien pasa del umbral o no tiene ninguna interacción),
+  la dirección destacada con un botón directo de **Interacción**, los jefes y, plegado, **Antes en este hotel**.
+- Fotos y logos viajan en el archivo de sincronización; si chocan, se eligen viéndolos. **Nunca están en el código**:
+  el repositorio es público, así que cada imagen la subes tú y se queda en tus dispositivos.
 
 ## El hotel en el que estás
 
@@ -140,7 +156,8 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 
 | Entidad | Contenido |
 |---|---|
-| `hotel` | código de hotel (número), nombre, marca, foco, key user, contexto y ubicación (lat, lon). Su ID sale del número sin ceros a la izquierda (`hot_<número>`) |
+| `marca` | nombre y logo (imagen reducida). Su ID sale del nombre (`mar_<nombre>`): dos dispositivos no la duplican |
+| `hotel` | código de hotel (número), nombre, marca (por su nombre), foco, contexto, ubicación (lat, lon), foto (imagen reducida) y encuadre. Su ID sale del número sin ceros a la izquierda (`hot_<número>`) |
 | `persona` | nombre, contacto, contexto |
 | `asignacion` | persona ↔ hotel con puesto, departamento y fechas: histórico de cambios de hotel |
 | `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra |
@@ -177,6 +194,7 @@ node tests/fase0.test.js            # opcional: carpeta para capturas como argum
 node tests/fase1.test.js
 node tests/fase2.test.js
 node tests/inicio.test.js
+node tests/identidad.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, las 4 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -189,7 +207,10 @@ cambios en paralelo que se combinan solos, conflictos resueltos campo a campo, b
 a medias que sobrevive a una recarga, copias y restauración, archivos dañados o ajenos, archivos antiguos
 y un menú de compartir cancelado. Al final, PC y móvil quedan con los mismos datos y versiones.
 La del inicio comprueba qué cuenta como visita y como contacto, los umbrales (15 días; 90 y 30 para la dirección),
-el orden de hoteles y personas, «Ver todos» en Personas, el filtro por hotel y el móvil.
+el orden de hoteles y personas, «Ver todos» y el buscador en Personas, la vista de un hotel y el móvil.
+La de identidad dibuja imágenes en el navegador: una foto de varios MB que se queda en unos 200 KB, el encuadre,
+el logo compartido por la marca, Ajustes → Marcas, la franja, que nada que no sea una imagen se pinte,
+y fotos y logos que viajan a otro dispositivo y, si chocan, se eligen viéndolos.
 
 ## Plan
 
@@ -199,6 +220,8 @@ el orden de hoteles y personas, «Ver todos» en Personas, el filtro por hotel y
 | **1 · Núcleo** ✅ | Hotel en el que estás (ubicación o manual) filtrando todo, fichas de hotel, Personas con histórico, Interacciones con notas y tareas |
 | **2 · Sincronización** ✅ | Exportar e importar JSON, combinación campo a campo, estados 🟢🟠🔴, conflictos, copias de seguridad |
 | **2.1 · Inicio** ✅ | Fuera la Agenda (duplicaba Outlook). Inicio con días sin visita por hotel; «Sin contacto reciente» en Personas |
+| **2.2 · Identidad del hotel** ✅ | Foto con encuadre, logo por marca, franja del hotel, Personas por hotel y buscador |
+| 2.3 · Carga desde Excel | Carga masiva de hoteles y personas con plantilla, vista previa e histórico |
 | 3 · Indicadores | Plantilla Excel, importación validada, panel de indicadores |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 

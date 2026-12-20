@@ -28,8 +28,7 @@ export const TYPES = {
 // Campos previstos por entidad (referencia para las fases 1 a 3).
 //  marca        nombre, logo (imagen reducida, data URL)
 //  hotel        codigo, nombre, marca (nombre de la marca), foco, contexto, ubicacion {lat, lon},
-//               foto (imagen reducida, data URL), encuadre ('arriba' | 'centro' | 'abajo'),
-//               direccion, telefono, estrellas, habitaciones
+//               foto (imagen reducida, data URL), encuadre ('arriba' | 'centro' | 'abajo')
 //  persona      nombre, contacto, contexto   (el hotel y el puesto van en asignacion)
 //  asignacion   personaId, hotelId, puesto, departamento, desde, hasta (vacío = actual)
 //  interaccion  fecha, hora, hotelId, personaIds[], tipo, titulo, registradoPor

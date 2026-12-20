@@ -174,19 +174,45 @@ const legible = (page) =>
   await page.waitForSelector('[data-radar="*"][aria-expanded="false"]');
   ok((await filas()).length === 5, '«Ver menos» vuelve a las 5');
 
-  // Con un hotel elegido: solo su gente
+  // Búsqueda con «Todos»: filtra por nombre, puesto u hotel (sin tildes) y esconde «Sin contacto reciente»
+  const visibles = () => page.$$eval('.per-list .per-row:not([hidden]) .nm', (xs) => xs.map((x) => x.textContent));
+  await page.fill('#per-q', 'recepcion');
+  ok((await visibles()).join('|') === 'Jordi Puig', 'Buscar «recepcion» encuentra a Jordi (Jefe de recepción)');
+  ok(!(await page.isVisible('.sec-radar')), 'Mientras buscas no sale «Sin contacto reciente»');
+  await page.fill('#per-q', 'hotel epsilon');
+  ok((await visibles()).join('|') === 'Eva Serra', 'Buscar por hotel, sin tildes: Eva, de Hotel Épsilon');
+  await page.fill('#per-q', 'zzz');
+  ok((await page.textContent('.per-nada')).includes('Nadie coincide'), 'Sin resultados: lo dice');
+  await page.fill('#per-q', '');
+  ok((await visibles()).length === 12 && (await page.isVisible('.sec-radar')), 'Al borrar la búsqueda vuelven las 12 personas');
+
+  // Con un hotel elegido: a quién te toca ver, la dirección destacada y quién estuvo antes
   await page.click('.ctx-chip[data-ctx="hot_11"]');
-  await page.waitForFunction(() => document.querySelectorAll('.sec-radar .rad-row').length === 1);
-  ok((await filas()).join('|') === 'Marta Soler', 'Con un hotel elegido: solo su gente con contacto');
-  ok((await page.textContent('.sec-radar .sec-head .sub')).includes('1 sin ninguna interacción'), 'Con un hotel elegido: Jordi, sin ninguna interacción');
-  await page.click('[data-radar="hot_11"]');
-  await page.waitForSelector('[data-radar="hot_11"][aria-expanded="true"]');
-  ok((await filas()).join('|') === 'Marta Soler|Jordi Puig', 'Desplegada: también quien no tiene ninguna');
+  await page.waitForSelector('#view .toca');
+  ok((await page.locator('#view .sec-radar').count()) === 0, 'Con un hotel elegido no sale la lista general');
+  ok((await textos(page, '.toca-chip .nm')).join('|') === 'Jordi', 'A quién te toca ver: Jordi (nunca); Marta está al día');
+  ok((await page.textContent('.toca-chip .dias')) === 'nunca', 'Jordi: «nunca»');
+  ok((await page.textContent('.toca .sec-head .sub')) === '1 sin ninguna interacción', 'Resumen de a quién te toca ver');
+  ok((await page.textContent('.per-row.destacada .nm')) === 'Marta Soler', 'La directora sale destacada');
+  ok((await page.textContent('.per-row.destacada .etq')) === 'Dirección del hotel', 'Con la etiqueta «Dirección del hotel»');
+  ok((await page.textContent('.per-row.destacada .dias')) === 'hace 3 días', 'Y su último contacto');
+  ok((await textos(page, '#view > .per-list .per-row .nm')).join('|') === 'Jordi Puig', 'Debajo, los jefes (sin la directora)');
+  ok((await page.textContent('#view > .per-list .per-row .dias')) === 'sin contacto', 'Jordi: «sin contacto»');
+  ok((await page.textContent('.antes summary')).includes('Antes en este hotel · 1'), '«Antes en este hotel» con Joan');
+  ok(!(await page.isVisible('.antes .per-row')), '«Antes en este hotel» sale plegado');
+  await page.click('.antes summary');
+  ok((await page.textContent('.antes .per-row')).includes('ya no está en ningún hotel'), 'Joan: ya no está en ningún hotel');
   await shot(page, 'personas-escritorio-hotel');
-  await page.click('.sec-radar [data-per="per_p1"]');
+  await page.click('.toca-chip[data-per="per_p2"]');
   await page.waitForSelector('#dlg-per[open]');
-  ok(true, 'Tocar una persona abre su ficha');
+  ok(true, 'Tocar a quien te toca ver abre su ficha');
   await page.click('#dlg-per [data-close]');
+  await page.click('.per-row.destacada [data-int-con]');
+  await page.waitForSelector('#dlg-nueva-int[open]');
+  const marcadas = await page.$$eval('#dlg-nueva-int .pick-row input:checked', (xs) => xs.map((x) => x.value));
+  ok(marcadas.join('|') === 'per_p1', '«Interacción» de la dirección abre una nueva con Marta ya marcada');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#dlg-nueva-int', { state: 'detached' });
 
   // Ficha del hotel: última visita, sin el radar de personas
   await page.click('.nav-v a[data-tab=hoteles]');

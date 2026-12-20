@@ -143,8 +143,8 @@ export function leerArchivo(texto) {
 // ── Combinar ────────────────────────────────────────────────────────────────
 
 /** Campos que se eligen juntos en un conflicto. */
-const GRUPO = { responsableId: 'responsable' };
-export const MIEMBROS = { responsable: ['responsable', 'responsableId'] };
+const GRUPO = { responsableId: 'responsable', encuadre: 'foto' };
+export const MIEMBROS = { responsable: ['responsable', 'responsableId'], foto: ['foto', 'encuadre'] };
 
 /** Última versión común conocida de dos versiones paralelas (o null). */
 function baseComun(L, R) {

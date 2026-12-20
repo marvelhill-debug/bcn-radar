@@ -88,12 +88,14 @@ function renderHotel(el, ctx) {
   }
   const dir = direccionDe(ctx.id);
   const jefes = personas.filter((p) => !dir.includes(p));
-  const { conContacto, nunca } = radarPersonas(ctx.id);
+  const { conContacto, nunca, fuera } = radarPersonas(ctx.id);
   const toca = [...conContacto.filter((x) => x.fuera), ...nunca];
   el.innerHTML = `${cabecera(personas.length)}
     <section class="card sec toca" aria-label="A quién te toca ver">
       <div class="sec-head"><h2>A quién te toca ver</h2><span class="sub">${
-        toca.length ? `${plural(toca.length, 'persona', 'personas')} pasan del umbral o sin ninguna interacción` : 'Todo el mundo al día'
+        toca.length
+          ? [fuera ? `${plural(fuera, 'pasa', 'pasan')} del umbral` : '', nunca.length ? `${nunca.length} sin ninguna interacción` : ''].filter(Boolean).join(' · ')
+          : 'Todo el mundo al día'
       }</span></div>
       ${
         toca.length

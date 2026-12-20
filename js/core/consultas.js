@@ -2,7 +2,8 @@
 // Se calculan una vez por versión de los datos y se reutilizan hasta el siguiente cambio.
 
 import { list, get, dataVersion } from './store.js';
-import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel, marcaId } from './schema.js';
+import { slug } from './ids.js';
+import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel } from './schema.js';
 import { hoyISO, parseISODate, toISODate, diasDesdeHoy } from '../ui.js';
 
 const porNombre = (a, b) => a.data.nombre.localeCompare(b.data.nombre, 'es', { sensitivity: 'base' });
@@ -33,8 +34,11 @@ function idx() {
   const interacciones = list('interaccion').sort((a, b) => cuando(b).localeCompare(cuando(a)) || b.createdAt.localeCompare(a.createdAt));
   const intsPorPersona = new Map(); // de la más reciente a la más antigua
   interacciones.forEach((i) => new Set(i.data.personaIds || []).forEach((p) => push(intsPorPersona, p, i)));
+  const marcas = list('marca').sort(porNombre);
   cache = {
     v: dataVersion(),
+    marcas,
+    marcaPorNombre: new Map(marcas.map((m) => [slug(m.data.nombre), m])),
     hoteles: list('hotel').sort(porFocoNombre),
     personas: list('persona').sort(porNombre),
     interacciones,
@@ -61,8 +65,27 @@ export function ordenTareas(a, b) {
 
 export const hoteles = () => idx().hoteles;
 
-/** Marca de un hotel (con su logo), si está dada de alta en Ajustes → Marcas. */
-export const marcaDe = (hotel) => (hotel ? get(marcaId(hotel.data.marca)) : null);
+/** Marca de un hotel (se reconoce por el nombre, sin tildes ni mayúsculas), o null. */
+export const marcaDe = (hotel) => marcaLlamada(hotel?.data.marca);
+
+/** Marca guardada con ese nombre (sin tildes ni mayúsculas), o null. */
+export const marcaLlamada = (nombre) => (slug(nombre) ? idx().marcaPorNombre.get(slug(nombre)) || null : null);
+
+/**
+ * Marcas para Ajustes: las guardadas y las que solo aparecen escritas en algún hotel,
+ * cada una con sus hoteles. → [{ nombre, marca (registro o null), hoteles[] }]
+ */
+export function marcasConHoteles() {
+  const { marcas, hoteles } = idx();
+  const out = new Map(marcas.map((m) => [slug(m.data.nombre), { nombre: m.data.nombre, marca: m, hoteles: [] }]));
+  for (const h of hoteles) {
+    const k = slug(h.data.marca);
+    if (!k) continue;
+    if (!out.has(k)) out.set(k, { nombre: h.data.marca.trim(), marca: null, hoteles: [] });
+    out.get(k).hoteles.push(h);
+  }
+  return [...out.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+}
 
 // ── Personas ────────────────────────────────────────────────────────────────
 
