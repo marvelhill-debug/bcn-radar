@@ -6,11 +6,11 @@
 // asignación actual y abre otra, así nunca se pierde por dónde ha pasado.
 
 import { get, save, subscribe } from '../core/store.js';
-import { personasDe, asignacionActual, asignacionesDe, interaccionesDe, tareasDeResponsable, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn } from '../core/consultas.js';
+import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abiertasEn, hotelesDe, interaccionesDe, tareasDeResponsable, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn } from '../core/consultas.js';
 import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural } from '../ui.js';
-import { avatar, puestoDe, opcionesHotel, filaTarea, clicTarea, filaRadar, hace } from './comun.js';
+import { avatar, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 import { botonBorrar, borrarPersona } from './borrar.js';
 
@@ -56,7 +56,7 @@ function renderTodos(el) {
         <input type="search" id="per-q" class="input" placeholder="Buscar por nombre, puesto u hotel" value="${esc(consulta)}" autocomplete="off" enterkeyhint="search">
       </label>
       ${seccionRadar(null)}
-      <div class="per-list">${personas.map((p) => filaPersona(p, { conHotel: true })).join('')}</div>
+      <div class="per-list">${personas.map((p) => filaPersona(p, {})).join('')}</div>
       <p class="hint per-nada" hidden></p>
     </div>`;
   const q = el.querySelector('#per-q');
@@ -109,8 +109,8 @@ function renderHotel(el, ctx) {
           : ''
       }
     </section>
-    ${dir.map(filaDireccion).join('')}
-    <div class="per-list">${jefes.map((p) => filaPersona(p, { conHotel: false, contacto: true })).join('')}</div>
+    ${dir.map((p) => filaDireccion(p, ctx.id)).join('')}
+    <div class="per-list">${jefes.map((p) => filaPersona(p, { hotelId: ctx.id, contacto: true })).join('')}</div>
     ${
       antes.length
         ? `<details class="antes"><summary>${icon('chevron', 16)}Antes en este hotel · ${antes.length}</summary>
@@ -126,12 +126,19 @@ function contactoDe(p) {
   return `<span class="dias${tarde ? ' late' : ''}">${dias == null ? 'sin contacto' : esc(hace(dias))}</span>`;
 }
 
-function filaDireccion(p) {
+/** «· también en Hotel Beta»: los otros hoteles de alguien que está en varios. */
+function tambienEn(p, hotelId) {
+  const otros = hotelesDe(p.id).filter((h) => h !== hotelId).map((h) => get(h)?.data.nombre).filter(Boolean);
+  return otros.length ? `también en ${otros.join(', ')}` : '';
+}
+
+function filaDireccion(p, hotelId) {
   const pend = tareasDeResponsable(p.id).length;
+  const linea = [puestoDe(p.id, hotelId), tambienEn(p, hotelId)].filter(Boolean).join(' · ');
   return `<div class="per-row destacada">
     <button class="per-open" data-per="${esc(p.id)}">
       ${avatar(p.data.nombre, 'lg')}
-      <span class="per-main"><span class="etq">Dirección del hotel</span><span class="nm">${esc(p.data.nombre)}</span><span class="m">${esc(puestoDe(p.id))}</span></span>
+      <span class="per-main"><span class="etq">Dirección del hotel</span><span class="nm">${esc(p.data.nombre)}</span><span class="m">${esc(linea)}</span></span>
       <span class="per-side">${contactoDe(p)}${pend ? `<span class="st open">${plural(pend, 'pendiente', 'pendientes')}</span>` : ''}</span>
     </button>
     <button class="btn olive sm" data-int-con="${esc(p.id)}">${icon('plus', 16)}Interacción</button>
@@ -139,8 +146,8 @@ function filaDireccion(p) {
 }
 
 function filaAntes({ persona: p, asg }) {
-  const ahora = get(asignacionActual(p.id)?.data.hotelId);
-  const linea = [asg.data.puesto, `hasta ${fmtFecha(asg.data.hasta)}`, ahora ? `ahora en ${ahora.data.nombre}` : 'ya no está en ningún hotel'];
+  const ahora = hotelesDe(p.id).map((h) => get(h)?.data.nombre).filter(Boolean);
+  const linea = [asg.data.puesto, `hasta ${fmtFecha(asg.data.hasta)}`, ahora.length ? `ahora en ${ahora.join(', ')}` : 'ya no está en ningún hotel'];
   return `<button class="per-row" data-per="${esc(p.id)}">
     ${avatar(p.data.nombre)}
     <span class="per-main"><span class="nm">${esc(p.data.nombre)}</span><span class="m">${esc(linea.filter(Boolean).join(' · '))}</span></span>
@@ -182,13 +189,13 @@ function alternarRadar(el, clave) {
   el.querySelector(`[data-radar="${clave}"]`)?.focus({ preventScroll: true });
 }
 
-function filaPersona(p, { conHotel, contacto = false }) {
-  const a = asignacionActual(p.id);
+/** Fila del directorio. Con un hotel (`hotelId`): su puesto en ese hotel y, si está en más, dónde más. */
+function filaPersona(p, { hotelId = null, contacto = false }) {
   const ultima = interaccionesDe({ personaId: p.id })[0];
   const pend = tareasDeResponsable(p.id).length;
-  const hotel = get(a?.data.hotelId)?.data.nombre || 'Sin hotel';
-  const linea = [puestoDe(p.id), conHotel ? hotel : null].filter(Boolean).join(' · ');
-  return `<button class="per-row" data-per="${esc(p.id)}" data-q="${esc(normal(`${p.data.nombre} ${puestoDe(p.id)} ${hotel}`))}">
+  const linea = hotelId ? [puestoDe(p.id, hotelId), tambienEn(p, hotelId)].filter(Boolean).join(' · ') : lineaPuestos(p.id);
+  const buscar = [p.data.nombre, lineaPuestos(p.id), ...asignacionesActuales(p.id).map((a) => a.data.departamento)].join(' ');
+  return `<button class="per-row" data-per="${esc(p.id)}" data-q="${esc(normal(buscar))}">
     ${avatar(p.data.nombre)}
     <span class="per-main"><span class="nm">${esc(p.data.nombre)}</span>${linea ? `<span class="m">${esc(linea)}</span>` : ''}</span>
     <span class="per-side">
@@ -296,16 +303,24 @@ export function openPersona(id) {
       abrirInteraccion(it.dataset.int);
       return;
     }
-    if (e.target.closest('[data-cambiar]')) return openCambioHotel(id);
+    const cambiar = e.target.closest('[data-cambiar]');
+    if (cambiar) return openCambioHotel(id, cambiar.dataset.cambiar || null);
+    if (e.target.closest('[data-otro-hotel]')) return openCambioHotel(id, null);
     if (e.target.closest('[data-nueva-int]')) {
       d.close();
-      openNuevaInteraccion({ hotelId: asignacionActual(id)?.data.hotelId || hotelActualId(), personaId: id });
+      // El hotel elegido arriba si es uno de los suyos; si no, el de su puesto más reciente.
+      const suyos = hotelesDe(id);
+      openNuevaInteraccion({ hotelId: suyos.includes(hotelActualId()) ? hotelActualId() : suyos[0] || hotelActualId(), personaId: id });
       return;
     }
-    if (e.target.closest('[data-salida]')) {
-      const a = asignacionActual(id);
-      if (a && (await confirmar({ titulo: `¿${get(id).data.nombre} ya no está en ${get(a.data.hotelId)?.data.nombre || 'el hotel'}?`, texto: 'Se cierra su puesto actual con fecha de hoy. El histórico se conserva.', si: 'Sí, ya no está' }))) {
-        await save('asignacion', a.id, { ...a.data, hasta: hoyISO() });
+    const salida = e.target.closest('[data-salida]');
+    if (salida) {
+      const hid = salida.dataset.salida;
+      const nombreHotel = get(hid)?.data.nombre || 'el hotel';
+      const otros = hotelesDe(id).filter((h) => h !== hid).map((h) => get(h)?.data.nombre).filter(Boolean);
+      const texto = `Se cierra su puesto en ${nombreHotel} con fecha de hoy. El histórico se conserva.${otros.length ? ` Sigue en ${otros.join(', ')}.` : ''}`;
+      if (await confirmar({ titulo: `¿${get(id).data.nombre} ya no está en ${nombreHotel}?`, texto, si: 'Sí, ya no está' })) {
+        for (const a of abiertasEn(id, hid)) await save('asignacion', a.id, { ...a.data, hasta: hoyISO() });
         toast('Puesto cerrado');
       }
       return;
@@ -316,25 +331,36 @@ export function openPersona(id) {
 
 function pintarFichaViva(el, id) {
   if (!get(id)) return;
-  const actual = asignacionActual(id);
-  const historial = asignacionesDe(id).filter((a) => a.id !== actual?.id);
+  const actuales = asignacionesActuales(id);
+  const historial = asignacionesDe(id).filter((a) => a.data.hasta);
   const ints = interaccionesDe({ personaId: id });
   const tareas = tareasDeResponsable(id);
   const periodo = (a) => `${a.data.desde ? `desde ${fmtFecha(a.data.desde)}` : ''}${a.data.hasta ? ` hasta ${fmtFecha(a.data.hasta)}` : ''}`.trim();
+  const varios = actuales.length > 1;
   el.innerHTML = `
     <section class="block">
-      <h3>Hotel y puesto</h3>
+      <h3>${varios ? `Hoteles y puestos · ${actuales.length}` : 'Hotel y puesto'}</h3>
       ${
-        actual
-          ? `<div class="puesto"><strong>${esc(get(actual.data.hotelId)?.data.nombre || 'Hotel eliminado')}</strong>
-               <span>${esc([actual.data.puesto, actual.data.departamento].filter(Boolean).join(' · ') || 'Sin puesto')}</span>
-               <span class="m">${esc(periodo(actual))}</span></div>`
+        actuales.length
+          ? actuales
+              .map(
+                (a) => `<div class="puesto">
+                  <strong>${esc(get(a.data.hotelId)?.data.nombre || 'Hotel eliminado')}</strong>
+                  <span>${esc([a.data.puesto, a.data.departamento].filter(Boolean).join(' · ') || 'Sin puesto')}</span>
+                  <span class="m">${esc(periodo(a))}</span>
+                  <span class="row-btns">
+                    <button class="btn ghost sm" data-cambiar="${esc(a.id)}">${icon('swap', 16)}${varios ? 'Cambiar' : 'Cambiar de hotel o puesto'}</button>
+                    <button class="btn ghost sm" data-salida="${esc(a.data.hotelId)}">${varios ? 'Ya no está aquí' : 'Ya no está'}</button>
+                  </span>
+                </div>`,
+              )
+              .join('')
           : '<p class="hint">Ahora mismo no está en ningún hotel.</p>'
       }
       <div class="row-btns">
-        <button class="btn ghost sm" data-cambiar>${icon('swap', 16)}${actual ? 'Cambiar de hotel o puesto' : 'Asignar a un hotel'}</button>
-        ${actual ? '<button class="btn ghost sm" data-salida>Ya no está</button>' : ''}
+        <button class="btn ghost sm" data-otro-hotel>${icon('plus', 16)}${actuales.length ? 'Añadir otro hotel' : 'Asignar a un hotel'}</button>
       </div>
+      ${actuales.length === 1 ? '<p class="hint">¿Lleva también otro hotel (cluster) o un departamento en otro hotel? «Añadir otro hotel» lo suma sin cerrar este.</p>' : ''}
       ${
         historial.length
           ? `<div class="historial"><h4>Antes</h4>${historial
@@ -357,22 +383,36 @@ function pintarFichaViva(el, id) {
     </section>`;
 }
 
-/** Cambio de hotel o de puesto: cierra la asignación actual y abre otra. */
-function openCambioHotel(personaId) {
-  const actual = asignacionActual(personaId);
+/**
+ * Cambio de hotel o de puesto (`asgId`: el puesto que cambia, que se cierra y deja paso al nuevo) o, sin
+ * `asgId`, otro hotel más: se suma a los que ya tiene sin cerrar ninguno (cluster, o un departamento en otro hotel).
+ */
+function openCambioHotel(personaId, asgId = null) {
+  const actual = asgId ? get(asgId) : null;
+  const suyos = hotelesDe(personaId);
+  const otros = suyos.filter((h) => h !== actual?.data.hotelId);
+  const nombres = (hs) => hs.map((h) => get(h)?.data.nombre).filter(Boolean).join(', ');
+  const titulo = actual ? 'Cambio de hotel o puesto' : suyos.length ? 'Añadir otro hotel' : 'Asignar a un hotel';
+  const porDefecto = actual?.data.hotelId || (!suyos.includes(hotelActualId()) ? hotelActualId() : null);
   const d = dialog(
     'dlg-cambio',
     `<div class="dlg-head">
-      <h2>${actual ? 'Cambio de hotel o puesto' : 'Asignar a un hotel'}</h2>
+      <h2>${titulo}</h2>
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <form class="dlg-body" novalidate>
-      <div class="field"><label for="pp-hotel">Hotel</label><select id="pp-hotel" class="input">${opcionesHotel(actual?.data.hotelId || hotelActualId(), { vacia: 'Elige el hotel' })}</select></div>
-      ${camposPuesto(actual?.data)}
+      <div class="field"><label for="pp-hotel">Hotel</label><select id="pp-hotel" class="input">${opcionesHotel(porDefecto, { vacia: 'Elige el hotel' })}</select></div>
+      ${camposPuesto(actual?.data || (suyos.length ? { puesto: asignacionActual(personaId)?.data.puesto } : {}))}
       <div class="field"><label for="pp-desde">Desde</label><input id="pp-desde" class="input" type="date" value="${hoyISO()}"></div>
-      ${actual ? `<p class="hint">El puesto anterior se cierra con esta fecha y queda en el histórico.</p>` : ''}
+      ${
+        actual
+          ? `<p class="hint">Su puesto en ${esc(get(actual.data.hotelId)?.data.nombre || 'el hotel')} se cierra con esta fecha y queda en el histórico.${otros.length ? ` Sigue también en ${esc(nombres(otros))}.` : ''}</p>`
+          : suyos.length
+            ? `<p class="hint">Se suma a lo que ya lleva: sigue en ${esc(nombres(suyos))}.</p>`
+            : ''
+      }
       <p class="error" id="pp-err" role="alert"></p>
-      <button class="btn primary" type="submit">Guardar cambio</button>
+      <button class="btn primary" type="submit">${actual ? 'Guardar cambio' : suyos.length ? 'Añadir hotel' : 'Guardar'}</button>
     </form>`,
   );
   const $ = (s) => d.querySelector(s);
@@ -380,12 +420,18 @@ function openCambioHotel(personaId) {
     e.preventDefault();
     const hotelId = $('#pp-hotel').value;
     const desde = $('#pp-desde').value || hoyISO();
-    const err = !hotelId ? 'Elige el hotel.' : actual?.data.desde && desde < actual.data.desde ? `La fecha no puede ser anterior al inicio del puesto actual (${fmtFecha(actual.data.desde)}).` : '';
+    const err = !hotelId
+      ? 'Elige el hotel.'
+      : otros.includes(hotelId)
+        ? `Ya está en ${get(hotelId)?.data.nombre}: cambia ese puesto desde su ficha.`
+        : actual?.data.desde && desde < actual.data.desde
+          ? `La fecha no puede ser anterior al inicio del puesto actual (${fmtFecha(actual.data.desde)}).`
+          : '';
     $('#pp-err').textContent = err;
     if (err) return;
-    if (actual) await save('asignacion', actual.id, { ...actual.data, hasta: desde });
+    if (actual) for (const a of abiertasEn(personaId, actual.data.hotelId)) await save('asignacion', a.id, { ...a.data, hasta: desde });
     await save('asignacion', null, { personaId, hotelId, puesto: $('#pp-puesto').value.trim(), departamento: $('#pp-dep').value.trim(), desde, hasta: '' });
     d.close();
-    toast('Cambio guardado');
+    toast(actual ? 'Cambio guardado' : suyos.length ? `Ahora también en ${get(hotelId)?.data.nombre}` : 'Hotel asignado');
   });
 }

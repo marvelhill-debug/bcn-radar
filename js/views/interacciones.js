@@ -4,7 +4,7 @@
 // Todo se filtra por el hotel en contexto.
 
 import { get, save, subscribe, notify } from '../core/store.js';
-import { interaccionesDe, notasDe, tareasDe, resumenTareas, tareasPendientes, personasDe, nombrePersona } from '../core/consultas.js';
+import { interaccionesDe, notasDe, tareasDe, resumenTareas, tareasPendientes, personasDe, nombrePersona, asignacionActual } from '../core/consultas.js';
 import { TIPOS_INTERACCION } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import {
@@ -183,7 +183,7 @@ export function renderDetalle(el, id) {
       ${(i.data.personaIds || [])
         .map((pid) => {
           const n = nombrePersona(pid);
-          const pu = get(pid) ? puestoDe(pid) : '';
+          const pu = get(pid) ? puestoDe(pid, hotel && asignacionActual(pid, hotel.id) ? hotel.id : null) : '';
           return `<span class="chip person">${avatar(n, 'sm')}${esc(n)}${pu ? ` · ${esc(pu)}` : ''}</span>`;
         })
         .join('')}
@@ -432,7 +432,10 @@ function pintarPersonas(d, elegidas) {
   d.querySelector('#ni-personas').innerHTML = lista.length
     ? lista
         .map(
-          (p) => `<label class="check pick-row"><input type="checkbox" value="${esc(p.id)}" ${elegidas.has(p.id) ? 'checked' : ''}>${avatar(p.data.nombre, 'sm')}<span>${esc(p.data.nombre)}${puestoDe(p.id) ? ` <small>${esc(puestoDe(p.id))}</small>` : ''}</span></label>`,
+          (p) => {
+            const pu = puestoDe(p.id, hotelId && asignacionActual(p.id, hotelId) ? hotelId : null);
+            return `<label class="check pick-row"><input type="checkbox" value="${esc(p.id)}" ${elegidas.has(p.id) ? 'checked' : ''}>${avatar(p.data.nombre, 'sm')}<span>${esc(p.data.nombre)}${pu ? ` <small>${esc(pu)}</small>` : ''}</span></label>`;
+          },
         )
         .join('')
     : `<p class="hint">${q ? 'Nadie con ese nombre.' : hotelId ? 'Nadie de este hotel en Personas todavía. Busca arriba o añádelas en Personas.' : 'Elige antes el hotel.'}</p>`;

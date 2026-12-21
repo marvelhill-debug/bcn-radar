@@ -16,17 +16,16 @@ let cache = null;
 function idx() {
   if (cache && cache.v === dataVersion()) return cache;
   const asgPorPersona = new Map();
-  const actual = new Map();
+  const actuales = new Map(); // persona → puestos abiertos, uno por hotel (el más reciente si hay dos en el mismo)
   const notasPorInt = new Map();
   const tareasPorInt = new Map();
-  list('asignacion').forEach((a) => {
-    push(asgPorPersona, a.data.personaId, a);
-    if (!a.data.hasta) {
-      const prev = actual.get(a.data.personaId);
-      if (!prev || (a.data.desde || '') >= (prev.data.desde || '')) actual.set(a.data.personaId, a);
-    }
+  list('asignacion').forEach((a) => push(asgPorPersona, a.data.personaId, a));
+  asgPorPersona.forEach((arr, pid) => {
+    arr.sort((a, b) => (b.data.desde || '').localeCompare(a.data.desde || ''));
+    const abiertas = [];
+    arr.forEach((a) => !a.data.hasta && !abiertas.some((x) => x.data.hotelId === a.data.hotelId) && abiertas.push(a));
+    if (abiertas.length) actuales.set(pid, abiertas);
   });
-  asgPorPersona.forEach((arr) => arr.sort((a, b) => (b.data.desde || '').localeCompare(a.data.desde || '')));
   list('nota').forEach((n) => push(notasPorInt, n.data.interaccionId, n));
   notasPorInt.forEach((arr) => arr.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
   list('tarea').forEach((t) => push(tareasPorInt, t.data.interaccionId, t));
@@ -44,7 +43,7 @@ function idx() {
     interacciones,
     intsPorPersona,
     asgPorPersona,
-    actual,
+    actuales,
     notasPorInt,
     tareasPorInt,
     pendientes: list('tarea').filter((t) => t.data.estado !== 'completada').sort(ordenTareas),
@@ -89,25 +88,42 @@ export function marcasConHoteles() {
 
 // ── Personas ────────────────────────────────────────────────────────────────
 
-/** Dirección del hotel: quien está ahora en él con puesto de director/a (sale sola de Personas). */
-export const direccionDe = (hotelId) => personasDe(hotelId).filter((p) => esDireccionHotel(asignacionActual(p.id)?.data.puesto));
+// Una persona puede tener varios puestos abiertos a la vez, uno por hotel (por ejemplo, un cluster manager
+// de dos hoteles, o dos departamentos en dos hoteles). Cada uno con su puesto, departamento y fechas.
+
+/** Dirección del hotel: quien está ahora en él con puesto de dirección en ese hotel (sale sola de Personas). */
+export const direccionDe = (hotelId) => personasDe(hotelId).filter((p) => esDireccion(p.id, hotelId));
+
+/** ¿Es dirección? En ese hotel o, sin hotel, en alguno de los suyos. */
+export const esDireccion = (personaId, hotelId = null) =>
+  hotelId ? esDireccionHotel(asignacionActual(personaId, hotelId)?.data.puesto) : asignacionesActuales(personaId).some((a) => esDireccionHotel(a.data.puesto));
 
 /** Personas que estuvieron en un hotel y ya no están en él (de la más reciente a la más antigua). */
 export function antesEn(hotelId) {
-  const { personas, asgPorPersona, actual } = idx();
+  const { personas, asgPorPersona } = idx();
   return personas
     .map((p) => ({ persona: p, asg: (asgPorPersona.get(p.id) || []).find((a) => a.data.hotelId === hotelId && a.data.hasta) }))
-    .filter((x) => x.asg && actual.get(x.persona.id)?.data.hotelId !== hotelId)
+    .filter((x) => x.asg && !asignacionActual(x.persona.id, hotelId))
     .sort((a, b) => (b.asg.data.hasta || '').localeCompare(a.asg.data.hasta || ''));
 }
 
 export const asignacionesDe = (personaId) => idx().asgPorPersona.get(personaId) || [];
-export const asignacionActual = (personaId) => idx().actual.get(personaId) || null;
+/** Puestos abiertos de una persona, uno por hotel, el más reciente primero. */
+export const asignacionesActuales = (personaId) => idx().actuales.get(personaId) || [];
+/** Su puesto abierto en ese hotel o, sin hotel, el más reciente. */
+export const asignacionActual = (personaId, hotelId = null) => {
+  const xs = asignacionesActuales(personaId);
+  return (hotelId ? xs.find((a) => a.data.hotelId === hotelId) : xs[0]) || null;
+};
+/** Todos sus puestos abiertos en un hotel (normalmente uno; dos si se cruzaron cambios de dos dispositivos). */
+export const abiertasEn = (personaId, hotelId) => asignacionesDe(personaId).filter((a) => !a.data.hasta && a.data.hotelId === hotelId);
+/** Hoteles en los que está ahora (ids). */
+export const hotelesDe = (personaId) => asignacionesActuales(personaId).map((a) => a.data.hotelId);
 
 /** Personas que están ahora en un hotel (o todas, con hotelId null). */
 export function personasDe(hotelId) {
-  const { personas, actual } = idx();
-  return hotelId ? personas.filter((p) => actual.get(p.id)?.data.hotelId === hotelId) : personas;
+  const { personas } = idx();
+  return hotelId ? personas.filter((p) => asignacionActual(p.id, hotelId)) : personas;
 }
 
 export const nombrePersona = (id) => get(id)?.data.nombre || 'Persona eliminada';
@@ -174,8 +190,7 @@ export function ultimoContacto(personaId) {
 }
 
 /** Días sin contacto a partir de los cuales una persona se marca: menos para la dirección del hotel. */
-export const umbralContacto = (personaId) =>
-  esDireccionHotel(asignacionActual(personaId)?.data.puesto) ? UMBRAL_CONTACTO_DIRECCION : UMBRAL_CONTACTO;
+export const umbralContacto = (personaId) => (esDireccion(personaId) ? UMBRAL_CONTACTO_DIRECCION : UMBRAL_CONTACTO);
 
 /**
  * Radar de personas: a quién te toca ver. Con hotel: las que están ahora en él. Sin hotel: todas menos las
@@ -185,13 +200,13 @@ export const umbralContacto = (personaId) =>
  *  · fuera: cuántas pasan de su umbral · nunca: cuántas no tienen ninguna interacción.
  */
 export function radarPersonas(hotelId = null) {
-  const { actual, asgPorPersona } = idx();
-  const gente = hotelId ? personasDe(hotelId) : personasDe(null).filter((p) => actual.has(p.id) || !asgPorPersona.has(p.id));
+  const { actuales, asgPorPersona } = idx();
+  const gente = hotelId ? personasDe(hotelId) : personasDe(null).filter((p) => actuales.has(p.id) || !asgPorPersona.has(p.id));
   const toca = [];
   gente.forEach((persona) => {
     const c = ultimoContacto(persona.id);
-    const direccion = esDireccionHotel(asignacionActual(persona.id)?.data.puesto);
-    const umbral = direccion ? UMBRAL_CONTACTO_DIRECCION : UMBRAL_CONTACTO;
+    const direccion = esDireccion(persona.id, hotelId); // con hotel: dirección de ese hotel (va primero)
+    const umbral = umbralContacto(persona.id); // el umbral es de la persona: 30 si dirige alguno de sus hoteles
     const fuera = c.dias != null && c.dias > umbral;
     if (c.dias == null || fuera) toca.push({ persona, ...c, umbral, fuera, direccion });
   });

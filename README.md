@@ -4,8 +4,8 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 3 · selector de hotel y borrar** (v0.7.1): el hotel se elige arriba, tres pestañas, borrar con
-> «Deshacer» y «Empezar de cero». Ver el plan más abajo.
+> Estado: **fase 3 · personas en varios hoteles** (v0.8.0): clusters y departamentos en dos hoteles, además del
+> selector de hotel arriba, borrar con «Deshacer» y «Empezar de cero». Ver el plan más abajo.
 
 ## Probarla en local
 
@@ -72,10 +72,27 @@ después de guardar todo lo pendiente.
   Con **más de 15 días**, o sin ninguna visita, sale en terracota en la lista de hoteles.
 - **Personas → Sin contacto reciente** (con Todos): solo quien **pasa de su umbral** o **no tiene ninguna
   interacción** contigo (de cualquier tipo). El umbral es **90 días**, o **30** si es la dirección del hotel
-  (puesto «Director/a», «Director/a de hotel» o «general», «Hotel manager» o «General manager»). Primero la
+  (puesto «Director/a», «Director/a de hotel» o «general», «Hotel manager», «General manager», «Director/a de
+  cluster» o «Cluster general manager»). Primero la
   dirección, después quien más días lleva y al final quien nunca, por nombre. Se ven 5; **Ver todos** despliega
   el resto. Quien ya no está en ningún hotel no sale. Encima, un **buscador** por nombre, puesto u hotel (sin tildes).
 - Lo que tiene fecha futura no cuenta: ni es una visita ni un contacto.
+
+## Personas en varios hoteles (cluster)
+
+Alguien puede tener **varios puestos a la vez, uno por hotel**: un cluster manager de dos hoteles, o dos
+departamentos en dos hoteles distintos.
+
+- **Ficha de la persona → Hoteles y puestos:** todos sus puestos abiertos, cada uno con **Cambiar** (cierra ese
+  y abre el nuevo) y **Ya no está aquí** (cierra solo ese). **Añadir otro hotel** suma uno sin cerrar ninguno.
+- **Dónde sale:** en cada uno de sus hoteles (Personas, «A quién te toca ver», al registrar una interacción),
+  con su puesto en ese hotel y «también en …». Con Todos, una sola vez: «Cluster manager · Hotel Alfa, Hotel Beta».
+- **Dirección:** «Director/a de cluster» y «Cluster general manager» son la dirección de cada uno de sus hoteles
+  (salen en «Dirige» y su umbral es de 30 días). Un cluster de un departamento («Cluster HR manager»…), no: 90 días.
+  Una interacción con esa persona cuenta en cualquiera de sus hoteles; los días sin visita siguen siendo por hotel.
+- **Borrar un hotel:** quien está además en otro hotel solo pierde este, aunque marques «Borrar también a esas
+  personas»; la confirmación dice dónde sigue.
+- Si deja uno de sus hoteles, sale en «Antes en este hotel» de ese, con «ahora en …».
 
 ## Cada hotel con su cara
 
@@ -135,7 +152,7 @@ Reglas por tipo:
 |---|---|---|
 | Marcas | nombre | Solo crea las que faltan (también se crean al escribirlas en Hoteles). Los logos, en la app |
 | Hoteles | código (número) | Alta o actualización. BCN no es un hotel. La foto, en la app |
-| Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas) | Si el nombre coincide con dos personas, se rechaza y pide el ID. Cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». **Fecha de salida** cierra su puesto sin borrar a nadie |
+| Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie |
 | Catálogo | código | Visible, acumulado, mejor si, objetivo y definición. Un código nuevo da de alta **un indicador propio**. No se borran: Visible = No. Un guion (-) quita el objetivo o vuelve a la definición de serie |
 | Datos de indicadores | código de hotel (o BCN) + mes | Una columna por indicador. Provisional (con fecha de corte) o cierre. Un cierre sustituye al provisional; un provisional no toca un mes cerrado ni un corte más antiguo. Corregir un cierre es volver a cargarlo: el valor anterior queda en el historial. La desviación no se carga: se calcula |
 | Interacciones y Tareas | fecha, hora, hotel, tipo y asunto | Solo altas (lo que ya está se cambia en la app). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
@@ -252,7 +269,7 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 | `marca` | nombre y logo (imagen reducida). Su ID sale del nombre (`mar_<nombre>`): dos dispositivos no la duplican |
 | `hotel` | código de hotel (número), nombre, marca (por su nombre), foco, contexto, ubicación (lat, lon), foto (imagen reducida) y encuadre. Su ID sale del número sin ceros a la izquierda (`hot_<número>`) |
 | `persona` | nombre, contacto, contexto |
-| `asignacion` | persona ↔ hotel con puesto, departamento y fechas: histórico de cambios de hotel |
+| `asignacion` | persona ↔ hotel con puesto, departamento y fechas: histórico de cambios de hotel. Una persona puede tener varias abiertas a la vez, una por hotel (cluster) |
 | `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra |
 | `nota` | **Lo importante**: interacción, texto, autor, fecha. Sin estado |
 | `tarea` | **Lo pendiente**: interacción, descripción, quién la registra, responsable, fecha prevista, estado y fecha real de fin |
@@ -293,6 +310,7 @@ node tests/identidad.test.js
 node tests/indicadores.test.js
 node tests/carga.test.js
 node tests/borrar.test.js
+node tests/cluster.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -321,6 +339,10 @@ corrección, indicador propio, sincronización sin conflictos y el móvil.
 La de borrar recorre cada borrado con lo que arrastra y su «Deshacer», el hotel con y sin su gente, dos personas
 borradas que compartían una interacción, el borrado que viaja y choca con un cambio en el otro dispositivo,
 y «Empezar de cero».
+La de cluster recorre a alguien en dos hoteles: las listas con Todos y con cada hotel, la dirección de cluster
+y su umbral, añadir otro hotel, cambiar uno, «Ya no está aquí», borrar un hotel sin borrar a quien sigue en otro
+y la carga desde Excel con una fila por persona y hotel (sumar un hotel, el caso dudoso que se rechaza, la salida
+de un solo hotel y una persona nueva en dos hoteles).
 
 ## Plan
 
@@ -333,7 +355,8 @@ y «Empezar de cero».
 | **2.2 · Identidad del hotel** ✅ | Foto con encuadre, logo por marca, franja del hotel, Personas por hotel y buscador |
 | **2.3 · Carga desde Excel** ✅ | Plantillas descargables (hoteles, personas, marcas, catálogo, datos de indicadores, interacciones), vista previa e histórico |
 | **3 · Indicadores** ✅ | Barrita del hotel, pestaña con total BCN, objetivo, gráfico y detalle por hotel, catálogo |
-| **3.1 · Selector y borrar** ✅ | El hotel se elige arriba (selector con lista), 3 pestañas, borrar con «Deshacer», «Empezar de cero» |
+| **3.1 · Selector y borrar** ✅ | El hotel se elige arriba (selector con lista y distancias), 3 pestañas, borrar con «Deshacer», «Empezar de cero» |
+| **3.2 · Varios hoteles por persona** ✅ | Cluster managers y departamentos en dos hoteles: ficha, listas, dirección de cluster, borrar y Excel |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

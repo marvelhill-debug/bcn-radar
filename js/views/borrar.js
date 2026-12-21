@@ -76,6 +76,7 @@ export async function borrarHotel(id) {
       [n.indicadores, plural(n.indicadores, 'dato de indicadores', 'datos de indicadores')],
     ]),
     n.personas ? `${n.personas === 1 ? 'La persona que está en él se queda' : `Las ${n.personas} personas que están en él se quedan`}, sin hotel.` : '',
+    ...n.siguen.map((x) => `${x.nombre} sigue en ${lista(x.hoteles)}.`),
   ]
     .filter(Boolean)
     .join(' ');

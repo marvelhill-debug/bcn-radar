@@ -18,7 +18,7 @@ import { flushAll } from './autosave.js';
 import { newId, codeId, slug, sameContent } from './ids.js';
 import { hotelId as idHotel, marcaId, CODIGO_HOTEL, TIPOS_INTERACCION, BCN } from './schema.js';
 import { catalogo, ACUMULA, UNIDADES, acumulaDefecto, nombrePeriodo } from './indicadores.js';
-import { hoteles as listaHoteles, marcasConHoteles, asignacionActual, asignacionesDe } from './consultas.js';
+import { hoteles as listaHoteles, marcasConHoteles, asignacionesActuales, asignacionesDe } from './consultas.js';
 import { escribirXlsx, leerLibro, fechaDeSerie, ESTILO } from './xlsx.js';
 import { hoyISO, fmtFecha } from '../ui.js';
 
@@ -86,14 +86,16 @@ export const HOJAS = {
       C('nombre', 'Nombre', { alias: ['nombre y apellidos', 'persona'], oblig: 'Sí', ancho: 28, ayuda: 'Nombre y apellidos.', ejemplo: 'Laura Ejemplo' }),
       C('hotel', 'Código hotel', { alias: ['codigo', 'codigo del hotel', 'cod hotel'], oblig: 'Para dar de alta', ancho: 12, ayuda: 'El número del hotel en el que está.', ejemplo: '1234' }),
       C('hotelNombre', 'Hotel', { info: true, ancho: 26, ayuda: 'Solo para que te orientes: la app no la lee.', ejemplo: 'Hotel Ejemplo' }),
-      C('puesto', 'Puesto', { oblig: 'Para dar de alta', ancho: 26, ayuda: 'Si pone «Director/a de hotel» o «Director/a general», cuenta como la dirección del hotel (aviso a los 30 días sin contacto).', ejemplo: 'Jefa de Recepción' }),
+      C('puesto', 'Puesto', { oblig: 'Para dar de alta', ancho: 26, ayuda: 'Si pone «Director/a de hotel», «Director/a general», «Director/a de cluster» o «Cluster general manager», cuenta como la dirección del hotel (aviso a los 30 días sin contacto).', ejemplo: 'Jefa de Recepción' }),
       C('departamento', 'Departamento', { ancho: 18, ejemplo: 'Recepción' }),
       C('desde', 'Desde', { formato: 'fecha', ancho: 12, ayuda: 'Desde cuándo está en ese hotel y puesto. Vacía: hoy.', ejemplo: '01/03/2025' }),
       C('contacto', 'Contacto', { alias: ['email', 'correo', 'telefono'], ancho: 26, ayuda: 'Email o teléfono.', ejemplo: 'laura@ejemplo.com' }),
-      C('salida', 'Fecha de salida', { alias: ['salida', 'hasta', 'fecha salida', 'baja'], formato: 'fecha', ancho: 14, ayuda: 'Cierra su puesto actual y la persona pasa a «Antes en este hotel». Nunca se borra a nadie.', ejemplo: '' }),
+      C('salida', 'Fecha de salida', { alias: ['salida', 'hasta', 'fecha salida', 'baja'], formato: 'fecha', ancho: 14, ayuda: 'Cierra su puesto en el hotel de esa fila y la persona pasa a «Antes en este hotel». Nunca se borra a nadie.', ejemplo: '' }),
     ],
     notas: [
-      'Si cambias el hotel o el puesto de alguien, se cierra el anterior (queda en su historial) y empieza el nuevo en la fecha «Desde».',
+      'Una fila por persona y hotel. Si alguien lleva varios hoteles (un cluster, o un departamento en otro hotel), pon una fila por cada hotel, con el mismo ID app: son varios puestos a la vez.',
+      'Si alguien está en un solo hotel y le cambias el hotel o el puesto, se cierra el anterior (queda en su historial) y empieza el nuevo en la fecha «Desde».',
+      'Con varios hoteles, cada fila cambia solo el puesto de su hotel. Para sumarle un hotel, pon también las filas de los hoteles en los que ya está; para que deje uno, pon «Fecha de salida» en esa fila.',
       'Una persona sin ID app se reconoce por el nombre: si ya hay alguien que se llama igual, se actualiza esa persona.',
     ],
   },
@@ -619,20 +621,65 @@ function hotelDeCelda(ctx, c, { bcn = false } = {}) {
   return { id, cod };
 }
 
+/** «A», «A y B», «A, B y C» */
+const enLista = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs[0] || '');
+
+/** Puestos abiertos de una persona (con los cambios de esta carga), uno por hotel. */
+function hotelesAbiertos(ctx, pid) {
+  return [...new Set(ctx.asignacionesDe(pid).filter((a) => !a.data.hasta).map((a) => a.data.hotelId))];
+}
+
+// Personas: una fila por persona y hotel. La misma persona en varias filas (mismo ID app o nombre) con hoteles
+// distintos son varios puestos a la vez (un cluster, o un departamento en otro hotel).
+//  · Una fila y como mucho un hotel: como siempre. Otro hotel u otro puesto cierra el anterior y abre el nuevo.
+//  · Si no (varias filas, o ya está en varios hoteles): cada fila toca solo el puesto de su hotel; un hotel
+//    nuevo se suma sin cerrar nada, y «Fecha de salida» cierra solo el de esa fila. Para sumarle un hotel
+//    tienen que estar también las filas de todos los hoteles en los que está; si no, no se sabe si es un
+//    cambio o uno más, y se rechaza. Así nunca se cierra un puesto que no tocaba.
 function cargarPersonas(h, cab, ctx, res) {
   const filas = filasDatos(h, cab, HOJAS.personas.columnas).map((r) => {
     const idApp = texto(r.c.id);
     const nombre = texto(r.c.nombre);
+    let x;
     if (idApp) {
       const ok = ctx.tipoDe(idApp) === 'persona';
-      return { r, idApp, nombre, pid: ok ? idApp : null, error: ok ? '' : `No hay nadie con el ID app «${idApp}». Si es una persona nueva, deja esa columna vacía.` };
+      x = { r, idApp, nombre, pid: ok ? idApp : null, error: ok ? '' : `No hay nadie con el ID app «${idApp}». Si es una persona nueva, deja esa columna vacía.` };
+    } else if (!nombre) x = { r, nombre, error: 'Falta el nombre.' };
+    else {
+      const ids = ctx.personasLlamadas(nombre);
+      x = ids.length > 1 ? { r, nombre, error: `Hay ${ids.length} personas que se llaman «${nombre}»: pon su ID app (sale en la plantilla con tus datos).` } : { r, nombre, pid: ids[0] || null, error: '' };
     }
-    if (!nombre) return { r, nombre, error: 'Falta el nombre.' };
-    const ids = ctx.personasLlamadas(nombre);
-    if (ids.length > 1) return { r, nombre, error: `Hay ${ids.length} personas que se llaman «${nombre}»: pon su ID app (sale en la plantilla con tus datos).` };
-    return { r, nombre, pid: ids[0] || null, error: '' };
+    x.hid = null;
+    if (!x.error && codigo(r.c.hotel)) {
+      const hh = hotelDeCelda(ctx, r.c.hotel);
+      if (hh.error) x.error = hh.error;
+      else x.hid = hh.id;
+    }
+    x.clave = x.pid || `nueva:${norm(x.nombre)}`;
+    return x;
   });
-  const rep = repetidas(filas, (x) => (x.error ? null : x.pid || `nueva:${norm(x.nombre)}`));
+  const rep = repetidas(filas, (x) => (x.error ? null : `${x.clave}|${x.hid || ''}`));
+
+  // Por persona: sus filas con hotel, los hoteles en los que está antes de cargar y si va «por hoteles».
+  const grupos = new Map();
+  filas.forEach((x) => !x.error && !rep.has(x) && x.hid && grupos.set(x.clave, [...(grupos.get(x.clave) || []), x]));
+  const porHoteles = new Set();
+  const bloqueo = new Map();
+  const nombreHotel = (id) => ctx.ver(id)?.nombre || 'un hotel borrado';
+  const nombresHoteles = (ids) => enLista(ids.map(nombreHotel).sort((a, b) => a.localeCompare(b, 'es')));
+  grupos.forEach((xs, k) => {
+    const pid = xs[0].pid;
+    const cur = pid ? hotelesAbiertos(ctx, pid) : [];
+    if (xs.length < 2 && cur.length < 2) return;
+    porHoteles.add(k);
+    const enFilas = new Set(xs.map((x) => x.hid));
+    const faltan = cur.filter((hid) => !enFilas.has(hid));
+    if (faltan.length && xs.some((x) => !cur.includes(x.hid))) {
+      bloqueo.set(k, `Está en ${nombresHoteles(cur)}: para sumarle otro hotel, pon también una fila por cada hotel en el que está (con «Fecha de salida» en el que deje).`);
+    }
+  });
+  const nuevas = new Map(); // persona nueva con varias filas: la crea la primera
+
   for (const x of filas) {
     const { r } = x;
     const et = x.nombre || (x.pid && ctx.ver(x.pid)?.nombre) || 'Persona';
@@ -642,18 +689,14 @@ function cargarPersonas(h, cab, ctx, res) {
       continue;
     }
     if (rep.has(x)) {
-      no(rep.get(x));
+      no(rep.get(x).replace('Repetida en el archivo', 'Misma persona y mismo hotel repetidos en el archivo'));
       continue;
     }
-    let hid = null;
-    if (codigo(r.c.hotel)) {
-      const hh = hotelDeCelda(ctx, r.c.hotel);
-      if (hh.error) {
-        no(hh.error);
-        continue;
-      }
-      hid = hh.id;
+    if (bloqueo.has(x.clave)) {
+      no(bloqueo.get(x.clave));
+      continue;
     }
+    const hid = x.hid;
     const puesto = texto(r.c.puesto);
     const dep = texto(r.c.departamento);
     const contacto = texto(r.c.contacto);
@@ -681,7 +724,11 @@ function cargarPersonas(h, cab, ctx, res) {
         no('Falta el puesto para darla de alta.');
         continue;
       }
-      const pid = ctx.poner('persona', newId('per'), { nombre: x.nombre, contacto, contexto: '' });
+      let pid = nuevas.get(x.clave);
+      if (!pid) {
+        pid = ctx.poner('persona', newId('per'), { nombre: x.nombre, contacto, contexto: '' });
+        nuevas.set(x.clave, pid);
+      } else if (contacto && contacto !== (ctx.ver(pid).contacto || '')) ctx.poner('persona', pid, { ...ctx.ver(pid), contacto });
       ctx.poner('asignacion', newId('asg'), { personaId: pid, hotelId: hid, puesto, departamento: dep, desde: desde || (salida ? '' : ctx.hoy), hasta: salida || '' });
       anotar(res, r.n, et, 'nuevo');
       continue;
@@ -693,39 +740,72 @@ function cargarPersonas(h, cab, ctx, res) {
     if (x.idApp && x.nombre && x.nombre !== prevP.nombre) dP.nombre = x.nombre;
     if (contacto && contacto !== (prevP.contacto || '')) dP.contacto = contacto;
     const asgs = ctx.asignacionesDe(pid);
-    const cur = asgs.find((a) => !a.data.hasta) || null;
-    const ref = cur || asgs[0] || null;
     const etapas = []; // [{ id | null, data }]
-    const cambia = !!(hid || puesto) && (!ref || (hid && hid !== ref.data.hotelId) || (puesto && norm(puesto) !== norm(ref.data.puesto)));
     let problema = '';
-    if (cambia && cur) {
-      const d = desde || ctx.hoy;
-      if (cur.data.desde && d < cur.data.desde) problema = `«Desde» (${fmtFecha(d)}) es anterior al inicio de su puesto actual (${fmtFecha(cur.data.desde)}).`;
-      else if (salida && salida < d) problema = 'La fecha de salida es anterior al inicio del puesto nuevo.';
-      else {
-        const mismoHotel = !hid || hid === cur.data.hotelId;
-        etapas.push({ id: cur.id, data: { ...cur.data, hasta: d } });
-        etapas.push({ id: null, data: { personaId: pid, hotelId: hid || cur.data.hotelId, puesto: puesto || cur.data.puesto, departamento: dep || (mismoHotel ? cur.data.departamento || '' : ''), desde: d, hasta: salida || '' } });
+    let avisos = [];
+
+    if (porHoteles.has(x.clave) || (!hid && hotelesAbiertos(ctx, pid).length > 1)) {
+      // Varios hoteles: la fila toca solo el puesto de su hotel.
+      const abiertas = asgs.filter((a) => !a.data.hasta && a.data.hotelId === hid);
+      const cur = abiertas[0] || null;
+      if (!hid) {
+        if (puesto || dep || desde || salida) problema = `Está en ${nombresHoteles(hotelesAbiertos(ctx, pid))}: pon el código del hotel para saber qué puesto cambia.`;
+      } else if (!cur) {
+        const ref = asgs.find((a) => !a.data.hasta) || asgs[0] || null;
+        etapas.push({ id: null, data: { personaId: pid, hotelId: hid, puesto: puesto || ref?.data.puesto || '', departamento: dep, desde: desde || (salida ? '' : ctx.hoy), hasta: salida || '' } });
+      } else if (puesto && norm(puesto) !== norm(cur.data.puesto)) {
+        const d = desde || ctx.hoy;
+        if (cur.data.desde && d < cur.data.desde) problema = `«Desde» (${fmtFecha(d)}) es anterior al inicio de su puesto en ${nombreHotel(hid)} (${fmtFecha(cur.data.desde)}).`;
+        else if (salida && salida < d) problema = 'La fecha de salida es anterior al inicio del puesto nuevo.';
+        else {
+          abiertas.forEach((a) => etapas.push({ id: a.id, data: { ...a.data, hasta: d } }));
+          etapas.push({ id: null, data: { personaId: pid, hotelId: hid, puesto, departamento: dep || cur.data.departamento || '', desde: d, hasta: salida || '' } });
+        }
+      } else {
+        const d = { ...cur.data };
+        if (dep && dep !== (d.departamento || '')) d.departamento = dep;
+        if (desde && desde !== d.desde) d.desde = desde;
+        if (salida && salida !== d.hasta) d.hasta = salida;
+        if (d.hasta && d.desde && d.hasta < d.desde) problema = 'La fecha de salida es anterior a «Desde».';
+        else {
+          if (!igual(d, cur.data)) etapas.push({ id: cur.id, data: d });
+          if (salida) abiertas.slice(1).forEach((a) => etapas.push({ id: a.id, data: { ...a.data, hasta: salida } }));
+        }
       }
-    } else if (cambia) {
-      const hotel = hid || ref?.data.hotelId;
-      const d = desde || (salida ? '' : ctx.hoy);
-      if (!hotel) problema = 'Falta el código del hotel.';
-      else if (ref?.data.hasta && d && d < ref.data.hasta) problema = `«Desde» (${fmtFecha(d)}) es anterior a su última salida (${fmtFecha(ref.data.hasta)}).`;
-      else etapas.push({ id: null, data: { personaId: pid, hotelId: hotel, puesto: puesto || ref?.data.puesto || '', departamento: dep, desde: d, hasta: salida || '' } });
-    } else if (ref) {
-      const d = { ...ref.data };
-      if (dep && dep !== (d.departamento || '')) d.departamento = dep;
-      if (desde && desde !== d.desde) d.desde = desde;
-      if (salida && salida !== d.hasta) d.hasta = salida;
-      if (d.hasta && d.desde && d.hasta < d.desde) problema = 'La fecha de salida es anterior a «Desde».';
-      else if (!igual(d, ref.data)) etapas.push({ id: ref.id, data: d });
+    } else {
+      // Un solo hotel: como siempre.
+      const cur = asgs.find((a) => !a.data.hasta) || null;
+      const ref = cur || asgs[0] || null;
+      const cambia = !!(hid || puesto) && (!ref || (hid && hid !== ref.data.hotelId) || (puesto && norm(puesto) !== norm(ref.data.puesto)));
+      if (cambia && cur) {
+        const d = desde || ctx.hoy;
+        if (cur.data.desde && d < cur.data.desde) problema = `«Desde» (${fmtFecha(d)}) es anterior al inicio de su puesto actual (${fmtFecha(cur.data.desde)}).`;
+        else if (salida && salida < d) problema = 'La fecha de salida es anterior al inicio del puesto nuevo.';
+        else {
+          const mismoHotel = !hid || hid === cur.data.hotelId;
+          etapas.push({ id: cur.id, data: { ...cur.data, hasta: d } });
+          etapas.push({ id: null, data: { personaId: pid, hotelId: hid || cur.data.hotelId, puesto: puesto || cur.data.puesto, departamento: dep || (mismoHotel ? cur.data.departamento || '' : ''), desde: d, hasta: salida || '' } });
+        }
+      } else if (cambia) {
+        const hotel = hid || ref?.data.hotelId;
+        const d = desde || (salida ? '' : ctx.hoy);
+        if (!hotel) problema = 'Falta el código del hotel.';
+        else if (ref?.data.hasta && d && d < ref.data.hasta) problema = `«Desde» (${fmtFecha(d)}) es anterior a su última salida (${fmtFecha(ref.data.hasta)}).`;
+        else etapas.push({ id: null, data: { personaId: pid, hotelId: hotel, puesto: puesto || ref?.data.puesto || '', departamento: dep, desde: d, hasta: salida || '' } });
+      } else if (ref) {
+        const d = { ...ref.data };
+        if (dep && dep !== (d.departamento || '')) d.departamento = dep;
+        if (desde && desde !== d.desde) d.desde = desde;
+        if (salida && salida !== d.hasta) d.hasta = salida;
+        if (d.hasta && d.desde && d.hasta < d.desde) problema = 'La fecha de salida es anterior a «Desde».';
+        else if (!igual(d, ref.data)) etapas.push({ id: ref.id, data: d });
+      }
+      if (!ref && !cambia && (desde || salida || dep)) avisos = ['Sin hotel ni puesto no se pueden apuntar «Desde», el departamento ni la salida.'];
     }
     if (problema) {
       no(problema);
       continue;
     }
-    const avisos = !ref && !cambia && (desde || salida || dep) ? ['Sin hotel ni puesto no se pueden apuntar «Desde», el departamento ni la salida.'] : [];
     const cambioPersona = !igual(dP, prevP);
     if (cambioPersona) ctx.poner('persona', pid, dP);
     etapas.forEach((e) => ctx.poner('asignacion', e.id || newId('asg'), e.data));
@@ -1062,11 +1142,15 @@ function filasDe(k) {
       return list('persona')
         .sort((a, b) => a.data.nombre.localeCompare(b.data.nombre, 'es', { sensitivity: 'base' }))
         .map((p) => {
-          const cur = asignacionActual(p.id);
-          const ref = cur || asignacionesDe(p.id)[0] || null;
-          const h = ref ? get(ref.data.hotelId) : null;
-          return [p.id, p.data.nombre, h ? numCodigo(h.data.codigo) : '', h?.data.nombre || '', ref?.data.puesto || '', ref?.data.departamento || '', fechaCelda(ref?.data.desde), p.data.contacto || '', fechaCelda(ref && !cur ? ref.data.hasta : '')];
-        });
+          // Una fila por cada hotel en el que está; si no está en ninguno, la de su último puesto.
+          const curs = asignacionesActuales(p.id);
+          const refs = curs.length ? curs : [asignacionesDe(p.id)[0] || null];
+          return refs.map((ref) => {
+            const h = ref ? get(ref.data.hotelId) : null;
+            return [p.id, p.data.nombre, h ? numCodigo(h.data.codigo) : '', h?.data.nombre || '', ref?.data.puesto || '', ref?.data.departamento || '', fechaCelda(ref?.data.desde), p.data.contacto || '', fechaCelda(ref && !curs.length ? ref.data.hasta : '')];
+          });
+        })
+        .flat();
     case 'catalogo':
       return catalogo().map((i) => [i.code, i.nombre, i.unidad, siNoTxt(i.visible), i.acumula === 'ratio' ? 'Se recalcula' : ACUMULA[i.acumula], MEJOR[i.mejor] ?? 'Da igual', i.objetivo ?? null, i.def || '']);
     case 'indicadores': {

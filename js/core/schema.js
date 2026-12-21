@@ -52,9 +52,13 @@ export const TIPOS_INTERACCION = ['Visita', 'Reunión', 'One-to-one', 'Llamada',
 export const TIPO_VISITA = 'Visita';
 export const UMBRAL_VISITA = 15;
 export const UMBRAL_CONTACTO = 90;
-export const UMBRAL_CONTACTO_DIRECCION = 30; // director/a del hotel
+export const UMBRAL_CONTACTO_DIRECCION = 30; // director/a del hotel (o de un cluster de hoteles)
 
-/** ¿El puesto es la dirección del hotel? Director/a, director/a de hotel o general, hotel manager o general manager. */
+/**
+ * ¿El puesto es la dirección del hotel? Director/a, director/a de hotel o general, hotel manager, general manager
+ * y, para quien dirige varios hoteles, director/a de cluster o cluster general manager. Un cluster de un
+ * departamento («Cluster HR manager», «Cluster revenue manager»…) no es la dirección.
+ */
 export function esDireccionHotel(puesto) {
   const p = String(puesto || '')
     .normalize('NFD')
@@ -62,7 +66,7 @@ export function esDireccionHotel(puesto) {
     .toLowerCase()
     .replace(/[.\s]+/g, ' ')
     .trim();
-  return /^director(a|\/a)?( (de|del) hotel| general( (de|del) hotel)?)?$/.test(p) || /^(hotel|general) manager$/.test(p);
+  return /^director(a|\/a)?( (de|del) (hotel|cluster)| general( (de|del) hotel)?)?$/.test(p) || /^(hotel|general|cluster general) manager$/.test(p);
 }
 
 // Indicadores de RR. HH. Siempre mensuales: el dato puede ser provisional

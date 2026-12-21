@@ -1,7 +1,7 @@
 // Piezas compartidas por las vistas: avatares, filas de tareas, responsables y selector de hotel.
 
 import { get, save, getMeta } from '../core/store.js';
-import { hoteles, personasDe, nombreResponsable, hotelDeTarea, gruposPendientes, asignacionActual } from '../core/consultas.js';
+import { hoteles, personasDe, nombreResponsable, hotelDeTarea, gruposPendientes, asignacionActual, asignacionesActuales } from '../core/consultas.js';
 import { esc, icon, iniciales, fmtFecha, hoyISO, dialog, autosaveStatus, toast } from '../ui.js';
 import { botonBorrar, borrarTarea } from './borrar.js';
 
@@ -20,10 +20,9 @@ export function avatar(nombre, cls = '') {
 /** «hoy» · «ayer» · «hace 12 días» */
 export const hace = (dias) => (dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`);
 
-/** Fila del radar de personas: quién es, su puesto (y su hotel) y cuánto hace del último contacto. */
+/** Fila del radar de personas: quién es, su puesto (y sus hoteles) y cuánto hace del último contacto. */
 export function filaRadar({ persona: p, dias, fuera }, { conHotel = false } = {}) {
-  const a = asignacionActual(p.id);
-  const linea = [a?.data.puesto, conHotel ? get(a?.data.hotelId)?.data.nombre : null].filter(Boolean).join(' · ');
+  const linea = conHotel ? lineaPuestos(p.id) : puestoDe(p.id, null, { departamento: false });
   const cuando = dias == null ? 'nunca' : hace(dias);
   return `<button class="rad-row" data-per="${esc(p.id)}" aria-label="${esc(p.data.nombre)}. Último contacto: ${esc(cuando)}">
     ${avatar(p.data.nombre)}
@@ -32,10 +31,33 @@ export function filaRadar({ persona: p, dias, fuera }, { conHotel = false } = {}
   </button>`;
 }
 
-/** «Recepción · Jefa de recepción» a partir de la asignación actual. */
-export function puestoDe(personaId) {
-  const a = asignacionActual(personaId);
-  return a ? [a.data.puesto, a.data.departamento].filter(Boolean).join(' · ') : '';
+const unicos = (xs) => [...new Map(xs.filter(Boolean).map((x) => [x.toLowerCase(), x])).values()];
+
+/**
+ * «Jefa de recepción · Recepción»: su puesto en ese hotel o, sin hotel, el de ahora. Con varios hoteles y
+ * puestos distintos, los puestos separados por « / ».
+ */
+export function puestoDe(personaId, hotelId = null, { departamento = true } = {}) {
+  const uno = (a) => [a.data.puesto, departamento ? a.data.departamento : ''].filter(Boolean).join(' · ');
+  if (hotelId) {
+    const a = asignacionActual(personaId, hotelId);
+    return a ? uno(a) : '';
+  }
+  const xs = asignacionesActuales(personaId);
+  return xs.length > 1 ? unicos(xs.map((a) => a.data.puesto)).join(' / ') : xs[0] ? uno(xs[0]) : '';
+}
+
+/**
+ * Puesto y hoteles en una línea, para las listas con «Todos»: «Cluster manager · Hotel Alfa, Hotel Beta»;
+ * con puestos distintos, «Jefa de RR. HH. · Hotel Alfa / Jefa de formación · Hotel Beta».
+ */
+export function lineaPuestos(personaId) {
+  const xs = asignacionesActuales(personaId);
+  if (!xs.length) return 'Sin hotel';
+  const hotel = (a) => get(a.data.hotelId)?.data.nombre || 'Hotel eliminado';
+  const puestos = unicos(xs.map((a) => a.data.puesto));
+  if (puestos.length <= 1) return [puestos[0], xs.map(hotel).join(', ')].filter(Boolean).join(' · ');
+  return xs.map((a) => [a.data.puesto, hotel(a)].filter(Boolean).join(' · ')).join(' / ');
 }
 
 export function opcionesHotel(selId, { vacia = null } = {}) {
