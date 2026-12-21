@@ -3,8 +3,9 @@
 //  · El botón grande dice dónde estás: la foto y el nombre del hotel, la última visita y quién lo dirige
 //    (con «Todos», cuántos hoteles llevan más de 15 días sin visita). Al tocarlo se abre la lista.
 //  · La lista: «Todos» y los hoteles (primero los foco y después los que más días llevan sin visita), con su
-//    foto y sus días sin visita; desde cada uno se abre su ficha. En el móvil sube desde abajo; en el
-//    ordenador se despliega debajo del botón.
+//    foto, a cuánto está cada uno y sus días sin visita; desde cada uno se abre su ficha (lápiz). En el móvil
+//    sube desde abajo; en el ordenador se despliega debajo del botón. Al abrirla se actualiza la distancia
+//    (sin pedir permiso); si no se sabe dónde estás, ofrece mirarlo.
 //  · A la derecha: «Cómo llegar» con un hotel que tiene ubicación; con «Todos», la ubicación (elegir el
 //    hotel en el que estás).
 //  · Selector y pestañas se quedan fijos al bajar.
@@ -14,8 +15,9 @@
 import { UMBRAL_VISITA } from '../core/schema.js';
 import { hotelesPorVisita, ultimaVisita, direccionDe, hoteles } from '../core/consultas.js';
 import { RADIO_AQUI } from '../core/ubicacion.js';
-import { hotelActual, elegirHotel, localizar, cercania, hayUbicaciones, estadoUbicacion } from '../contexto.js';
-import { esc, icon, dialog, plural } from '../ui.js';
+import { subscribe } from '../core/store.js';
+import { hotelActual, elegirHotel, localizar, cercania, distanciaA, hayUbicaciones, estadoUbicacion } from '../contexto.js';
+import { esc, icon, dialog, plural, vivo, fmtDistancia } from '../ui.js';
 import { hace } from './comun.js';
 import { fotoHotel } from './identidad.js';
 import { openNuevoHotel, openFichaHotel } from './hoteles.js';
@@ -108,19 +110,55 @@ export function renderVacia(el) {
 
 // ── Lista para elegir hotel ─────────────────────────────────────────────────
 
-export function openElegirHotel() {
+/** A cuánto está el hotel: «Estás aquí», «a 850 m», «a 3,4 km» o, si el hotel no tiene ubicación, «Sin ubicación». */
+function distancia(h, conPos, estoy) {
+  if (!conPos) return '';
+  const d = distanciaA(h);
+  if (d == null) return '<span class="eh-dist nada">Sin ubicación</span>';
+  return estoy.has(h.id)
+    ? `<span class="eh-dist aqui">${icon('pin', 13)}Estás aquí</span>`
+    : `<span class="eh-dist">${icon('pin', 13)}a ${esc(fmtDistancia(d))}</span>`;
+}
+
+/** Sin saber dónde estás (y con algún hotel con ubicación): ofrece mirarlo para ver las distancias. */
+function avisoDistancias(conPos) {
+  if (conPos || !hayUbicaciones()) return '';
+  const { buscando, permiso } = estadoUbicacion();
+  if (buscando) return `<p class="eh-aviso">${icon('locate', 16)}Buscando dónde estás…</p>`;
+  if (permiso === 'unsupported') return '';
+  return `<button class="eh-aviso" data-eh-dist>${icon('locate', 16)}Ver a cuánto está cada hotel</button>`;
+}
+
+function pintarLista(el) {
   const actual = hotelActual()?.id || '';
   const estoy = aqui();
+  const conPos = cercania().length > 0;
   const hs = hotelesPorVisita();
   const nTarde = hs.filter((x) => tarde(x.dias)).length;
   const fila = ({ hotel: h, dias }) => `<div class="eh-fila${h.id === actual ? ' on' : ''}">
       <button class="eh-row" data-ctx="${esc(h.id)}" aria-pressed="${h.id === actual}">
         ${fotoHotel(h, 'eh-foto')}
-        <span class="eh-main"><span class="nm">${esc(h.data.nombre)}</span>${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}</span>
-        <span class="visita${tarde(dias) ? ' late' : ''}">${estoy.has(h.id) ? `${icon('pin', 13)}Aquí · ` : ''}${esc(textoVisita(dias))}</span>
+        <span class="eh-main">
+          <span class="eh-l1"><span class="nm">${esc(h.data.nombre)}</span>${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}</span>
+          ${distancia(h, conPos, estoy)}
+        </span>
+        <span class="visita${tarde(dias) ? ' late' : ''}">${esc(textoVisita(dias))}</span>
       </button>
       <button class="icon-btn eh-ficha" data-ficha="${esc(h.id)}" aria-label="Ficha de ${esc(h.data.nombre)}" title="Ficha">${icon('edit', 18)}</button>
     </div>`;
+  el.innerHTML = `${avisoDistancias(conPos)}
+      <div class="eh-fila${actual ? '' : ' on'}">
+        <button class="eh-row todos" data-ctx="" aria-pressed="${!actual}">
+          <span class="eh-ico">${icon('grid', 20)}</span>
+          <span class="eh-main"><span class="eh-l1"><span class="nm">Todos los hoteles</span></span></span>
+          ${nTarde ? `<span class="visita late">${nTarde} con más de ${UMBRAL_VISITA} días</span>` : ''}
+        </button>
+      </div>
+      ${hs.map(fila).join('')}
+      <button class="btn ghost sm" data-hotel-nuevo>${icon('plus', 16)}Añadir hotel</button>`;
+}
+
+export function openElegirHotel() {
   const d = dialog(
     'dlg-elegir',
     `<div class="dlg-head">
@@ -128,20 +166,16 @@ export function openElegirHotel() {
       ${botonUbicacion('data-eh-loc', 'icon-btn zona-loc')}
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
-    <div class="dlg-body eh-lista">
-      <div class="eh-fila${actual ? '' : ' on'}">
-        <button class="eh-row todos" data-ctx="" aria-pressed="${!actual}">
-          <span class="eh-ico">${icon('grid', 20)}</span>
-          <span class="eh-main"><span class="nm">Todos los hoteles</span></span>
-          ${nTarde ? `<span class="visita late">${nTarde} con más de ${UMBRAL_VISITA} días</span>` : ''}
-        </button>
-      </div>
-      ${hs.map(fila).join('')}
-      <button class="btn ghost sm" data-hotel-nuevo>${icon('plus', 16)}Añadir hotel</button>
-    </div>`,
+    <div class="dlg-body eh-lista"></div>`,
   );
   d.classList.add('elegir');
+  const lista = d.querySelector('.eh-lista');
+  pintarLista(lista);
+  const parar = vivo(lista, pintarLista, subscribe);
+  d.addEventListener('close', parar);
   colocar(d);
+  // Distancias al día: con permiso ya dado, mira dónde estás sin preguntar (aprovecha la del último minuto).
+  if (estadoUbicacion().permiso === 'granted') localizar();
   d.addEventListener('click', (e) => {
     const t = e.target;
     const c = t.closest('[data-ctx]');
@@ -158,6 +192,8 @@ export function openElegirHotel() {
     } else if (t.closest('[data-eh-loc]')) {
       d.close();
       localizar({ pedir: true, forzar: true });
+    } else if (t.closest('[data-eh-dist]')) {
+      localizar({ pedir: true }); // la lista sigue abierta y se repinta con las distancias
     }
   });
 }

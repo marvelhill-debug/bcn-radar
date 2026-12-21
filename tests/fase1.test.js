@@ -158,8 +158,12 @@ const legible = (page) =>
   await localizar(page);
   await page.waitForTimeout(200);
   ok((await elegido(page)) === 'Todos', 'Cerca de un hotel (a unos 900 m) pero no en él: sigue «Todos»');
-  const fila900 = await enLista(page, () => page.textContent('#dlg-elegir [data-ctx="hot_101"]'));
-  ok(fila900.includes('Sin visitas') && !fila900.includes('Aquí'), 'A 900 m, la fila del hotel no dice «Aquí»');
+  const filas900 = await enLista(page, () =>
+    page.$$eval('#dlg-elegir .eh-row[data-ctx]:not(.todos)', (xs) => Object.fromEntries(xs.map((x) => [x.dataset.ctx, x.querySelector('.eh-dist')?.textContent.trim() ?? ''])))
+  );
+  ok(/^a \d{3} m$/.test(filas900.hot_101), `A 900 m, la fila del hotel dice a cuánto está, no «Estás aquí» («${filas900.hot_101}»)`);
+  ok(/^a \d+(,\d)? km$/.test(filas900.hot_202), `Y la de otro hotel, en km («${filas900.hot_202}»)`);
+  ok(filas900.hot_303 === 'Sin ubicación', 'Un hotel sin ubicación guardada lo dice');
   ok((await page.locator('#zona [data-zona-loc]').count()) === 1, 'Con «Todos», el botón de ubicación sale al lado del selector');
   await ctx.setGeolocation(ALFA);
   await page.click('[data-zona-loc]');
@@ -329,7 +333,8 @@ const legible = (page) =>
   await esperarElegido(page, 'Todos');
   await page.click('#zona .sel-btn');
   await page.waitForSelector('#dlg-elegir[open]');
-  ok((await page.textContent('#dlg-elegir [data-ctx="hot_101"]')).includes('Aquí'), 'Lista: el hotel en el que estás dice «Aquí»');
+  ok((await page.textContent('#dlg-elegir [data-ctx="hot_101"] .eh-dist.aqui')).trim() === 'Estás aquí', 'Lista: el hotel en el que estás dice «Estás aquí»');
+  ok((await page.locator('#dlg-elegir [data-eh-dist]').count()) === 0, 'Sabiendo dónde estás, no ofrece mirarlo');
   await shot(page, 'escritorio-claro-hoteles');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#dlg-elegir', { state: 'detached' });
@@ -424,6 +429,16 @@ const legible = (page) =>
   await pp.reload();
   await pp.waitForSelector('[data-zona-loc]');
   ok((await elegido(pp)) === 'Todos', 'Sin permiso de ubicación: no lo pide al abrir y muestra «Todos»');
+  await pp.click('#zona .sel-btn');
+  await pp.waitForSelector('#dlg-elegir[open]');
+  ok((await pp.locator('#dlg-elegir .eh-dist').count()) === 0 && (await pp.isVisible('#dlg-elegir [data-eh-dist]')), 'Sin saber dónde estás: la lista ofrece «Ver a cuánto está cada hotel»');
+  await np.grantPermissions(['geolocation']);
+  await np.setGeolocation(LEJOS);
+  await pp.click('#dlg-elegir [data-eh-dist]');
+  await pp.waitForSelector('#dlg-elegir .eh-dist');
+  const lejos = await pp.$$eval('#dlg-elegir .eh-dist', (xs) => xs.map((x) => x.textContent.trim()));
+  ok(lejos.length === 3 && lejos.filter((t) => /^a \d+ km$/.test(t)).length === 2 && lejos.includes('Sin ubicación'), `Al tocarlo, la lista sigue abierta con la distancia de cada hotel (${lejos.join(', ')})`);
+  ok((await pp.locator('#dlg-elegir [data-eh-dist]').count()) === 0, 'Y el aviso desaparece');
   await np.close();
 
   ok(errors.length === 0, `Sin errores en consola ${errors.join(' | ')}`);

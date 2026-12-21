@@ -4,7 +4,7 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 3 · selector de hotel y borrar** (v0.7.0): el hotel se elige arriba, tres pestañas, borrar con
+> Estado: **fase 3 · selector de hotel y borrar** (v0.7.1): el hotel se elige arriba, tres pestañas, borrar con
 > «Deshacer» y «Empezar de cero». Ver el plan más abajo.
 
 ## Probarla en local
@@ -57,7 +57,8 @@ después de guardar todo lo pendiente.
   (con un punto mostaza si alguno se pasa). A la derecha, **Cómo llegar** (si el hotel tiene ubicación) o, con
   Todos, el botón de ubicación.
 - **Al tocarlo se abre la lista** (en el móvil sube desde abajo; en el ordenador se despliega debajo):
-  **Todos** y tus hoteles, primero los foco y luego los que llevan **más días sin visita**, con su foto y los días.
+  **Todos** y tus hoteles, primero los foco y luego los que llevan **más días sin visita**, con su foto, **a cuánto
+  está** cada uno («Estás aquí», «a 850 m», «a 3,4 km» o «Sin ubicación») y los días.
   El **lápiz** de cada fila abre la **ficha** del hotel (datos, contexto, foto, logo, ubicación y borrar).
   Abajo, **Añadir hotel**.
 - Debajo, las tres pestañas: **Personas** (la app abre aquí), **Interacciones** e **Indicadores**. Todo se filtra
@@ -149,7 +150,9 @@ y el contador de la pestaña. Con **Todos** se ve todo.
 
 - **Automático:** si el hotel tiene su ubicación guardada y has dado permiso de ubicación, al abrir la app
   (y al volver a ella tras unos minutos) se elige el hotel en el que estás, **solo si estás a menos de 250 m**.
-  Si no estás en ninguno: **Todos**. El selector y la lista lo dicen («Estás aquí», «Aquí»).
+  Si no estás en ninguno: **Todos**. El selector y la lista lo dicen («Estás aquí»).
+- **A cuánto está cada hotel:** en la lista. Al abrirla, con el permiso ya dado, mira dónde estás sin preguntar.
+  Si no lo sabe, arriba de la lista sale **Ver a cuánto está cada hotel** (ahí sí pide permiso la primera vez).
 - **Manual:** elige otro hotel (o **Todos**) en la lista cuando quieras. Se respeta hasta que llegues a un hotel
   distinto. El botón de ubicación (al lado del selector con Todos, o arriba en la lista) vuelve al modo automático.
 - **Guardar la ubicación de un hotel:** ficha del hotel → «Estoy aquí: guardar esta ubicación»
@@ -295,7 +298,8 @@ node tests/borrar.test.js
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
 la persistencia tras recargar, las reglas de versiones, el funcionamiento sin conexión, la sincronización
 entre pestañas, la caché completa, la versión, el móvil sin desbordamiento y el texto mínimo de 13 px.
-La fase 1 simula ubicaciones (en el hotel, cerca, en otro hotel y lejos) y recorre personas con cambio de hotel,
+La fase 1 simula ubicaciones (en el hotel, cerca, en otro hotel y lejos), la distancia de cada hotel en la lista
+(y el aviso para verla sin permiso) y recorre personas con cambio de hotel,
 interacciones con notas y tareas, el filtrado por hotel en todas las pestañas y el uso en móvil.
 La fase 2 simula **dos dispositivos** (PC y móvil) que se pasan archivos de verdad: alta duplicada del mismo hotel,
 cambios en paralelo que se combinan solos, conflictos resueltos campo a campo, borrados que viajan, importación
