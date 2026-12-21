@@ -136,6 +136,7 @@ export function renderIndicadores(el) {
         I.modo() === 'acum' ? `acumulado de ene a ${esc(I.nombreMes(p))}` : 'dato del mes'
       }</span></div>
     ${filtros}
+    ${h ? barraIndicadores(h, p) : ''}
     ${sinBcn ? '<p class="hint aviso-bcn">Falta el total de Barcelona de este mes. Se carga en el Excel como un hotel más, con el código BCN.</p>' : ''}
     ${
       h
@@ -148,10 +149,11 @@ export function renderIndicadores(el) {
     ${inds.length ? '' : '<p class="hint">No hay ningún indicador visible. Márcalos en el catálogo o elige «Todos».</p>'}`;
 
   pintarGraficos(el);
-  irAlIndicador(el);
 
   el.onclick = (e) => {
     if (e.target.closest('[data-catalogo]')) return openCatalogo();
+    const ir = e.target.closest('[data-ind-ir]');
+    if (ir) return irAlIndicador(el, ir.dataset.indIr);
     const mes = e.target.closest('[data-mes]');
     if (mes) return I.setVista({ periodo: I.mover(p, Number(mes.dataset.mes)) });
     const info = e.target.closest('[data-ind-info]');
@@ -225,38 +227,26 @@ function tarjetaHotel(i, h, p) {
   </article>`;
 }
 
-/** Al llegar desde una tesela de la ficha, se baja hasta ese indicador. */
-function irAlIndicador(el) {
-  let code = null;
-  try {
-    code = sessionStorage.getItem('bcn-ind-ir');
-    sessionStorage.removeItem('bcn-ind-ir');
-  } catch {}
-  if (!code) return;
-  const card = el.querySelector(`[data-ind="${CSS.escape(code)}"]`);
+/** Desde la barrita: baja hasta ese indicador y lo resalta un momento. */
+function irAlIndicador(el, code) {
+  const card = el.querySelector(`.ind-card[data-ind="${CSS.escape(code)}"]`);
   if (!card) return;
-  requestAnimationFrame(() => {
-    card.scrollIntoView({ block: 'start' });
-    card.classList.add('destello');
-  });
+  card.classList.remove('destello');
+  card.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  requestAnimationFrame(() => card.classList.add('destello'));
 }
 
-// ── Barrita de la ficha del hotel ───────────────────────────────────────────
+// ── Barrita del hotel (arriba de la pestaña, con un hotel elegido) ──────────
 
-export function barraIndicadores(h) {
-  const p = I.periodoActual();
-  if (!p) {
-    return `<section class="card ind-barra vacia"><span>${icon('chart', 18)}</span><p class="hint">Los indicadores del hotel aparecerán aquí cuando cargues el primer Excel de datos.</p></section>`;
-  }
+/** Resumen de un vistazo: cada indicador visible con su valor y sus tres comparaciones. */
+function barraIndicadores(h, p) {
   const inds = I.visibles();
-  if (!inds.length) {
-    return `<section class="card ind-barra vacia"><span>${icon('chart', 18)}</span><p class="hint">No hay indicadores visibles. Márcalos en el catálogo de la pestaña Indicadores.</p></section>`;
-  }
+  if (!inds.length) return '';
   const cols = inds.length <= 6 ? inds.length : Math.ceil(inds.length / 2);
   const teselas = inds
     .map((i) => {
       const c = I.comparar(h.id, i.code, p);
-      return `<a class="kpi-t" href="#indicadores" data-ind-ir="${esc(i.code)}" title="${esc(i.nombre)}">
+      return `<button class="kpi-t" type="button" data-ind-ir="${esc(i.code)}" title="${esc(i.nombre)}: ir al detalle">
         <span class="lbl">${esc(i.corto || i.nombre)}</span>
         <strong>${esc(I.fmt(i.code, c.v))}</strong>
         <span class="dls">
@@ -264,35 +254,12 @@ export function barraIndicadores(h) {
           ${I.comparaConBcn(i) ? delta(i.code, c.dBcn, c.jBcn, 'BCN') : ''}
           ${c.objetivo == null ? '<span class="dl nada">—<small>obj.</small></span>' : delta(i.code, c.dObj, c.jObj, 'obj.', { objetivo: true })}
         </span>
-      </a>`;
+      </button>`;
     })
     .join('');
-  return `<section class="card ind-barra" aria-label="Indicadores del hotel">
-    <div class="sec-head">
-      <h2>Indicadores</h2>
-      <span class="sub">${esc(I.nombrePeriodo(p))}</span>
-      ${estadoPeriodo(p)}
-      ${segModo('ficha-ind-modo')}
-      <a class="link-btn" href="#indicadores">Ver detalle${icon('next', 16)}</a>
-    </div>
+  return `<section class="card ind-barra" aria-label="Resumen de ${esc(h.data.nombre)}">
     <div class="kpi-fila" style="--cols:${cols}" data-scroll="kpis">${teselas}</div>
   </section>`;
-}
-
-/** Manejadores de la barrita: el cambio mes/acumulado y recordar a qué indicador ibas. */
-export function engancharBarra(root) {
-  const barra = root.querySelector('.ind-barra');
-  if (!barra) return;
-  barra.addEventListener('change', (e) => {
-    if (e.target.matches('[data-ind-modo]')) I.setVista({ modo: e.target.value });
-  });
-  barra.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-ind-ir]');
-    if (!t) return;
-    try {
-      sessionStorage.setItem('bcn-ind-ir', t.dataset.indIr);
-    } catch {}
-  });
 }
 
 // ── Catálogo ────────────────────────────────────────────────────────────────

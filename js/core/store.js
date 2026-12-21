@@ -157,36 +157,95 @@ export async function save(type, id, data, opts = {}) {
   return rec ? persist(rec) : records.get(id);
 }
 
+/** Un registro que nunca ha salido del dispositivo se borra del todo; si no, queda la marca de borrado. */
+const sinRastro = (prev) => !prev.shared && prev.revs.length === 0;
+const marcaBorrado = (prev) => ({ ...prev, deleted: true, updatedAt: nowISO(), updatedBy: getMeta('device').id, pending: true, ...nextRev(prev) });
+
 /** Borra un registro. Si ya salió del dispositivo se marca como borrado para que el borrado viaje. */
 export async function remove(id) {
   const prev = records.get(id);
   if (!prev || prev.deleted) return;
-  if (!prev.shared && prev.revs.length === 0) {
+  if (sinRastro(prev)) {
     await write('records', (s) => s.records.delete(id));
     records.delete(id);
     emit({ id, type: prev.type });
     notifyOthers();
     return;
   }
-  await persist({ ...prev, deleted: true, updatedAt: nowISO(), updatedBy: getMeta('device').id, pending: true, ...nextRev(prev) });
+  await persist(marcaBorrado(prev));
+}
+
+/**
+ * Varios cambios de una vez, todo o nada: borra los registros de `borrar` y guarda los de `guardar`
+ * ([{ type, id, data }]). Devuelve lo necesario para deshacerlo con deshacer(), o null si no cambia nada.
+ */
+export async function cambiarVarios({ borrar = [], guardar = [] } = {}) {
+  const antes = new Map();
+  const put = [];
+  const del = [];
+  const fuera = new Set(borrar);
+  for (const g of guardar) {
+    if (fuera.has(g.id)) continue;
+    const r = preparar(g.type, g.id, g.data);
+    if (!r) continue;
+    antes.set(r.id, records.get(r.id) || null);
+    put.push(r);
+  }
+  for (const id of fuera) {
+    const prev = records.get(id);
+    if (!prev || prev.deleted) continue;
+    antes.set(id, prev);
+    if (sinRastro(prev)) del.push(id);
+    else put.push(marcaBorrado(prev));
+  }
+  if (!antes.size) return null;
+  await commit({ put, del });
+  return { antes };
+}
+
+/**
+ * Deshace lo hecho con cambiarVarios(). Si aún no ha salido del dispositivo, deja cada registro tal cual
+ * estaba; si ya se exportó (o importó) entre medias, lo devuelve como una versión nueva, para que viaje.
+ */
+export async function deshacer({ antes }) {
+  const put = [];
+  const del = [];
+  const t = nowISO();
+  for (const [id, prev] of antes) {
+    const cur = records.get(id);
+    if (!prev) {
+      if (cur && !cur.deleted) {
+        if (sinRastro(cur)) del.push(id);
+        else put.push(marcaBorrado(cur));
+      }
+    } else if (!cur || cur.pending) {
+      put.push(prev);
+    } else {
+      put.push({ ...cur, data: clone(prev.data), deleted: !!prev.deleted, updatedAt: t, updatedBy: getMeta('device').id, pending: true, ...nextRev(cur) });
+    }
+  }
+  await commit({ put, del });
 }
 
 // ── Escritura en bloque (sincronización y copias) ───────────────────────────
 
 /**
- * Escribe de una sola vez (todo o nada): registros, metadatos y, si se indica, una copia de seguridad.
+ * Escribe de una sola vez (todo o nada): registros (`put`, y `del` para quitarlos del todo), metadatos y,
+ * si se indica, una copia de seguridad.
  * `reemplazar`: borra antes todos los registros (restaurar una copia).
  */
-export async function commit({ put = [], meta: metaPut = {}, metaDel = [], backup = null, reemplazar = false } = {}) {
+export async function commit({ put = [], del = [], meta: metaPut = {}, metaDel = [], backup = null, reemplazar = false } = {}) {
   const names = ['records', 'meta', ...(backup ? ['backups'] : [])];
   await write(names, (s) => {
     if (backup) s.backups.put(backup);
     if (reemplazar) s.records.clear();
+    del.forEach((id) => s.records.delete(id));
     put.forEach((r) => s.records.put(r));
     Object.entries(metaPut).forEach(([key, value]) => s.meta.put({ key, value }));
     metaDel.forEach((key) => s.meta.delete(key));
   });
   if (reemplazar) records.clear();
+  del.forEach((id) => records.delete(id));
   put.forEach((r) => records.set(r.id, r));
   Object.entries(metaPut).forEach(([k, v]) => meta.set(k, v));
   metaDel.forEach((k) => meta.delete(k));

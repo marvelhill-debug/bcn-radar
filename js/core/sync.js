@@ -403,6 +403,22 @@ export async function restaurarCopia(id, motivo) {
   await podarCopias();
 }
 
+/**
+ * Empezar de cero: deja este dispositivo como recién instalado (sin datos y sin historial de exportar,
+ * importar ni cargas), después de guardar una copia de seguridad. Se conservan tu nombre y el del
+ * dispositivo. No es un borrado que viaje: los demás dispositivos no se tocan, y lo de allí vuelve
+ * si importas su archivo. Se deshace restaurando la copia.
+ */
+export async function empezarDeCero() {
+  await flushAll();
+  await commit({
+    reemplazar: true,
+    backup: copia('Antes de empezar de cero'),
+    metaDel: ['lastExportAt', 'lastExportFile', 'lastImportAt', 'lastImportFrom', 'importedFrom', 'importLog', 'lastExcelAt', 'pendingImport', 'importChoices', 'contexto'],
+  });
+  await podarCopias();
+}
+
 /** Una copia como archivo importable (no cambia el estado de exportación). */
 export function copiaComoArchivo(b) {
   return archivo(b.records, { kind: 'backup', exportedAt: b.createdAt });

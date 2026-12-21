@@ -178,23 +178,26 @@ export const umbralContacto = (personaId) =>
   esDireccionHotel(asignacionActual(personaId)?.data.puesto) ? UMBRAL_CONTACTO_DIRECCION : UMBRAL_CONTACTO;
 
 /**
- * Radar de personas. Con hotel: las que están ahora en él. Sin hotel: todas menos las que ya no están en ninguno.
- *  · conContacto: primero las que pasan de su umbral y, dentro de cada grupo, las que llevan más días.
- *  · nunca: sin ninguna interacción todavía, por nombre.
- *  · fuera: cuántas de conContacto pasan de su umbral.
+ * Radar de personas: a quién te toca ver. Con hotel: las que están ahora en él. Sin hotel: todas menos las
+ * que ya no están en ninguno. Solo quien pasa de su umbral o no tiene ninguna interacción; quien está al
+ * día no sale. Orden (`toca`): primero la dirección de cada hotel, después las que pasan del umbral (las que
+ * llevan más días, arriba) y al final las que no tienen ninguna interacción, por nombre.
+ *  · fuera: cuántas pasan de su umbral · nunca: cuántas no tienen ninguna interacción.
  */
 export function radarPersonas(hotelId = null) {
   const { actual, asgPorPersona } = idx();
   const gente = hotelId ? personasDe(hotelId) : personasDe(null).filter((p) => actual.has(p.id) || !asgPorPersona.has(p.id));
-  const conContacto = [];
-  const nunca = [];
+  const toca = [];
   gente.forEach((persona) => {
     const c = ultimoContacto(persona.id);
-    const umbral = umbralContacto(persona.id);
-    (c.dias == null ? nunca : conContacto).push({ persona, ...c, umbral, fuera: c.dias != null && c.dias > umbral });
+    const direccion = esDireccionHotel(asignacionActual(persona.id)?.data.puesto);
+    const umbral = direccion ? UMBRAL_CONTACTO_DIRECCION : UMBRAL_CONTACTO;
+    const fuera = c.dias != null && c.dias > umbral;
+    if (c.dias == null || fuera) toca.push({ persona, ...c, umbral, fuera, direccion });
   });
-  conContacto.sort((a, b) => Number(b.fuera) - Number(a.fuera) || b.dias - a.dias || porNombre(a.persona, b.persona));
-  return { conContacto, nunca, fuera: conContacto.filter((x) => x.fuera).length };
+  const peso = (x) => (x.direccion ? 0 : x.fuera ? 1 : 2);
+  toca.sort((a, b) => peso(a) - peso(b) || (b.dias ?? Infinity) - (a.dias ?? Infinity) || porNombre(a.persona, b.persona));
+  return { toca, fuera: toca.filter((x) => x.fuera).length, nunca: toca.filter((x) => x.dias == null).length };
 }
 
 /** Agrupa tareas pendientes: vencidas, esta semana, más adelante y sin fecha. */

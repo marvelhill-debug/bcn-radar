@@ -1,5 +1,8 @@
-// Arranque de BCN Radar: estructura (menú lateral en escritorio, cabecera con pestañas en móvil),
-// barra del hotel en contexto, navegación entre las 4 pestañas, indicador de sincronización y service worker.
+// Arranque de BCN Radar. Estructura (igual en móvil y en ordenador):
+//   cabecera (marca, sincronización, ajustes) → zona de hotel (zona.js) → pestañas fijas
+//   (Personas · Interacciones · Indicadores) → la pestaña. Al bajar, la zona de hotel sale de la
+//   pantalla y queda una barra fina con el hotel encima de las pestañas.
+// También: indicador de sincronización y service worker.
 
 import { initStore, subscribe, syncStatus, getMeta, requestPersistence } from './core/store.js';
 import { tareasPendientes } from './core/consultas.js';
@@ -7,18 +10,16 @@ import { flushAll } from './core/autosave.js';
 import { esc, icon, logo, fmtDateTime, vivo } from './ui.js';
 import { initTheme } from './theme.js';
 import { syncLabel, syncShort } from './sync-label.js';
-import { initContexto, renderCtxBar, hotelActualId, hotelActual, elegirHotel } from './contexto.js';
-import { franjaHotel } from './views/identidad.js';
-import { renderHoteles } from './views/hoteles.js';
+import { initContexto, hotelActualId } from './contexto.js';
+import { renderZona, renderMini, clicZona } from './views/zona.js';
 import { renderPersonas } from './views/personas.js';
 import { renderInteracciones, openNuevaInteraccion } from './views/interacciones.js';
 import { renderIndicadores } from './views/indicadores.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
 
-// Cuatro pestañas. La Agenda se descartó: duplicaba el calendario de Outlook.
-// La primera (Hoteles) es el inicio: la app abre en ella.
+// Tres pestañas, debajo de la zona de hotel. La app abre en Personas («A quién te toca ver»).
+// Hoteles ya no es una pestaña: el hotel se elige en la zona de hotel. La Agenda se descartó (duplicaba Outlook).
 const TABS = [
-  { id: 'hoteles', label: 'Hoteles', icon: 'hotel', render: renderHoteles },
   { id: 'personas', label: 'Personas', icon: 'people', render: renderPersonas },
   { id: 'interacciones', label: 'Interacciones', icon: 'chat', render: renderInteracciones },
   { id: 'indicadores', label: 'Indicadores', icon: 'chart', render: renderIndicadores },
@@ -28,29 +29,22 @@ const app = document.getElementById('app');
 let current = null;
 
 function shell() {
-  const links = (withIcon) =>
-    TABS.map(
-      (t) => `<a href="#${t.id}" data-tab="${t.id}">${withIcon ? icon(t.icon) : ''}<span>${t.label}</span><span class="badge" data-badge="${t.id}" hidden></span></a>`,
-    ).join('');
-
   app.innerHTML = `
-    <aside class="side">
-      <div class="brand">${logo()}<span>BCN Radar</span></div>
-      <nav class="nav-v" aria-label="Secciones">${links(true)}</nav>
-      <button class="syncbox" data-action="ajustes" id="syncbox"></button>
-      <button class="me" data-action="ajustes" id="me"></button>
-    </aside>
     <header class="top">
       <div class="top-row">
-        <div class="brand">${logo(22)}<span>BCN Radar</span></div>
+        <div class="brand">${logo(24)}<span>BCN Radar</span></div>
         <button class="pill" data-action="ajustes" id="pill"></button>
-        <button class="icon-btn" data-action="ajustes" aria-label="Datos y ajustes">${icon('sliders')}</button>
+        <button class="me" data-action="ajustes" id="me"></button>
       </div>
-      <nav class="nav-h" aria-label="Secciones">${links(false)}</nav>
     </header>
+    <section class="zona" id="zona" aria-label="Hotel"></section>
+    <div class="pegado" id="pegado">
+      <div class="mini" id="mini"></div>
+      <nav class="tabs" aria-label="Secciones">${TABS.map(
+        (t) => `<a href="#${t.id}" data-tab="${t.id}">${icon(t.icon, 18)}<span>${t.label}</span><span class="badge" data-badge="${t.id}" hidden></span></a>`,
+      ).join('')}</nav>
+    </div>
     <main class="main">
-      <nav class="ctx" id="ctx" aria-label="Hotel" hidden></nav>
-      <div id="franja" class="franja-wrap" hidden></div>
       <div id="view" class="view" tabindex="-1"></div>
     </main>
     <button class="fab" data-action="nueva-int" aria-label="Nueva interacción">${icon('plus', 22)}<span>Interacción</span></button>
@@ -64,21 +58,27 @@ function shell() {
     const a = e.target.closest('[data-action]');
     if (a?.dataset.action === 'ajustes') openAjustes();
     if (a?.dataset.action === 'nueva-int') openNuevaInteraccion();
-    if (e.target.closest('[data-ctx-todos]')) elegirHotel(null);
+    if (e.target.closest('#zona, #mini')) clicZona(e);
   });
+
+  // Barra fina: aparece cuando la zona de hotel sale de la pantalla.
+  const pegado = document.getElementById('pegado');
+  new IntersectionObserver(([x]) => pegado.classList.toggle('compacta', !x.isIntersecting), { threshold: 0 }).observe(document.getElementById('zona'));
+}
+
+/** Zona de hotel y barra fina: se repintan cuando cambia el hotel elegido o sus datos. */
+function renderHotel() {
+  renderZona(document.getElementById('zona'));
+  renderMini(document.getElementById('mini'));
 }
 
 function renderSync() {
   const s = syncStatus();
   const label = syncLabel(s);
   const pill = document.getElementById('pill');
-  pill.innerHTML = `<span class="dot ${s.state}"></span>${esc(syncShort(s))}`;
+  pill.innerHTML = `<span class="dot ${s.state}"></span><span class="only-desk">${esc(label)}</span><span class="only-movil">${esc(syncShort(s))}</span>`;
   pill.setAttribute('aria-label', `${label}. Abrir datos y ajustes`);
-  document.getElementById('syncbox').innerHTML = `
-    <span class="state"><span class="dot ${s.state}"></span>${esc(label)}</span>
-    <span>Exportado: ${esc(fmtDateTime(s.lastExportAt))}</span>
-    <span>Importado: ${esc(fmtDateTime(s.lastImportAt))}</span>
-    <span>Excel: ${esc(fmtDateTime(s.lastExcelAt))}</span>`;
+  pill.title = `${label} · Exportado: ${fmtDateTime(s.lastExportAt)} · Importado: ${fmtDateTime(s.lastImportAt)} · Excel: ${fmtDateTime(s.lastExcelAt)}`;
   const author = getMeta('author') || 'Sin nombre';
   document.getElementById('me').innerHTML = `
     <span class="avatar" aria-hidden="true">${esc(author.slice(0, 1).toUpperCase())}</span>
@@ -97,14 +97,6 @@ function renderBadges() {
   });
 }
 
-/** Franja del hotel elegido encima de las pestañas que no son Hoteles (allí ya está su ficha). */
-function renderFranja() {
-  const el = document.getElementById('franja');
-  const h = current !== 'hoteles' ? hotelActual() : null;
-  el.hidden = !h;
-  el.innerHTML = h ? franjaHotel(h) : '';
-}
-
 function currentTab() {
   return TABS.find((t) => t.id === current) || TABS[0];
 }
@@ -118,7 +110,7 @@ function renderView() {
 
 function route() {
   const wanted = location.hash.slice(1);
-  const tab = TABS.find((t) => t.id === wanted) || TABS[0]; // sin pestaña en la dirección: el inicio
+  const tab = TABS.find((t) => t.id === wanted) || TABS[0]; // sin pestaña (o la antigua #hoteles): Personas
   if (wanted !== tab.id) history.replaceState(null, '', `#${tab.id}`);
   const changed = current !== tab.id;
   current = tab.id;
@@ -126,12 +118,22 @@ function route() {
     if (a.dataset.tab === tab.id) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  renderFranja();
   renderView();
   document.title = `${tab.label} · BCN Radar`;
-  if (changed) {
-    document.querySelector(`.nav-h [data-tab="${tab.id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
+  if (changed) alPrincipioDeLaVista();
+}
+
+/**
+ * Al cambiar de pestaña o de hotel con la zona de hotel ya fuera de la pantalla, la vista empieza arriba
+ * del todo, justo debajo de la barra fija (si no, te quedarías a media lista de otra cosa).
+ */
+function alPrincipioDeLaVista() {
+  const pegado = document.getElementById('pegado');
+  if (!pegado.classList.contains('compacta')) return;
+  // offsetTop de un elemento fijo (sticky) da dónde está pegado, no su sitio en la página: se mide desde la
+  // zona de hotel, que va justo encima. Un píxel más para que la zona siga fuera y no vuelva a abrirse.
+  const zona = document.getElementById('zona');
+  scrollTo({ top: zona.getBoundingClientRect().bottom + scrollY + parseFloat(getComputedStyle(pegado).marginTop || 0) + 1 });
 }
 
 function registerSW() {
@@ -187,18 +189,21 @@ async function boot() {
     return;
   }
   shell();
-  const ctxEl = document.getElementById('ctx');
   route();
   renderSync();
   renderBadges();
-  renderCtxBar(ctxEl);
+  renderHotel();
   addEventListener('hashchange', route);
+  let hotel = hotelActualId();
   subscribe((d) => {
     renderSync();
     if (d.id || d.remote || d.ui || d.meta === 'contexto') {
       renderBadges();
-      renderCtxBar(ctxEl);
-      renderFranja();
+      renderHotel();
+    }
+    if (hotelActualId() !== hotel) {
+      hotel = hotelActualId();
+      alPrincipioDeLaVista();
     }
   });
   // La vista se repinta con cada cambio, pero nunca mientras escribes en ella.

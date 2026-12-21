@@ -184,22 +184,33 @@ const limpio = (t) => t.replace(/\s+/g, ' ').trim();
   ok((await texto(page, '#view .g-leyenda')).includes('Total BCN'), 'La leyenda dice «Total BCN»');
   await shot(page, 'indicadores-hotel');
 
-  // ── Barrita de la ficha ───────────────────────────────────────────────────
-  await ir(page, '#hoteles');
-  await page.waitForSelector('.ind-barra .kpi-t');
-  ok((await page.locator('.ind-barra .kpi-t').count()) === 10, 'Ficha: una tesela por indicador visible');
+  // ── Barrita arriba de la pestaña (solo con un hotel) ─────────────────────
+  await page.waitForSelector('#view .ind-barra .kpi-t');
+  ok((await page.locator('#view .ind-barra .kpi-t').count()) === 10, 'Barrita: una tesela por indicador visible');
+  ok(
+    await page.evaluate(() => {
+      const b = document.querySelector('#view .ind-barra').getBoundingClientRect();
+      return b.top < document.querySelector('#view .ind-card').getBoundingClientRect().top && b.top > document.querySelector('#view .ind-filtros').getBoundingClientRect().top;
+    }),
+    'La barrita va arriba: debajo de los filtros y antes de las tarjetas',
+  );
   const t = limpio(await texto(page, tesela('rot_voluntaria')));
   ok(t.includes('1,5 %') && t.includes('+0,3 pp oct') && t.includes('+0,1 pp BCN') && t.includes('±0,0 pp obj.'), `Tesela con las tres comparaciones «${t}»`);
   ok(!(await texto(page, tesela('vacantes'))).includes('BCN'), 'Tesela de vacantes sin comparar con el total');
-  await page.check('.ind-barra input[data-ind-modo][value="acum"]');
+  await page.check('#view input[data-ind-modo][value="acum"]');
   await page.waitForFunction(() => document.querySelector('.ind-barra .kpi-t strong')?.textContent === '3,7 %');
-  ok(true, 'Mes / Acumulado también desde la ficha');
-  await page.check('.ind-barra input[data-ind-modo][value="mes"]');
+  ok(true, 'La barrita sigue a Mes / Acumulado de la pestaña');
+  await page.check('#view input[data-ind-modo][value="mes"]');
   await page.waitForFunction(() => document.querySelector('.ind-barra .kpi-t strong')?.textContent === '1,5 %');
-  await shot(page, 'indicadores-ficha');
+  await shot(page, 'indicadores-barrita');
   await page.click(tesela('absentismo'));
   await page.waitForSelector(`${card('absentismo')}.destello`);
-  ok(page.url().endsWith('#indicadores'), 'Tocar una tesela lleva a ese indicador en la pestaña');
+  ok(page.url().endsWith('#indicadores'), 'Tocar una tesela lleva a ese indicador');
+  await elegir(page, null);
+  await page.waitForSelector('#view .ind-tabla');
+  ok((await page.locator('#view .ind-barra').count()) === 0, 'Con «Todos» no hay barrita');
+  await elegir(page, 'hot_11');
+  await page.waitForSelector('#view .ind-barra');
 
   // ── Catálogo ──────────────────────────────────────────────────────────────
   await page.click('#view [data-catalogo]');
@@ -273,11 +284,10 @@ const limpio = (t) => t.replace(/\s+/g, ' ').trim();
   await elegir(m, 'hot_11');
   await m.waitForSelector('#view .g-leyenda');
   ok((await sinDesborde()) === true, 'Móvil, un hotel: sin desbordar a lo ancho');
-  await ir(m, '#hoteles');
-  await m.waitForSelector('.ind-barra .kpi-t');
-  const fichaMovil = await sinDesborde();
-  ok(fichaMovil === true, `Móvil, ficha: la barrita se desliza dentro de su caja ${fichaMovil === true ? '' : fichaMovil}`);
-  await shot(m, 'indicadores-movil-ficha');
+  await m.waitForSelector('#view .ind-barra .kpi-t');
+  const barraMovil = await sinDesborde();
+  ok(barraMovil === true, `Móvil: la barrita se desliza dentro de su caja ${barraMovil === true ? '' : barraMovil}`);
+  await shot(m, 'indicadores-movil-barrita');
   await mctx.close();
 
   await ctx.close();

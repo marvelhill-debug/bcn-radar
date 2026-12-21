@@ -111,8 +111,8 @@ async function sinDesborde(page) {
   await page.goto(BASE);
   await bienvenida(page);
 
-  // ── Plantillas vacías y acceso desde Hoteles ──────────────────────────────
-  await page.click('#view [data-carga-excel]');
+  // ── Plantillas vacías y acceso desde la zona de hotel vacía ───────────────
+  await page.click('#zona [data-carga-excel]');
   await page.waitForSelector('#dlg-ajustes[open] #aj-carga');
   ok((await page.locator('#aj-carga [data-plantilla]').count()) === 7, 'Hoteles vacío → «Cargarlos desde Excel» abre Ajustes con las 7 plantillas');
   ok((await page.locator('#aj-carga h3').innerText()) === 'Carga desde Excel', 'Sección «Carga desde Excel»');

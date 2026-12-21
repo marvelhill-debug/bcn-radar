@@ -45,7 +45,7 @@ export const TYPES = {
 // Tipos de interacción (el primero es el que se propone por defecto al crear una).
 export const TIPOS_INTERACCION = ['Visita', 'Reunión', 'One-to-one', 'Llamada', 'Videollamada', 'Briefing', 'Otro'];
 
-// Radar de contacto (inicio = pestaña Hoteles).
+// Radar de contacto (días sin visita en la zona de hotel; «Sin contacto reciente» en Personas).
 //  · Visita a un hotel: interacción de tipo «Visita» en ese hotel.
 //  · Contacto con una persona: cualquier interacción en la que aparezca.
 // Al pasar el umbral (más de N días), el hotel o la persona se marcan en terracota.

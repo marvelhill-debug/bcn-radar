@@ -1,8 +1,9 @@
 // Piezas compartidas por las vistas: avatares, filas de tareas, responsables y selector de hotel.
 
-import { get, save, getMeta, remove } from '../core/store.js';
+import { get, save, getMeta } from '../core/store.js';
 import { hoteles, personasDe, nombreResponsable, hotelDeTarea, gruposPendientes, asignacionActual } from '../core/consultas.js';
-import { esc, icon, iniciales, fmtFecha, hoyISO, dialog, autosaveStatus, confirmar, toast } from '../ui.js';
+import { esc, icon, iniciales, fmtFecha, hoyISO, dialog, autosaveStatus, toast } from '../ui.js';
+import { botonBorrar, borrarTarea } from './borrar.js';
 
 export const autor = () => getMeta('author') || 'Sin nombre';
 
@@ -130,6 +131,7 @@ export function openTarea(id, { abrirInteraccion } = {}) {
     `
     <div class="dlg-head">
       <h2>Tarea</h2>
+      ${botonBorrar('Borrar esta tarea')}
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="dlg-body">
@@ -160,7 +162,6 @@ export function openTarea(id, { abrirInteraccion } = {}) {
       <div class="row-btns">
         <span class="saved" id="tr-st" aria-live="polite"></span>
         ${int && abrirInteraccion ? '<button class="btn ghost sm" data-ver-int>Ver la interacción</button>' : ''}
-        <button class="btn ghost sm danger-txt" data-borrar>${icon('trash', 16)}Borrar</button>
       </div>
     </div>`,
   );
@@ -187,11 +188,7 @@ export function openTarea(id, { abrirInteraccion } = {}) {
     abrirInteraccion(int.id);
   });
   d.querySelector('[data-borrar]').addEventListener('click', async () => {
-    if (await confirmar({ titulo: '¿Borrar esta tarea?', texto: t.data.descripcion, si: 'Borrar', peligro: true })) {
-      await saver.flush();
-      await remove(id);
-      d.close();
-      toast('Tarea borrada');
-    }
+    await saver.flush();
+    if (await borrarTarea(id)) d.close();
   });
 }

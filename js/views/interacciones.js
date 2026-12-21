@@ -3,18 +3,19 @@
 // Escritorio: lista | detalle | carril con lo pendiente (si cabe).  Móvil: lista y detalle en pantalla completa.
 // Todo se filtra por el hotel en contexto.
 
-import { get, save, remove, subscribe, notify } from '../core/store.js';
+import { get, save, subscribe, notify } from '../core/store.js';
 import { interaccionesDe, notasDe, tareasDe, resumenTareas, tareasPendientes, personasDe, nombrePersona } from '../core/consultas.js';
 import { TIPOS_INTERACCION } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import {
-  esc, icon, dialog, autosaveStatus, confirmar, toast, vivo,
+  esc, icon, dialog, autosaveStatus, toast, vivo,
   fmtFecha, fmtFechaLarga, fmtDateTime, hoyISO, ahoraHM, plural,
 } from '../ui.js';
 import {
   autor, avatar, puestoDe, opcionesHotel, esEscritorio, filaTarea, listaPendientes, clicTarea,
   datalistResponsables, resolverResponsable,
 } from './comun.js';
+import { botonBorrar, borrarInteraccion, borrarNota } from './borrar.js';
 
 const LS_SEL = 'bcn-int-sel';
 const LS_MODO = 'bcn-int-modo';
@@ -76,7 +77,7 @@ export function renderInteracciones(el) {
   const head = `
     <div class="view-head">
       <h1>Interacciones</h1>
-      <span class="sub">${ints.length ? plural(ints.length, 'interacción', 'interacciones') : ''}${ctx ? ` · ${esc(ctx.data.nombre)}` : ''}</span>
+      <span class="sub">${ints.length ? plural(ints.length, 'interacción', 'interacciones') : ''}</span>
       <div class="seg seg-sm int-modo" role="radiogroup" aria-label="Ver">
         <label><input type="radio" name="int-modo" value="lista" ${modo === 'lista' ? 'checked' : ''}><span>Interacciones</span></label>
         <label><input type="radio" name="int-modo" value="pendiente" ${modo === 'pendiente' ? 'checked' : ''}><span>Lo pendiente${pend.length ? ` · ${pend.length}` : ''}</span></label>
@@ -175,6 +176,7 @@ export function renderDetalle(el, id) {
     <div class="det-title">
       <h2>${esc(tituloDe(i))}</h2>
       <button class="icon-btn" data-int-edit aria-label="Editar la interacción">${icon('edit')}</button>
+      ${botonBorrar('Borrar la interacción', 'data-int-borrar')}
     </div>
     <div class="det-tags">
       ${hotel ? `<span class="chip">${icon('hotel', 14)}${esc(hotel.data.nombre)}</span>` : ''}
@@ -251,6 +253,7 @@ function detalleClic(e, det) {
   const id = det.dataset.det;
   const b = borrador(id);
   if (e.target.closest('[data-int-edit]')) return openEditarInteraccion(id);
+  if (e.target.closest('[data-int-borrar]')) return borrarInteraccion(id);
   if (e.target.closest('[data-nota-nueva]')) {
     b.nota = '';
     renderDetalle(det, id);
@@ -362,6 +365,7 @@ function openNota(id) {
     'dlg-nota',
     `<div class="dlg-head">
       <h2>Nota</h2>
+      ${botonBorrar('Borrar esta nota')}
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="dlg-body">
@@ -371,10 +375,7 @@ function openNota(id) {
       </div>
       <p class="meta-line">Registrada por ${esc(n.data.registradoPor || '—')} · ${esc(fmtDateTime(n.createdAt))}</p>
       <p class="error" id="nt-err" role="alert"></p>
-      <div class="row-btns">
-        <span class="saved" id="nt-st" aria-live="polite"></span>
-        <button class="btn ghost sm danger-txt" data-borrar>${icon('trash', 16)}Borrar</button>
-      </div>
+      <span class="saved" id="nt-st" aria-live="polite"></span>
     </div>`,
   );
   const saver = autosaveStatus(d.querySelector('#nt-st'), (texto) => save('nota', id, { ...get(id).data, texto }));
@@ -386,12 +387,8 @@ function openNota(id) {
   });
   d.addEventListener('close', () => saver.flush());
   d.querySelector('[data-borrar]').addEventListener('click', async () => {
-    if (await confirmar({ titulo: '¿Borrar esta nota?', si: 'Borrar', peligro: true })) {
-      await saver.flush();
-      await remove(id);
-      d.close();
-      toast('Nota borrada');
-    }
+    await saver.flush();
+    if (await borrarNota(id)) d.close();
   });
 }
 
@@ -509,15 +506,13 @@ function openEditarInteraccion(id) {
     'dlg-editar-int',
     `<div class="dlg-head">
       <h2>Editar interacción</h2>
+      ${botonBorrar('Borrar la interacción')}
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="dlg-body">
       ${camposInteraccion(i.data)}
       <p class="error" id="ni-err" role="alert"></p>
-      <div class="row-btns">
-        <span class="saved" id="ni-st" aria-live="polite"></span>
-        <button class="btn ghost sm danger-txt" data-borrar>${icon('trash', 16)}Borrar interacción</button>
-      </div>
+      <span class="saved" id="ni-st" aria-live="polite"></span>
     </div>`,
   );
   const saver = autosaveStatus(d.querySelector('#ni-st'), (v) => save('interaccion', id, { ...get(id).data, ...v }));
@@ -533,20 +528,9 @@ function openEditarInteraccion(id) {
   });
   d.addEventListener('close', () => saver.flush());
   d.querySelector('[data-borrar]').addEventListener('click', async () => {
-    const n = notasDe(id).length;
-    const t = tareasDe(id).length;
-    const ok = await confirmar({
-      titulo: '¿Borrar esta interacción?',
-      texto: n || t ? `También se borrarán ${[n ? plural(n, 'nota', 'notas') : '', t ? plural(t, 'tarea', 'tareas') : ''].filter(Boolean).join(' y ')}.` : '',
-      si: 'Borrar',
-      peligro: true,
-    });
-    if (!ok) return;
     await saver.flush();
-    for (const x of [...notasDe(id), ...tareasDe(id)]) await remove(x.id);
-    await remove(id);
+    if (!(await borrarInteraccion(id))) return;
     d.close();
     document.getElementById('dlg-int')?.close();
-    toast('Interacción borrada');
   });
 }

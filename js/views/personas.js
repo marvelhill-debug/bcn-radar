@@ -5,13 +5,14 @@
 // El hotel de cada persona vive en sus asignaciones (desde/hasta): cambiar de hotel cierra la
 // asignación actual y abre otra, así nunca se pierde por dónde ha pasado.
 
-import { get, save, remove, subscribe } from '../core/store.js';
+import { get, save, subscribe } from '../core/store.js';
 import { personasDe, asignacionActual, asignacionesDe, interaccionesDe, tareasDeResponsable, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn } from '../core/consultas.js';
 import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural } from '../ui.js';
 import { avatar, puestoDe, opcionesHotel, filaTarea, clicTarea, filaRadar, hace } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
+import { botonBorrar, borrarPersona } from './borrar.js';
 
 export function renderPersonas(el) {
   const ctx = hotelActual();
@@ -88,13 +89,12 @@ function renderHotel(el, ctx) {
   }
   const dir = direccionDe(ctx.id);
   const jefes = personas.filter((p) => !dir.includes(p));
-  const { conContacto, nunca, fuera } = radarPersonas(ctx.id);
-  const toca = [...conContacto.filter((x) => x.fuera), ...nunca];
+  const { toca, nunca, fuera } = radarPersonas(ctx.id);
   el.innerHTML = `${cabecera(personas.length)}
     <section class="card sec toca" aria-label="A quién te toca ver">
       <div class="sec-head"><h2>A quién te toca ver</h2><span class="sub">${
         toca.length
-          ? [fuera ? `${plural(fuera, 'pasa', 'pasan')} del umbral` : '', nunca.length ? `${nunca.length} sin ninguna interacción` : ''].filter(Boolean).join(' · ')
+          ? resumenRadar(fuera, nunca)
           : 'Todo el mundo al día'
       }</span></div>
       ${
@@ -153,31 +153,21 @@ function filaAntes({ persona: p, asg }) {
 const MAX_RADAR = 5;
 const desplegados = new Set();
 
+const resumenRadar = (fuera, nunca) =>
+  [fuera ? `${plural(fuera, 'pasa', 'pasan')} del umbral` : '', nunca ? `${nunca} sin ninguna interacción` : ''].filter(Boolean).join(' · ');
+
+/** Solo quien pasa de su umbral o no tiene ninguna interacción: la dirección primero (ver radarPersonas). */
 function seccionRadar(hotelId) {
-  const { conContacto, nunca, fuera } = radarPersonas(hotelId);
-  const total = conContacto.length + nunca.length;
-  if (!total) return '';
+  const { toca, fuera, nunca } = radarPersonas(hotelId);
+  if (!personasDe(hotelId).length) return '';
   const abierto = desplegados.has(hotelId || '*');
-  const conHotel = !hotelId;
-  const filas = (xs) => xs.map((x) => filaRadar(x, { conHotel })).join('');
-  const grupo = (titulo, xs) => (xs.length ? `<h4>${esc(titulo)} · ${xs.length}</h4>${filas(xs)}` : '');
-  const ocultas = abierto ? 0 : total - Math.min(MAX_RADAR, conContacto.length);
-  const resumen = [fuera ? `${plural(fuera, 'pasa', 'pasan')} del umbral` : '', nunca.length ? `${nunca.length} sin ninguna interacción` : '']
-    .filter(Boolean)
-    .join(' · ');
+  const visibles = abierto ? toca : toca.slice(0, MAX_RADAR);
   return `<section class="card sec sec-radar" aria-label="Sin contacto reciente">
-    <div class="sec-head"><h2>Sin contacto reciente</h2><span class="sub">${esc(resumen || 'Todo el mundo al día')}</span></div>
+    <div class="sec-head"><h2>Sin contacto reciente</h2><span class="sub">${esc(resumenRadar(fuera, nunca) || 'Todo el mundo al día')}</span></div>
+    ${visibles.map((x) => filaRadar(x, { conHotel: !hotelId })).join('')}
     ${
-      abierto
-        ? grupo('Pasan del umbral', conContacto.filter((x) => x.fuera)) +
-          grupo('Dentro del umbral', conContacto.filter((x) => !x.fuera)) +
-          grupo('Sin ninguna interacción', nunca)
-        : filas(conContacto.slice(0, MAX_RADAR)) ||
-          `<p class="hint">Todavía no hay interacciones con nadie${hotelId ? ' de este hotel' : ''}.</p>`
-    }
-    ${
-      ocultas > 0 || abierto
-        ? `<button class="link-btn rad-mas" data-radar="${esc(hotelId || '*')}" aria-expanded="${abierto}">${abierto ? 'Ver menos' : `Ver todos (${total})`}${icon('chevron', 16)}</button>`
+      toca.length > MAX_RADAR
+        ? `<button class="link-btn rad-mas" data-radar="${esc(hotelId || '*')}" aria-expanded="${abierto}">${abierto ? 'Ver menos' : `Ver todos (${toca.length})`}${icon('chevron', 16)}</button>`
         : ''
     }
     <p class="hint">Umbral: ${UMBRAL_CONTACTO} días sin contacto; ${UMBRAL_CONTACTO_DIRECCION} con la dirección del hotel.</p>
@@ -274,6 +264,7 @@ export function openPersona(id) {
     `<div class="dlg-head">
       ${avatar(p.data.nombre)}
       <h2 id="per-titulo">${esc(p.data.nombre)}</h2>
+      ${botonBorrar('Borrar a esta persona')}
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="dlg-body">
@@ -281,7 +272,6 @@ export function openPersona(id) {
       <div class="field"><label for="pf-contacto">Contacto</label><input id="pf-contacto" class="input" value="${esc(p.data.contacto)}" autocomplete="off" placeholder="Teléfono o correo"><span class="saved" id="pf-contacto-st" aria-live="polite"></span></div>
       <div class="field"><label for="pf-contexto">Contexto</label><textarea id="pf-contexto" class="input area" rows="3" placeholder="Lo que conviene recordar de esta persona">${esc(p.data.contexto)}</textarea><span class="saved" id="pf-contexto-st" aria-live="polite"></span></div>
       <div id="pf-vivo"></div>
-      <div class="row-btns"><button class="btn ghost sm danger-txt" data-borrar>${icon('trash', 16)}Borrar persona</button></div>
     </div>`,
   );
   const $ = (s) => d.querySelector(s);
@@ -320,20 +310,7 @@ export function openPersona(id) {
       }
       return;
     }
-    if (e.target.closest('[data-borrar]')) {
-      const n = interaccionesDe({ personaId: id }).length;
-      const ok = await confirmar({
-        titulo: `¿Borrar a ${get(id).data.nombre}?`,
-        texto: `Se borra de Personas con su histórico de puestos.${n ? ` Sus ${n} interacciones se conservan, pero aparecerá como «Persona eliminada».` : ''}`,
-        si: 'Borrar',
-        peligro: true,
-      });
-      if (!ok) return;
-      for (const a of asignacionesDe(id)) await remove(a.id);
-      await remove(id);
-      d.close();
-      toast('Persona borrada');
-    }
+    if (e.target.closest('[data-borrar]') && (await borrarPersona(id))) d.close();
   });
 }
 

@@ -1,4 +1,4 @@
-// Pruebas del inicio (Hoteles: días sin visita) y de «Sin contacto reciente» (Personas). Uso:
+// Pruebas del inicio: la zona de hotel (días sin visita) y «Sin contacto reciente» en Personas. Uso:
 //   python3 -m http.server 8765 --bind 127.0.0.1   (desde la carpeta del proyecto)
 //   node tests/inicio.test.js [carpeta-capturas]
 // Todos los datos son ficticios.
@@ -58,6 +58,10 @@ const seed = (page) =>
       ['p10', 'Toni Riera', '66', 'Jefe de cocina'],
       ['p11', 'Rosa Vila', '66', 'Gobernanta'],
       ['p12', 'Joan Prat', '11', 'Jefe de sala', true], // ya no está en ningún hotel
+      ['p13', 'Berta Gil', '33', 'HOTEL MANAGER'], // dirección (en mayúsculas, como sale de un Excel) y sin interacciones
+      ['p14', 'Carles Pla', '44', 'Jefe de compras'],
+      ['p15', 'Dídac Roig', '66', 'Jefe de mantenimiento'],
+      ['p16', 'Elena Ruiz', '22', 'Jefa de reservas'],
     ];
     let k = 0;
     for (const [id, n, h, puesto, cerrada] of P) {
@@ -111,55 +115,51 @@ const legible = (page) =>
   await bienvenida(page);
   await seed(page);
 
-  // La app abre siempre en el inicio (Hoteles), aunque la última pestaña fuera otra
+  // La app abre en Personas, con la zona de hotel arriba
   await page.goto(BASE);
-  await page.waitForSelector('.grid-hotels .hotel-card');
-  ok(new URL(page.url()).hash === '#hoteles', 'Al abrir la app sin pestaña en la dirección, va a Hoteles');
+  await page.waitForSelector('#zona .tira .hcard');
+  ok(new URL(page.url()).hash === '#personas', 'Al abrir la app sin pestaña en la dirección, va a Personas');
 
   // Orden: primero los foco; dentro de cada grupo, más días sin visita (nunca = primero)
-  const orden = await textos(page, '.hotel-card .name');
+  const orden = await textos(page, '.hcard .hc-nm');
   ok(orden.join('|') === 'Hotel Gamma|Hotel Alfa|Hotel Épsilon|Hotel Zeta|Hotel Beta|Hotel Delta', `Orden de hoteles: ${orden.join(', ')}`);
 
-  const visita = (id) => page.locator(`[data-hotel="${id}"] .visita`);
+  const visita = (id) => page.locator(`.hcard[data-ctx="${id}"] .visita`);
   ok((await visita('hot_11').textContent()).includes('hace 3 días'), 'Una visita futura no cuenta: Alfa, hace 3 días');
   ok((await visita('hot_22').textContent()).includes('hace 22 días'), 'Una llamada no es una visita: Beta, hace 22 días');
   ok((await visita('hot_55').textContent()).includes('Sin visitas'), 'Una reunión no es una visita: Épsilon, sin visitas');
-  ok((await visita('hot_11').textContent()).includes('Última visita'), 'Escritorio: «Última visita hace…»');
   const tarde = async (id) => (await visita(id).getAttribute('class')).includes('late');
   ok(!(await tarde('hot_33')), '15 días justos: no se marca');
   ok(await tarde('hot_44'), '16 días: en terracota');
   ok(await tarde('hot_55'), 'Sin visitas: en terracota');
   ok(!(await tarde('hot_11')), '3 días: sin marcar');
-  ok((await page.textContent('.view-head .sub')).includes('4 llevan más de 15 días sin visita'), 'Cabecera: cuántos hoteles pasan del umbral');
+  ok((await page.textContent('.zona-head .sub')).includes('4 llevan más de 15 días sin visita'), 'Zona de hotel: cuántos hoteles pasan del umbral');
 
-  ok((await page.locator('#view .sec-radar').count()) === 0, 'La home ya no lleva «Sin contacto reciente»');
-
-  // Personas: «Sin contacto reciente», 5 primeras, las que pasan del umbral delante
-  await page.click('.nav-v a[data-tab=personas]');
+  // Personas: «Sin contacto reciente». Solo quien pasa de su umbral o no tiene ninguna interacción:
+  // primero la dirección, después quien pasa del umbral (más días arriba) y al final quien nunca, por nombre.
   await page.waitForSelector('.sec-radar .rad-row');
   const filas = () => textos(page, '.sec-radar .rad-row .nm');
   const top = await filas();
   ok(top.length === 5, `Plegado: 5 personas (${top.length})`);
-  ok(top.slice(0, 2).join('|') === 'Toni Riera|Àlex Mas', `Primero las que pasan del umbral, por días: ${top.join(', ')}`);
-  ok(top[2] === 'Rosa Vila', 'Después, dentro del umbral, la que más días lleva (90)');
+  ok(top.join('|') === 'Berta Gil|Àlex Mas|Toni Riera|Carles Pla|Dídac Roig', `Orden: dirección, pasan del umbral y sin interacción: ${top.join(', ')}`);
   ok(!top.includes('Joan Prat'), 'Quien ya no está en ningún hotel no sale');
-  ok((await page.locator('.per-list .per-row').count()) === 12, 'Debajo (o al lado), el directorio completo');
+  ok((await page.locator('.per-list .per-row').count()) === 16, 'Debajo (o al lado), el directorio completo');
   const rowDe = (nombre) => page.locator('.sec-radar .rad-row', { hasText: nombre });
-  ok(!(await rowDe('Rosa Vila').locator('.dias').getAttribute('class')).includes('late'), '90 días justos: no pasa del umbral');
   ok((await rowDe('Àlex Mas').locator('.dias').getAttribute('class')).includes('late'), 'Director general a 31 días: en terracota (umbral 30)');
-  ok((await page.textContent('.sec-radar .sec-head .sub')).includes('2 pasan del umbral'), 'Resumen: 2 pasan del umbral');
-  ok((await page.textContent('.sec-radar .sec-head .sub')).includes('1 sin ninguna interacción'), 'Resumen: 1 sin ninguna interacción');
-  ok((await page.textContent('[data-radar="*"]')).includes('Ver todos (11)'), '«Ver todos (11)»');
+  ok((await page.textContent('.sec-radar .sec-head .sub')) === '2 pasan del umbral · 5 sin ninguna interacción', 'Resumen: 2 pasan del umbral · 5 sin ninguna interacción');
+  ok((await page.textContent('[data-radar="*"]')).includes('Ver todos (7)'), '«Ver todos (7)»: solo cuenta a quien hay que ver');
 
   await page.click('[data-radar="*"]');
   await page.waitForSelector('[data-radar="*"][aria-expanded="true"]');
   const todas = await filas();
-  ok(todas.length === 11, `Desplegado: las 11 personas (${todas.length})`);
-  const grupos = await textos(page, '.sec-radar h4');
-  ok(grupos.join('|') === 'Pasan del umbral · 2|Dentro del umbral · 8|Sin ninguna interacción · 1', `Grupos: ${grupos.join(', ')}`);
+  ok(todas.length === 7, `Desplegado: las 7 personas (${todas.length})`);
+  ok((await page.locator('.sec-radar h4').count()) === 0, 'Sin grupo «Dentro del umbral» (ni ningún otro)');
   ok(todas[todas.length - 1] === 'Jordi Puig', 'Una interacción futura no es contacto: Jordi, sin ninguna');
-  ok((await rowDe('Pau Vidal').locator('.dias').textContent()) === 'hace 2 días', 'Una llamada sí es contacto: Pau, hace 2 días');
-  ok(!(await rowDe('Sergi Pons').locator('.dias').getAttribute('class')).includes('late'), 'Hotel manager a 29 días: dentro del umbral');
+  for (const [n, por] of [['Rosa Vila', '90 días justos'], ['Sergi Pons', 'hotel manager a 29 días'], ['Marta Soler', 'directora a 3 días'], ['Pau Vidal', 'llamada hace 2 días']]) {
+    ok((await rowDe(n).count()) === 0, `Quien está al día no sale: ${n} (${por})`);
+  }
+  const pau = await page.evaluate(async () => (await import('./js/core/consultas.js')).ultimoContacto('per_p4').dias);
+  ok(pau === 2, 'Una llamada sí es contacto: Pau, hace 2 días');
   await shot(page, 'personas-escritorio-todos');
 
   // Sigue desplegado al cambiar los datos
@@ -167,8 +167,8 @@ const legible = (page) =>
     const s = await import('./js/core/store.js');
     await s.save('interaccion', 'int_nueva', { fecha: new Date().toLocaleDateString('sv-SE'), hora: '09:00', hotelId: 'hot_66', personaIds: ['per_p10'], tipo: 'Visita', titulo: 'Visita hoy', registradoPor: 'Ana' });
   });
-  await page.waitForFunction(() => [...document.querySelectorAll('.sec-radar .rad-row')].some((r) => r.textContent.includes('Toni Riera') && r.querySelector('.dias').textContent === 'hoy'));
-  ok(true, 'Una visita hoy: «hoy»');
+  await page.waitForFunction(() => ![...document.querySelectorAll('.sec-radar .rad-row')].some((r) => r.textContent.includes('Toni Riera')));
+  ok(true, 'Una visita hoy: Toni sale de «Sin contacto reciente»');
   ok((await page.locator('[data-radar="*"][aria-expanded="true"]').count()) === 1, 'La lista sigue desplegada al cambiar los datos');
   await page.click('[data-radar="*"]');
   await page.waitForSelector('[data-radar="*"][aria-expanded="false"]');
@@ -184,10 +184,10 @@ const legible = (page) =>
   await page.fill('#per-q', 'zzz');
   ok((await page.textContent('.per-nada')).includes('Nadie coincide'), 'Sin resultados: lo dice');
   await page.fill('#per-q', '');
-  ok((await visibles()).length === 12 && (await page.isVisible('.sec-radar')), 'Al borrar la búsqueda vuelven las 12 personas');
+  ok((await visibles()).length === 16 && (await page.isVisible('.sec-radar')), 'Al borrar la búsqueda vuelven las 16 personas');
 
   // Con un hotel elegido: a quién te toca ver, la dirección destacada y quién estuvo antes
-  await page.click('.ctx-chip[data-ctx="hot_11"]');
+  await page.click('.hcard[data-ctx="hot_11"]');
   await page.waitForSelector('#view .toca');
   ok((await page.locator('#view .sec-radar').count()) === 0, 'Con un hotel elegido no sale la lista general');
   ok((await textos(page, '.toca-chip .nm')).join('|') === 'Jordi', 'A quién te toca ver: Jordi (nunca); Marta está al día');
@@ -214,14 +214,12 @@ const legible = (page) =>
   await page.keyboard.press('Escape');
   await page.waitForSelector('#dlg-nueva-int', { state: 'detached' });
 
-  // Ficha del hotel: última visita, sin el radar de personas
-  await page.click('.nav-v a[data-tab=hoteles]');
-  await page.waitForSelector('.ficha-grid');
-  ok((await page.textContent('.ficha-head .sub')).includes('última visita hace 3 días'), 'Ficha: última visita en la cabecera');
-  ok((await page.locator('#view .sec-radar').count()) === 0, 'La ficha del hotel no lleva «Sin contacto reciente»');
-  await page.click('.ctx-chip[data-ctx=""]');
-  await page.waitForSelector('.grid-hotels');
-  ok((await textos(page, '.hotel-card .name')).indexOf('Hotel Zeta') === 5, 'Zeta, recién visitado, pasa al final');
+  // Banner del hotel: última visita y quién lo dirige
+  ok((await page.textContent('.bh-meta')).includes('última visita hace 3 días'), 'Banner: última visita');
+  ok((await page.textContent('#zona')).includes('Dirige Marta Soler'), 'Banner: quién dirige el hotel');
+  await page.click('#zona [data-ctx-todos]');
+  await page.waitForSelector('#zona .tira');
+  ok((await textos(page, '.hcard .hc-nm')).indexOf('Hotel Zeta') === 5, 'Zeta, recién visitado, pasa al final');
   await ctx.close();
 
   // ── Móvil ───────────────────────────────────────────────────────────────
@@ -232,24 +230,53 @@ const legible = (page) =>
     await mp.goto(BASE);
     await bienvenida(mp);
     await seed(mp);
-    await mp.waitForSelector('.hotel-card');
-    const caja = await mp.evaluate(() => {
-      const c = document.querySelector('[data-hotel="hot_44"]');
-      const n = c.querySelector('.name').getBoundingClientRect();
-      const v = c.querySelector('.visita').getBoundingClientRect();
-      return { misma: Math.abs(n.top - v.top) < 12, derecha: v.right > c.getBoundingClientRect().right - 30, pre: getComputedStyle(c.querySelector('.vt-pre')).display };
+    await mp.waitForSelector('.hcard');
+    const tira = await mp.evaluate(() => {
+      const t = document.querySelector('.tira');
+      return { desliza: t.scrollWidth > t.clientWidth, alto: t.getBoundingClientRect().height };
     });
-    ok(caja.misma && caja.derecha && caja.pre === 'none', `Móvil (${scheme}): días de visita a la derecha del nombre, sin «Última visita»`);
+    ok(tira.desliza && tira.alto < 170, `Móvil (${scheme}): la tira de hoteles se desliza en horizontal y ocupa poco (${Math.round(tira.alto)}px)`);
     await shot(mp, `inicio-movil-${scheme}`);
     let l = await legible(mp);
     ok(l.overflow <= 0 && l.minFont >= 13, `Móvil (${scheme}) inicio: sin desbordamiento (${l.overflow}px), texto mínimo ${l.minFont}px`);
-    await mp.click('.nav-h a[data-tab=personas]');
+    await mp.click('.tabs a[data-tab=personas]');
     await mp.waitForSelector('.sec-radar .rad-row');
     const arriba = await mp.evaluate(() => document.querySelector('.sec-radar').getBoundingClientRect().top < document.querySelector('.per-list').getBoundingClientRect().top);
     ok(arriba, `Móvil (${scheme}): «Sin contacto reciente» encima del directorio`);
     await shot(mp, `personas-movil-${scheme}`);
     l = await legible(mp);
     ok(l.overflow <= 0 && l.minFont >= 13, `Móvil (${scheme}) personas: sin desbordamiento (${l.overflow}px), texto mínimo ${l.minFont}px`);
+
+    // Al bajar, la zona de hotel sale de la pantalla y queda una barra fina fija con las pestañas
+    ok(!(await mp.isVisible('#mini')), `Móvil (${scheme}): arriba del todo no hay barra fina`);
+    await mp.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await mp.waitForSelector('#pegado.compacta #mini .mini-nm', { state: 'visible' });
+    const fija = await mp.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      return { top: r('#pegado').top, alto: r('#pegado').height, enOrden: r('.tabs').top >= r('#mini').bottom - 1, txt: document.querySelector('#mini').textContent.trim() };
+    });
+    ok(Math.abs(fija.top) < 1 && fija.enOrden && fija.alto < 110, `Móvil (${scheme}): al bajar, barra fina fija arriba y las pestañas debajo (${Math.round(fija.alto)}px)`);
+    ok(fija.txt === 'Todos los hoteles', `Móvil (${scheme}): la barra fina dice qué está elegido («${fija.txt}»)`);
+    await shot(mp, `personas-movil-${scheme}-barra-fina`);
+    await mp.click('#mini .mini-nm');
+    await mp.waitForSelector('#dlg-elegir[open]');
+    await mp.click('#dlg-elegir [data-ctx="hot_11"]');
+    await mp.waitForFunction(() => document.querySelector('#mini .mini-nm')?.textContent.trim() === 'Hotel Alfa');
+    await mp.waitForTimeout(200);
+    const tras = await mp.evaluate(() => {
+      const p = document.querySelector('#pegado');
+      return p.classList.contains('compacta') ? Math.abs(document.querySelector('#view').getBoundingClientRect().top - p.getBoundingClientRect().bottom) < 40 : scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+    });
+    ok(tras, `Móvil (${scheme}): al cambiar de hotel desde la barra fina, la vista vuelve a empezar arriba`);
+    await mp.evaluate(() => window.scrollTo(0, 0));
+    await mp.click('#zona [data-ctx-todos]');
+    await mp.waitForSelector('#zona .tira');
+    await mp.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await mp.waitForSelector('#pegado.compacta #mini .mini-nm', { state: 'visible' });
+    await mp.click('.tabs a[data-tab=interacciones]');
+    await mp.waitForFunction(() => document.title.startsWith('Interacciones')); // hashchange llega después del clic
+    const vista = await mp.evaluate(() => document.querySelector('#view').getBoundingClientRect().top - document.querySelector('#pegado').getBoundingClientRect().bottom);
+    ok(Math.abs(vista) < 40, `Móvil (${scheme}): al cambiar de pestaña con la barra fina, la vista empieza justo debajo (${Math.round(vista)}px)`);
     await m.close();
   }
 

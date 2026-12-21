@@ -2,7 +2,7 @@
 // Al publicar una versión nueva, sube VERSION (y APP_VERSION en js/core/version.js):
 // la app avisará con «Hay una versión nueva» y se actualizará cuando el usuario lo pida.
 
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const CACHE = `bcn-radar-${VERSION}`;
 
 const ASSETS = [
@@ -17,6 +17,7 @@ const ASSETS = [
   'js/sync-label.js',
   'js/core/autosave.js',
   'js/core/carga.js',
+  'js/core/borrado.js',
   'js/core/consultas.js',
   'js/core/db.js',
   'js/core/ids.js',
@@ -30,6 +31,8 @@ const ASSETS = [
   'js/core/xlsx.js',
   'js/views/ajustes.js',
   'js/views/carga.js',
+  'js/views/zona.js',
+  'js/views/borrar.js',
   'js/views/comun.js',
   'js/views/grafico.js',
   'js/views/hoteles.js',

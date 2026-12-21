@@ -126,7 +126,8 @@ export function fmtBytes(n) {
 
 // ── Avisos breves ───────────────────────────────────────────────────────────
 
-export function toast(msg, { kind = 'info', ms = 2600 } = {}) {
+/** Aviso breve. Con `accion` ({ texto, fn }) lleva un botón, por ejemplo «Deshacer». */
+export function toast(msg, { kind = 'info', ms = 2600, accion = null } = {}) {
   let box = document.getElementById('toasts');
   if (!box) {
     box = document.createElement('div');
@@ -143,6 +144,18 @@ export function toast(msg, { kind = 'info', ms = 2600 } = {}) {
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.textContent = msg;
+  if (accion) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-btn';
+    b.textContent = accion.texto;
+    b.addEventListener('click', () => {
+      el.remove();
+      accion.fn();
+    });
+    el.classList.add('con-accion');
+    el.append(b);
+  }
   box.append(el);
   if (box.popover) {
     if (box.matches(':popover-open')) box.hidePopover();

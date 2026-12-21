@@ -62,8 +62,7 @@ async function bienvenida(page, autor, disp) {
 
 async function abrirAjustes(page) {
   if (await page.locator('#dlg-ajustes[open]').count()) return;
-  if (await page.locator('#syncbox').isVisible()) await page.click('#syncbox');
-  else await page.click('.top .pill');
+  await page.click('#pill');
   await page.waitForSelector('#dlg-ajustes[open] [data-exportar]');
 }
 const cerrarAjustes = (page) => page.click('#dlg-ajustes > .dlg-head [data-close]');
@@ -107,7 +106,7 @@ async function aplicar(page) {
   await pcCtx.addInitScript(sinSelectores);
   const pc = await pcCtx.newPage();
   watchErrors(pc, errors, 'PC');
-  await pc.goto(BASE + '#hoteles');
+  await pc.goto(BASE);
   await bienvenida(pc, 'Ana', 'PC');
 
   const movCtx = await browser.newContext({ ...devices['Pixel 7'] });
@@ -115,7 +114,7 @@ async function aplicar(page) {
   await movCtx.addInitScript(compartirSimulado);
   const mov = await movCtx.newPage();
   watchErrors(mov, errors, 'Móvil');
-  await mov.goto(BASE + '#hoteles');
+  await mov.goto(BASE);
   await bienvenida(mov, 'Ana', 'Móvil');
   ok((await mov.locator('.empty [data-importar-datos]').count()) === 1, 'Dispositivo vacío: ofrece traer los datos de otro dispositivo');
 
@@ -177,8 +176,8 @@ async function aplicar(page) {
   ok(e.state === 'ok' && e.lastImportFrom === 'PC', 'Móvil 🟢, con la última importación «de PC»');
   ok((await mov.locator('#dlg-ajustes .copia-row').count()) === 1 && (await mov.textContent('#dlg-ajustes .copia-row')).includes('Antes de importar'), 'Copia de seguridad automática antes de importar');
   await cerrarAjustes(mov);
-  await mov.click('.nav-h a[data-tab=interacciones]');
-  await mov.click('.ctx-chip[data-ctx=""]');
+  await mov.click('.tabs a[data-tab=interacciones]');
+  if (await mov.locator('#zona [data-ctx-todos]').count()) await mov.click('#zona [data-ctx-todos]');
   await mov.waitForSelector('.int-item');
   ok((await mov.textContent('.int-item')).includes('Seguimiento'), 'Móvil: la interacción del PC aparece');
 

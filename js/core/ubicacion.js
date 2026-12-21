@@ -2,10 +2,8 @@
 // la posición no se guarda ni se envía a ninguna parte. Lo único que se guarda son las
 // coordenadas de cada hotel, que pones tú.
 
-/** A esta distancia o menos de un hotel, «estás en el hotel». */
+/** A esta distancia o menos de un hotel, «estás en el hotel» y se elige solo. Más lejos: todos los hoteles. */
 export const RADIO_AQUI = 250;
-/** Más lejos que esto de todos los hoteles, no estás en ninguno: se muestran todos. */
-export const RADIO_CERCA = 3000;
 
 const rad = (g) => (g * Math.PI) / 180;
 

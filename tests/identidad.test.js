@@ -1,4 +1,4 @@
-// Pruebas de la identidad del hotel: foto con encuadre, logo de la marca, quién lo dirige, franja,
+// Pruebas de la identidad del hotel: foto con encuadre, logo de la marca, quién lo dirige, banner,
 // Ajustes → Marcas y que fotos y logos viajen al sincronizar (y salgan como imagen en un conflicto). Uso:
 //   python3 -m http.server 8765 --bind 127.0.0.1   (desde la carpeta del proyecto)
 //   node tests/identidad.test.js [carpeta-capturas]
@@ -33,8 +33,7 @@ async function bienvenida(page, autor = 'Ana', disp = 'Ordenador') {
 
 async function abrirAjustes(page) {
   if (await page.locator('#dlg-ajustes[open]').count()) return;
-  if (await page.locator('#syncbox').isVisible()) await page.click('#syncbox');
-  else await page.click('.top .pill');
+  await page.click('#pill');
   await page.waitForSelector('#dlg-ajustes[open] [data-exportar]');
 }
 const cerrarAjustes = (page) => page.click('#dlg-ajustes > .dlg-head [data-close]');
@@ -126,17 +125,17 @@ const marcas = (page) => page.evaluate(async () => (await import('./js/core/stor
     await s.save('persona', 'per_2', { nombre: 'Jordi Puig', contacto: '', contexto: '' });
     await s.save('asignacion', 'asg_2', { personaId: 'per_2', hotelId: 'hot_11', puesto: 'Jefe de recepción', departamento: '', desde: '2024-01-01', hasta: '' });
   });
-  await pc.waitForSelector('.hotel-card');
-  ok((await pc.locator('.hotel-card .foto.patron.thumb').count()) === 3, 'Sin foto: cada tarjeta lleva el dibujo de la app');
+  await pc.waitForSelector('.hcard');
+  ok((await pc.locator('.hcard .foto.patron.hc-foto').count()) === 3, 'Sin foto: cada tarjeta lleva el dibujo de la app');
 
-  await pc.click('[data-hotel="hot_11"]');
-  await pc.waitForSelector('.ficha-grid');
-  ok((await pc.locator('.hero .foto.portada.patron').count()) === 1, 'Ficha sin foto: tira con el dibujo');
-  ok((await pc.locator('.ficha-head .placa').count()) === 0, 'Sin logo todavía: no hay placa');
-  ok((await pc.textContent('.hero-datos')).includes('Dirección: Marta Soler'), 'La directora general sale sola como «Dirección»');
-  ok((await pc.locator('.hero-datos a[href*="maps"]').count()) === 1, 'Con ubicación guardada: «Cómo llegar»');
+  await pc.click('.hcard[data-ctx="hot_11"]');
+  await pc.waitForSelector('#zona .bh');
+  ok((await pc.locator('.bh.sin-foto .foto.bh-foto.patron').count()) === 1, 'Banner sin foto: con el dibujo, en pequeño');
+  ok((await pc.locator('.bh-tit .placa').count()) === 0, 'Sin logo todavía: no hay placa');
+  ok((await pc.textContent('.bh')).includes('Dirige Marta Soler'), 'La directora general sale sola en «Dirige»');
+  ok((await pc.locator('.bh-btns a[href*="maps"]').count()) === 1, 'Con ubicación guardada: «Cómo llegar»');
 
-  await pc.click('[data-hotel-edit]');
+  await pc.click('#zona [data-ficha]');
   await pc.waitForSelector('#dlg-hotel[open]');
   ok((await pc.$$eval('#ht-marcas option', (os) => os.map((o) => o.value))).join('|') === 'Alba Hotels|Marca Libre', 'La marca se elige de la lista (sin duplicar «alba hotels»)');
   ok(!/Teléfono|Estrellas|Habitaciones|Datos del hotel/.test(await pc.textContent('#dlg-hotel')), 'Sin teléfono, estrellas, habitaciones ni dirección postal');
@@ -169,43 +168,46 @@ const marcas = (page) => page.evaluate(async () => (await import('./js/core/stor
   await pc.keyboard.press('Escape');
   await pc.waitForSelector('#dlg-hotel', { state: 'detached' });
 
-  // Ficha con todo
-  await pc.waitForSelector('.hero img.foto.portada');
-  ok((await pc.getAttribute('.hero img.foto.portada', 'style')).includes('center 20%'), 'Ficha: la foto respeta el encuadre');
-  ok((await pc.locator('.ficha-head.con-logo .placa img').count()) === 1, 'Ficha: logo de la marca en su placa');
-  ok((await pc.getAttribute('.hero-datos a[href*="maps"]', 'href')).endsWith('destination=41.38,2.17'), '«Cómo llegar» con la ubicación del hotel');
-  await pc.click('.hero-datos [data-per="per_1"]');
+  // Banner con todo
+  await pc.waitForSelector('.bh:not(.sin-foto) img.foto.bh-foto');
+  ok((await pc.getAttribute('.bh img.foto.bh-foto', 'style')).includes('center 20%'), 'Banner: la foto respeta el encuadre');
+  ok((await pc.locator('.bh-tit .placa img').count()) === 1, 'Banner: logo de la marca en su placa');
+  ok((await pc.getAttribute('.bh-btns a[href*="maps"]', 'href')).endsWith('destination=41.38,2.17'), '«Cómo llegar» con la ubicación del hotel');
+  await pc.click('.bh [data-per="per_1"]');
   await pc.waitForSelector('#dlg-per[open]');
-  ok(true, 'Tocar la dirección abre la ficha de Marta');
+  ok(true, 'Tocar «Dirige» abre la ficha de Marta');
   await pc.click('#dlg-per [data-close]');
-  await shot(pc, 'identidad-ficha');
+  await shot(pc, 'identidad-banner');
 
-  // El otro hotel de la marca (escrita en minúsculas) también lleva el logo
-  await pc.click('.ctx-chip[data-ctx="hot_22"]');
-  await pc.waitForSelector('.ficha-head.con-logo .placa img');
-  ok(true, 'Hotel Beta («alba hotels») comparte el logo de Alba Hotels');
+  // Saltar a otro hotel desde el nombre: el otro de la marca (escrita en minúsculas) también lleva el logo
+  const saltarA = async (id, nombre) => {
+    await pc.click('.bh-nombre');
+    await pc.waitForSelector('#dlg-elegir[open]');
+    await pc.click(`#dlg-elegir [data-ctx="${id}"]`);
+    await pc.waitForFunction((n) => document.querySelector('.bh-nombre h2')?.textContent === n, nombre);
+  };
+  await pc.click('.bh-nombre');
+  await pc.waitForSelector('#dlg-elegir[open]');
+  ok((await pc.textContent('#dlg-elegir .eh-row.on .nm')) === 'Hotel Alfa', 'La lista marca el hotel elegido');
+  ok((await pc.locator('#dlg-elegir .eh-row').count()) === 4, 'La lista: «Todos» y los 3 hoteles');
+  await pc.keyboard.press('Escape');
+  await saltarA('hot_22', 'Hotel Beta');
+  ok((await pc.locator('.bh-tit .placa img').count()) === 1, 'Hotel Beta («alba hotels») comparte el logo de Alba Hotels');
 
-  // Franja encima de las demás pestañas
-  await pc.click('.ctx-chip[data-ctx="hot_11"]');
-  await pc.click('.nav-v a[data-tab=personas]');
-  await pc.waitForSelector('#franja:not([hidden]) .franja');
-  ok((await pc.textContent('#franja .franja-txt strong')) === 'Hotel Alfa', 'Personas: franja con el hotel elegido');
-  ok((await pc.locator('#franja img.foto.mini').count()) === 1 && (await pc.locator('#franja .placa.sm img').count()) === 1, 'Franja: foto y logo');
-  await pc.click('.nav-v a[data-tab=interacciones]');
-  await pc.waitForSelector('#franja:not([hidden]) .franja');
-  ok(true, 'Interacciones: también con la franja');
-  await pc.click('.nav-v a[data-tab=hoteles]');
-  await pc.waitForSelector('.ficha-grid');
-  ok(await pc.locator('#franja').isHidden(), 'En Hoteles no hay franja: ya está la ficha');
-  await pc.click('.nav-v a[data-tab=personas]');
-  await pc.click('#franja [data-ctx-todos]');
-  await pc.waitForSelector('.ctx-chip[data-ctx=""].on, .ctx-chip[data-ctx=""][aria-pressed="true"], .ctx-chip[data-ctx=""][aria-checked="true"]');
-  ok(await pc.locator('#franja').isHidden(), '«Ver todos» quita el hotel y la franja');
+  // El banner se queda arriba en todas las pestañas
+  await saltarA('hot_11', 'Hotel Alfa');
+  for (const tab of ['interacciones', 'indicadores', 'personas']) {
+    await pc.click(`.tabs a[data-tab=${tab}]`);
+    await pc.waitForFunction((t) => location.hash === `#${t}`, tab);
+    ok((await pc.textContent('.bh-nombre h2')) === 'Hotel Alfa', `${tab}: el banner sigue con el hotel elegido`);
+  }
+  ok((await pc.locator('#mini img.foto.mini-foto').count()) === 1 && (await pc.textContent('#mini .mini-nm')) === 'Hotel Alfa', 'Barra fina preparada: foto y nombre');
+  await pc.click('#zona [data-ctx-todos]');
+  await pc.waitForSelector('#zona .tira');
+  ok((await pc.locator('#zona .bh').count()) === 0, '«Todos» quita el banner y vuelve la tira');
 
-  // Inicio: miniaturas
-  await pc.click('.nav-v a[data-tab=hoteles]');
-  await pc.waitForSelector('.hotel-card');
-  ok((await pc.locator('[data-hotel="hot_11"] img.foto.thumb').count()) === 1, 'Inicio: miniatura con la foto');
+  // Tira: miniaturas
+  ok((await pc.locator('.hcard[data-ctx="hot_11"] img.foto.hc-foto').count()) === 1, 'Tira: miniatura con la foto');
   await shot(pc, 'identidad-inicio');
 
   // ── Ajustes → Marcas ──────────────────────────────────────────────────────
@@ -245,8 +247,8 @@ const marcas = (page) => page.evaluate(async () => (await import('./js/core/stor
     const s = await import('./js/core/store.js');
     await s.save('hotel', 'hot_33', { ...s.get('hot_33').data, foto: 'javascript:alert(1)' });
   });
-  await pc.click('.ctx-chip[data-ctx="hot_33"]');
-  await pc.waitForSelector('.hero .foto.portada.patron');
+  await pc.click('.hcard[data-ctx="hot_33"]');
+  await pc.waitForSelector('.bh .foto.bh-foto.patron');
   ok((await pc.locator('img[src^="javascript"]').count()) === 0, 'Una «foto» que no es imagen no se pinta');
 
   // ── Sincronizar: fotos y logos viajan; un choque de fotos se ve con imágenes ──
@@ -262,15 +264,15 @@ const marcas = (page) => page.evaluate(async () => (await import('./js/core/stor
   await mov.click('#dlg-importar [data-aplicar]');
   await mov.waitForSelector('#dlg-importar', { state: 'detached' });
   if (await mov.locator('#dlg-ajustes[open]').count()) await cerrarAjustes(mov);
-  await mov.click('.ctx-chip[data-ctx=""]');
-  await mov.waitForSelector('[data-hotel="hot_11"] img.foto.thumb');
+  if (await mov.locator('#zona [data-ctx-todos]').count()) await mov.click('#zona [data-ctx-todos]');
+  await mov.waitForSelector('.hcard[data-ctx="hot_11"] img.foto.hc-foto');
   ok(true, 'Móvil: llega la foto del hotel');
-  await mov.click('[data-hotel="hot_11"]');
-  await mov.waitForSelector('.ficha-head.con-logo .placa img');
-  ok((await mov.getAttribute('.hero img.foto.portada', 'style')).includes('center 20%'), 'Móvil: llegan el logo y el encuadre');
+  await mov.click('.hcard[data-ctx="hot_11"]');
+  await mov.waitForSelector('.bh-tit .placa img');
+  ok((await mov.getAttribute('.bh img.foto.bh-foto', 'style')).includes('center 20%'), 'Móvil: llegan el logo y el encuadre');
   const ancho = await mov.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
-  ok(ancho[0] <= ancho[1], 'Móvil: la ficha no se sale de la pantalla');
-  await shot(mov, 'identidad-movil-ficha');
+  ok(ancho[0] <= ancho[1], 'Móvil: el banner no se sale de la pantalla');
+  await shot(mov, 'identidad-movil-banner');
 
   // Cada dispositivo cambia la foto a la vez
   await mov.evaluate(async () => {

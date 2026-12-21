@@ -1,8 +1,10 @@
-// Panel «Datos y ajustes»: sincronización, carga desde Excel, autor, dispositivo, marcas, tema y almacenamiento.
+// Panel «Datos y ajustes»: sincronización, carga desde Excel, autor, dispositivo, marcas, tema, almacenamiento
+// y «Empezar de cero».
 // No es una pestaña: se abre desde el indicador de estado o desde el botón de ajustes.
 
 import { getMeta, setMeta, subscribe, storageInfo, requestPersistence } from '../core/store.js';
-import { esc, icon, fmtBytes, dialog, bindAutosave, vivo } from '../ui.js';
+import { esc, icon, fmtBytes, dialog, bindAutosave, vivo, toast } from '../ui.js';
+import { empezarDeCero } from '../core/sync.js';
 import { getThemePref, setThemePref } from '../theme.js';
 import { APP_VERSION, APP_PHASE } from '../core/version.js';
 import { pintarSync, pintarCopias, clicSync } from './sincronizar.js';
@@ -75,6 +77,12 @@ export function openAjustes({ seccion = null } = {}) {
         <div id="aj-storage" class="storage">Comprobando…</div>
       </section>
 
+      <section class="block">
+        <h3>Empezar de cero</h3>
+        <p class="hint">Borra todos los datos de este dispositivo (hoteles, personas, interacciones, indicadores…) y lo deja como recién instalado. Antes se guarda una copia de seguridad, así que se puede deshacer. Los demás dispositivos no se tocan.</p>
+        <button class="btn ghost danger-txt" type="button" data-cero>${icon('trash', 18)}Empezar de cero</button>
+      </section>
+
       <p class="foot">BCN Radar ${esc(APP_VERSION)} · ${esc(APP_PHASE)}</p>
     </div>`,
   );
@@ -112,8 +120,49 @@ export function openAjustes({ seccion = null } = {}) {
     stopMarcas();
     stopCarga();
   });
-  d.addEventListener('click', (e) => clicSync(e, { copiasEl }));
+  d.addEventListener('click', (e) => {
+    if (e.target.closest('[data-cero]')) return openEmpezarDeCero();
+    clicSync(e, { copiasEl });
+  });
   if (seccion === 'carga') requestAnimationFrame(() => cargaEl.scrollIntoView({ block: 'start' }));
+}
+
+/** Pide escribir BORRAR antes de dejar el dispositivo sin datos (con copia de seguridad antes). */
+function openEmpezarDeCero() {
+  const d = dialog(
+    'dlg-cero',
+    `<form class="dlg-body confirm" novalidate>
+      <h2>¿Empezar de cero en este dispositivo?</h2>
+      <p>Se borran todos los datos de este dispositivo. Antes se guarda una copia de seguridad: para deshacerlo, restáurala en «Copias de seguridad». Los demás dispositivos no se tocan, y lo que tengan vuelve si importas su archivo.</p>
+      <div class="field">
+        <label for="cero-txt">Escribe BORRAR para confirmar</label>
+        <input id="cero-txt" class="input" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <div class="row-btns">
+        <button class="btn danger" type="submit" data-si disabled>Borrar todo</button>
+        <button class="btn ghost" type="button" data-close>Cancelar</button>
+      </div>
+    </form>`,
+  );
+  const txt = d.querySelector('#cero-txt');
+  const si = d.querySelector('[data-si]');
+  const listo = () => txt.value.trim().toUpperCase() === 'BORRAR';
+  txt.addEventListener('input', () => (si.disabled = !listo()));
+  d.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!listo()) return;
+    si.disabled = true;
+    try {
+      await empezarDeCero();
+      d.close();
+      toast('Datos borrados. La copia está en «Copias de seguridad».', { ms: 5000 });
+    } catch (x) {
+      console.error(x);
+      si.disabled = false;
+      toast('No se ha podido borrar', { kind: 'error', ms: 4000 });
+    }
+  });
+  txt.focus();
 }
 
 async function renderStorage(el) {
