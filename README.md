@@ -4,7 +4,7 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 3 · personas en varios hoteles** (v0.8.0): clusters y departamentos en dos hoteles, además del
+> Estado: **fase 3 · personas en varios hoteles** (v0.8.1): clusters y departamentos en dos hoteles, además del
 > selector de hotel arriba, borrar con «Deshacer» y «Empezar de cero». Ver el plan más abajo.
 
 ## Probarla en local
