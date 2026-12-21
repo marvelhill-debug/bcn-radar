@@ -52,13 +52,20 @@ function watchErrors(page, bag) {
     const y = (s) => document.querySelector(s).getBoundingClientRect().top;
     return y('.top') < y('#zona') && y('#zona') < y('.tabs') && y('.tabs') < y('#view');
   });
-  ok(orden, 'Orden: cabecera, zona de hotel, pestañas y la pestaña');
+  ok(orden, 'Orden: cabecera, selector de hotel, pestañas y la pestaña');
   ok((await page.textContent('#pill')).includes('Sin cambios pendientes'), 'Estado 🟢 sin cambios pendientes');
-  ok((await page.locator('.hcard').count()) === 0 && (await page.locator('#zona .empty [data-hotel-nuevo]').count()) === 1, 'Sin hoteles en el código: la zona de hotel empieza vacía');
+  ok(
+    (await page.getAttribute('#zona', 'data-modo')) === 'vacia' && (await page.textContent('#zona .sel-nm')).includes('Añade tu primer hotel') && (await page.locator('#vacia [data-hotel-nuevo]').count()) === 1,
+    'Sin hoteles en el código: el selector invita a añadir el primero',
+  );
 
   // Alta de hoteles (datos ficticios)
   const alta = async (codigo, nombre, marca, foco) => {
-    await page.click('#zona [data-hotel-nuevo]');
+    if (await page.locator('#zona [data-hotel-nuevo]').count()) await page.click('#zona [data-hotel-nuevo]');
+    else {
+      await page.click('#zona .sel-btn');
+      await page.click('#dlg-elegir [data-hotel-nuevo]');
+    }
     await page.waitForSelector('#dlg-hotel[open]');
     await page.fill('#ht-codigo', codigo);
     await page.fill('#ht-nombre', nombre);
@@ -78,28 +85,39 @@ function watchErrors(page, bag) {
   await alta('101', 'Hotel Repetido', '', false);
   ok((await page.textContent('#ht-err')).includes('Ya tienes un hotel con el código 0101'), 'Mismo número con o sin ceros a la izquierda: avisa y no lo duplica');
   await page.click('#dlg-hotel [data-close]');
-  ok((await page.locator('.hcard').count()) === 3, 'Tres hoteles dados de alta');
-  const firstName = await page.locator('.hcard .hc-nm').first().textContent();
+  ok((await page.getAttribute('#zona', 'data-modo')) === 'todos' && (await page.locator('#vacia section').count()) === 0, 'Con hoteles: el selector pasa a «Todos los hoteles» y se va la bienvenida');
+  await page.click('#zona .sel-btn');
+  await page.waitForSelector('#dlg-elegir[open]');
+  ok((await page.locator('#dlg-elegir .eh-row[data-ctx]:not(.todos)').count()) === 3, 'Tres hoteles dados de alta, en la lista del selector');
+  const firstName = await page.locator('#dlg-elegir .eh-row:not(.todos) .nm').first().textContent();
   ok(firstName === 'Hotel Beta', 'El hotel foco va primero');
   const ids = await page.evaluate(async () => (await import('./js/core/store.js')).list('hotel').map((h) => h.id).sort());
   ok(ids.join(',') === 'hot_101,hot_202,hot_303', `El ID sale del número de hotel: ${ids.join(', ')}`);
 
-  // Tocar un hotel lo pone en contexto (su banner arriba); la ficha va con guardado automático
-  await page.click('.hcard[data-ctx="hot_101"]');
-  await page.waitForSelector('#zona .bh');
-  ok((await page.textContent('.bh-nombre')).includes('Hotel Alfa'), 'Tocar un hotel lo pone en contexto: su banner sale arriba');
-  ok((await page.locator('.bh-meta .code').textContent()) === '0101', 'El código se muestra tal como se escribió');
-  await page.click('[data-ficha]');
+  // Elegir un hotel lo pone en contexto (el selector lo dice); la ficha va con guardado automático
+  await page.click('#dlg-elegir [data-ctx="hot_101"]');
+  await page.waitForFunction(() => document.querySelector('#zona')?.dataset.modo === 'hotel');
+  ok((await page.textContent('#zona .sel-nm')).trim() === 'Hotel Alfa' && !(await page.locator('#dlg-elegir').count()), 'Elegir un hotel de la lista lo pone en contexto y cierra la lista');
+  await page.click('#zona .sel-btn');
+  await page.waitForSelector('#dlg-elegir[open]');
+  ok((await page.textContent('#dlg-elegir .eh-fila.on .nm')) === 'Hotel Alfa', 'La lista marca el hotel elegido');
+  await page.click('#dlg-elegir [data-ficha="hot_101"]');
   await page.waitForSelector('#dlg-hotel[open]');
+  ok((await page.inputValue('#ht-codigo-fijo')) === '0101', 'La ficha se abre desde la lista; el código se muestra tal como se escribió');
   await page.fill('#ht-nombre', '');
   ok((await page.textContent('#ht-err')).includes('no puede quedar vacío'), 'Nombre vacío: avisa y no guarda');
   await page.fill('#ht-nombre', 'Hotel Alfa Centro');
   await page.waitForFunction(() => document.querySelector('#ht-st')?.textContent === 'Guardado');
   await page.click('#dlg-hotel [data-close]');
-  ok((await page.textContent('.bh-nombre h2')) === 'Hotel Alfa Centro', 'El banner refleja la edición');
-  await page.click('#zona [data-ctx-todos]');
-  await page.waitForSelector('#zona .tira');
-  ok((await page.locator('.hcard[data-ctx="hot_101"] .hc-nm').textContent()) === 'Hotel Alfa Centro', 'Edición guardada automáticamente');
+  ok((await page.textContent('#zona .sel-nm')).trim() === 'Hotel Alfa Centro', 'El selector refleja la edición');
+  await page.click('#zona .sel-btn');
+  await page.click('#dlg-elegir [data-ctx=""]');
+  await page.waitForFunction(() => document.querySelector('#zona')?.dataset.modo === 'todos');
+  await page.click('#zona .sel-btn');
+  await page.waitForSelector('#dlg-elegir[open]');
+  ok((await page.textContent('#dlg-elegir [data-ctx="hot_101"] .nm')) === 'Hotel Alfa Centro', 'Edición guardada automáticamente');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#dlg-elegir', { state: 'detached' });
   await shot(page, 'escritorio-claro-hoteles');
 
   // Ajustes: autoguardado del nombre del dispositivo y tema
@@ -180,8 +198,11 @@ function watchErrors(page, bag) {
   await ctx.setOffline(true);
   await page.reload();
   await page.waitForSelector('.tabs a', { timeout: 5000 });
-  await page.waitForSelector('.hcard');
-  ok((await page.locator('.hcard').count()) === 3, 'Sin conexión: la app abre y muestra los datos');
+  await page.waitForSelector('#zona .sel-btn');
+  await page.click('#zona .sel-btn');
+  await page.waitForSelector('#dlg-elegir[open]');
+  ok((await page.locator('#dlg-elegir .eh-row[data-ctx]:not(.todos)').count()) === 3, 'Sin conexión: la app abre y muestra los datos');
+  await page.keyboard.press('Escape');
   await ctx.setOffline(false);
 
   // Dos pestañas abiertas a la vez

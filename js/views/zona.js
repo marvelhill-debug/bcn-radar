@@ -1,131 +1,109 @@
-// Zona de hotel: lo primero debajo de la cabecera, encima de las pestañas. Elige y enseña el hotel en
-// el que estás, que filtra Personas, Interacciones e Indicadores.
-//  · Con «Todos»: una tira de tarjetas (foto, nombre y días sin visita; primero los foco y después los
-//    que llevan más días sin visita). Tocar una elige ese hotel.
-//  · Con un hotel: su banner (foto, logo, nombre, última visita, quién lo dirige) con Cómo llegar,
-//    Ficha y Todos. Tocar el nombre abre la lista de hoteles para saltar a otro.
-//  · Al bajar, la zona sale de la pantalla y queda una barra fina fija con el hotel y las pestañas.
+// Selector de hotel: la segunda fila de la barra, encima de las pestañas. Es lo primero que se elige
+// (un hotel o «Todos») y filtra Personas, Interacciones e Indicadores.
+//  · El botón grande dice dónde estás: la foto y el nombre del hotel, la última visita y quién lo dirige
+//    (con «Todos», cuántos hoteles llevan más de 15 días sin visita). Al tocarlo se abre la lista.
+//  · La lista: «Todos» y los hoteles (primero los foco y después los que más días llevan sin visita), con su
+//    foto y sus días sin visita; desde cada uno se abre su ficha. En el móvil sube desde abajo; en el
+//    ordenador se despliega debajo del botón.
+//  · A la derecha: «Cómo llegar» con un hotel que tiene ubicación; con «Todos», la ubicación (elegir el
+//    hotel en el que estás).
+//  · Selector y pestañas se quedan fijos al bajar.
+//  · Sin ningún hotel todavía: el selector invita a añadir el primero y, encima de la pestaña, una tarjeta
+//    ofrece también cargarlos desde Excel o traer los datos de otro dispositivo.
 
 import { UMBRAL_VISITA } from '../core/schema.js';
 import { hotelesPorVisita, ultimaVisita, direccionDe, hoteles } from '../core/consultas.js';
 import { RADIO_AQUI } from '../core/ubicacion.js';
-import { esImagen } from '../core/imagenes.js';
 import { hotelActual, elegirHotel, localizar, cercania, hayUbicaciones, estadoUbicacion } from '../contexto.js';
 import { esc, icon, dialog, plural } from '../ui.js';
 import { hace } from './comun.js';
-import { fotoHotel, logoMarca } from './identidad.js';
-import { openNuevoHotel, openFichaHotel, distTexto } from './hoteles.js';
-import { openPersona } from './personas.js';
+import { fotoHotel } from './identidad.js';
+import { openNuevoHotel, openFichaHotel } from './hoteles.js';
 import { openAjustes } from './ajustes.js';
 import { importarDesdeArchivo } from './sincronizar.js';
 
 const tarde = (dias) => dias == null || dias > UMBRAL_VISITA;
 const textoVisita = (dias) => (dias == null ? 'Sin visitas' : hace(dias));
 const aqui = () => new Set(cercania().filter((x) => x.d <= RADIO_AQUI).map((x) => x.h.id));
+const aviso = '<i class="sel-aviso" aria-hidden="true"></i>';
 
 /** Botón de ubicación: vuelve al modo automático (elige el hotel en el que estás). */
-function botonUbicacion() {
+function botonUbicacion(attr = 'data-zona-loc', cls = 'sel-acc') {
   if (!hayUbicaciones()) return '';
   const { buscando, permiso } = estadoUbicacion();
-  return `<button class="icon-btn zona-loc${buscando ? ' busy' : ''}" data-zona-loc aria-label="${
-    permiso === 'granted' ? 'Buscar el hotel en el que estoy' : 'Usar mi ubicación para elegir el hotel'
-  }" title="Elegir el hotel en el que estoy">${icon('locate', 20)}</button>`;
+  const txt = permiso === 'granted' ? 'Buscar el hotel en el que estoy' : 'Usar mi ubicación para elegir el hotel';
+  return `<button class="${cls}${buscando ? ' busy' : ''}" ${attr} aria-label="${txt}" title="Elegir el hotel en el que estoy">${icon('locate', 20)}</button>`;
 }
 
 export function renderZona(el) {
   const h = hotelActual();
   const hs = hoteles();
-  const antes = el.querySelector('.tira')?.scrollLeft || 0; // la tira no vuelve al principio al repintar
   el.dataset.modo = h ? 'hotel' : hs.length ? 'todos' : 'vacia';
-  el.innerHTML = h ? banner(h) : hs.length ? tira() : vacia();
-  const t = el.querySelector('.tira');
-  if (t) t.scrollLeft = antes;
+  el.innerHTML = `<div class="selector-in">${h ? conHotel(h) : hs.length ? conTodos() : sinHoteles()}</div>`;
 }
 
-// ── Con «Todos» ─────────────────────────────────────────────────────────────
-
-function tira() {
-  const hs = hotelesPorVisita();
-  const foco = hs.filter((x) => x.hotel.data.foco).length;
-  const nTarde = hs.filter((x) => tarde(x.dias)).length;
-  const estoy = aqui();
-  return `<div class="zona-head">
-      <h2>Todos los hoteles</h2>
-      <span class="sub">${plural(hs.length, 'hotel', 'hoteles')}${foco ? ` · ${foco} foco` : ''}${
-        nTarde ? `<span class="zh-tarde"><span class="sep"> · </span><span class="visita late">${plural(nTarde, 'lleva', 'llevan')} más de ${UMBRAL_VISITA} días sin visita</span></span>` : ''
-      }</span>
-      <span class="zona-acc">${botonUbicacion()}<button class="btn ghost sm" data-hotel-nuevo>${icon('plus', 16)}Hotel</button></span>
-    </div>
-    <div class="tira" role="list">${hs.map((x) => tarjeta(x, estoy)).join('')}</div>`;
-}
-
-function tarjeta({ hotel: h, dias }, estoy) {
-  const visita = textoVisita(dias);
-  return `<button class="hcard" role="listitem" data-ctx="${esc(h.id)}" aria-label="${esc(h.data.nombre)}. Última visita: ${esc(visita)}${estoy.has(h.id) ? '. Estás aquí' : ''}. Elegir">
-    ${fotoHotel(h, 'hc-foto')}
-    ${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}
-    <span class="hc-nm">${esc(h.data.nombre)}</span>
-    <span class="visita${tarde(dias) ? ' late' : ''}">${icon(estoy.has(h.id) ? 'pin' : 'calendar', 13)}${esc(estoy.has(h.id) ? `Aquí · ${visita}` : visita)}</span>
-  </button>`;
-}
-
-function vacia() {
-  return `<section class="empty zona-vacia">
-    ${icon('hotel', 32)}
-    <p>Todavía no hay hoteles. Da de alta los que sigues, cada uno con su número de código de hotel: ese número lo identifica en todos tus dispositivos y en el Excel.</p>
-    <div class="row-btns">
-      <button class="btn primary" data-hotel-nuevo>${icon('plus', 18)}Añadir el primero</button>
-      <button class="btn ghost" data-carga-excel>${icon('upload', 18)}Cargarlos desde Excel</button>
-      <button class="btn ghost" data-importar-datos>${icon('download', 18)}Traer los datos de otro dispositivo</button>
-    </div>
-  </section>`;
-}
-
-// ── Con un hotel ────────────────────────────────────────────────────────────
-
-function banner(h) {
+function conHotel(h) {
   const { dias } = ultimaVisita(h.id);
-  const dist = distTexto(h);
   const dir = direccionDe(h.id);
   const u = h.data.ubicacion;
-  return `<div class="bh${esImagen(h.data.foto) ? '' : ' sin-foto'}">
-    ${fotoHotel(h, 'bh-foto')}
-    <div class="bh-info">
-      <div class="bh-tit">
-        ${logoMarca(h, 'sm')}
-        <button class="bh-nombre" data-elegir aria-label="${esc(h.data.nombre)}. Cambiar de hotel" aria-haspopup="dialog"><h2>${esc(h.data.nombre)}</h2>${icon('chevron', 18)}</button>
-        ${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}
-        <span class="zona-acc">${botonUbicacion()}</span>
-      </div>
-      <p class="bh-meta">
-        <span class="code">${esc(h.data.codigo)}</span>${h.data.marca ? ` · ${esc(h.data.marca)}` : ''}
-        · <span class="visita${tarde(dias) ? ' late' : ''}">${icon('calendar', 13)}${dias == null ? 'sin visitas' : `última visita ${esc(hace(dias))}`}</span>
-        ${dist ? ` · ${icon('pin', 13)}${esc(dist)}` : u ? '' : ' · sin ubicación'}
-      </p>
-      ${
-        dir.length
-          ? `<p class="bh-meta">Dirige ${dir.map((p) => `<button class="link-in" data-per="${esc(p.id)}">${esc(p.data.nombre)}</button>`).join(', ')}</p>`
-          : ''
-      }
-      <div class="row-btns bh-btns">
-        ${u ? `<a class="btn ghost sm" href="https://www.google.com/maps/dir/?api=1&destination=${u.lat},${u.lon}" target="_blank" rel="noopener">${icon('route', 16)}Cómo llegar</a>` : ''}
-        <button class="btn ghost sm" data-ficha>${icon('edit', 16)}Ficha</button>
-        <button class="btn ghost sm" data-ctx-todos>${icon('close', 16)}Todos</button>
-      </div>
-    </div>
-  </div>`;
+  const meta = [
+    aqui().has(h.id) ? 'Estás aquí' : '',
+    dias == null ? 'Sin visitas' : `Última visita ${hace(dias)}`,
+    dir.length ? `Dirige ${dir.map((p) => p.data.nombre).join(', ')}` : '',
+  ].filter(Boolean);
+  return `<button class="sel-btn" data-elegir aria-haspopup="dialog" aria-label="${esc(h.data.nombre)}. ${esc(meta.join('. '))}. Cambiar de hotel">
+      ${fotoHotel(h, 'sel-foto')}
+      <span class="sel-txt">
+        <span class="sel-nm"><span>${esc(h.data.nombre)}</span>${icon('chevron', 18)}</span>
+        <span class="sel-meta">${tarde(dias) ? aviso : ''}${esc(meta.join(' · '))}</span>
+      </span>
+    </button>
+    ${
+      u
+        ? `<a class="sel-acc" href="https://www.google.com/maps/dir/?api=1&destination=${u.lat},${u.lon}" target="_blank" rel="noopener" aria-label="Cómo llegar a ${esc(h.data.nombre)}" title="Cómo llegar">${icon('route', 20)}<span class="only-desk">Cómo llegar</span></a>`
+        : ''
+    }`;
 }
 
-// ── Barra fina (al bajar) ───────────────────────────────────────────────────
+function conTodos() {
+  const hs = hotelesPorVisita();
+  const nTarde = hs.filter((x) => tarde(x.dias)).length;
+  const meta = nTarde
+    ? `${aviso}${plural(nTarde, 'lleva', 'llevan')} más de ${UMBRAL_VISITA} días sin visita`
+    : `${plural(hs.length, 'hotel', 'hoteles')}, todos visitados en los últimos ${UMBRAL_VISITA} días`;
+  return `<button class="sel-btn" data-elegir aria-haspopup="dialog">
+      <span class="sel-ico">${icon('grid', 22)}</span>
+      <span class="sel-txt">
+        <span class="sel-nm"><span>Todos los hoteles</span>${icon('chevron', 18)}</span>
+        <span class="sel-meta">${meta}</span>
+      </span>
+    </button>
+    ${botonUbicacion()}`;
+}
 
-export function renderMini(el) {
-  const h = hotelActual();
-  el.innerHTML = h
-    ? `${fotoHotel(h, 'mini-foto')}<button class="mini-nm" data-elegir aria-haspopup="dialog">${esc(h.data.nombre)}${icon('chevron', 16)}</button>
-       <button class="icon-btn" data-ctx-todos aria-label="Ver todos los hoteles" title="Todos">${icon('close', 18)}</button>`
-    : hoteles().length
-      ? `<button class="mini-nm" data-elegir aria-haspopup="dialog">Todos los hoteles${icon('chevron', 16)}</button>`
-      : '';
+function sinHoteles() {
+  return `<button class="sel-btn" data-hotel-nuevo>
+      <span class="sel-ico">${icon('plus', 22)}</span>
+      <span class="sel-txt">
+        <span class="sel-nm"><span>Añade tu primer hotel</span></span>
+        <span class="sel-meta">Con su número de código de hotel</span>
+      </span>
+    </button>`;
+}
+
+/** Tarjeta de bienvenida encima de la pestaña mientras no haya ningún hotel. */
+export function renderVacia(el) {
+  el.innerHTML = hoteles().length
+    ? ''
+    : `<section class="empty zona-vacia">
+        ${icon('hotel', 32)}
+        <p>Todavía no hay hoteles. Da de alta los que sigues, cada uno con su número de código de hotel: ese número lo identifica en todos tus dispositivos y en el Excel.</p>
+        <div class="row-btns">
+          <button class="btn primary" data-hotel-nuevo>${icon('plus', 18)}Añadir el primero</button>
+          <button class="btn ghost" data-carga-excel>${icon('upload', 18)}Cargarlos desde Excel</button>
+          <button class="btn ghost" data-importar-datos>${icon('download', 18)}Traer los datos de otro dispositivo</button>
+        </div>
+      </section>`;
 }
 
 // ── Lista para elegir hotel ─────────────────────────────────────────────────
@@ -133,49 +111,73 @@ export function renderMini(el) {
 export function openElegirHotel() {
   const actual = hotelActual()?.id || '';
   const estoy = aqui();
-  const fila = ({ hotel: h, dias }) => `<button class="eh-row${h.id === actual ? ' on' : ''}" data-ctx="${esc(h.id)}" aria-pressed="${h.id === actual}">
-      ${fotoHotel(h, 'eh-foto')}
-      <span class="eh-main"><span class="nm">${esc(h.data.nombre)}</span>${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}</span>
-      <span class="visita${tarde(dias) ? ' late' : ''}">${estoy.has(h.id) ? `${icon('pin', 13)}Aquí · ` : ''}${esc(textoVisita(dias))}</span>
-    </button>`;
+  const hs = hotelesPorVisita();
+  const nTarde = hs.filter((x) => tarde(x.dias)).length;
+  const fila = ({ hotel: h, dias }) => `<div class="eh-fila${h.id === actual ? ' on' : ''}">
+      <button class="eh-row" data-ctx="${esc(h.id)}" aria-pressed="${h.id === actual}">
+        ${fotoHotel(h, 'eh-foto')}
+        <span class="eh-main"><span class="nm">${esc(h.data.nombre)}</span>${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}</span>
+        <span class="visita${tarde(dias) ? ' late' : ''}">${estoy.has(h.id) ? `${icon('pin', 13)}Aquí · ` : ''}${esc(textoVisita(dias))}</span>
+      </button>
+      <button class="icon-btn eh-ficha" data-ficha="${esc(h.id)}" aria-label="Ficha de ${esc(h.data.nombre)}" title="Ficha">${icon('edit', 18)}</button>
+    </div>`;
   const d = dialog(
     'dlg-elegir',
     `<div class="dlg-head">
       <h2>Elegir hotel</h2>
+      ${botonUbicacion('data-eh-loc', 'icon-btn zona-loc')}
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="dlg-body eh-lista">
-      <button class="eh-row todos${actual ? '' : ' on'}" data-ctx="" aria-pressed="${!actual}"><span class="eh-main"><span class="nm">Todos los hoteles</span></span></button>
-      ${hotelesPorVisita().map(fila).join('')}
+      <div class="eh-fila${actual ? '' : ' on'}">
+        <button class="eh-row todos" data-ctx="" aria-pressed="${!actual}">
+          <span class="eh-ico">${icon('grid', 20)}</span>
+          <span class="eh-main"><span class="nm">Todos los hoteles</span></span>
+          ${nTarde ? `<span class="visita late">${nTarde} con más de ${UMBRAL_VISITA} días</span>` : ''}
+        </button>
+      </div>
+      ${hs.map(fila).join('')}
       <button class="btn ghost sm" data-hotel-nuevo>${icon('plus', 16)}Añadir hotel</button>
     </div>`,
   );
+  d.classList.add('elegir');
+  colocar(d);
   d.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ctx]');
-    if (b) {
+    const t = e.target;
+    const c = t.closest('[data-ctx]');
+    const f = t.closest('[data-ficha]');
+    if (c) {
       d.close();
-      elegirHotel(b.dataset.ctx || null);
-    }
-    if (e.target.closest('[data-hotel-nuevo]')) {
+      elegirHotel(c.dataset.ctx || null);
+    } else if (f) {
+      d.close();
+      openFichaHotel(f.dataset.ficha);
+    } else if (t.closest('[data-hotel-nuevo]')) {
       d.close();
       openNuevoHotel();
+    } else if (t.closest('[data-eh-loc]')) {
+      d.close();
+      localizar({ pedir: true, forzar: true });
     }
   });
 }
 
-// ── Clics (zona y barra fina) ───────────────────────────────────────────────
+/** En el ordenador, la lista se despliega justo debajo del botón (en el móvil sube desde abajo). */
+function colocar(d) {
+  const b = document.querySelector('#zona .sel-btn')?.getBoundingClientRect();
+  if (!b || !matchMedia('(min-width: 900px)').matches) return;
+  d.style.setProperty('--el-top', `${Math.round(b.bottom + 6)}px`);
+  d.style.setProperty('--el-left', `${Math.round(b.left)}px`);
+  d.style.setProperty('--el-ancho', `${Math.round(Math.max(b.width, 440))}px`);
+}
+
+// ── Clics (selector y tarjeta de bienvenida) ────────────────────────────────
 
 export function clicZona(e) {
   const t = e.target;
-  const c = t.closest('[data-ctx]');
-  if (c) return elegirHotel(c.dataset.ctx || null);
-  if (t.closest('[data-ctx-todos]')) return elegirHotel(null);
   if (t.closest('[data-elegir]')) return openElegirHotel();
-  if (t.closest('[data-ficha]')) return openFichaHotel(hotelActual()?.id);
   if (t.closest('[data-zona-loc]')) return localizar({ pedir: true, forzar: true });
   if (t.closest('[data-hotel-nuevo]')) return openNuevoHotel();
   if (t.closest('[data-carga-excel]')) return openAjustes({ seccion: 'carga' });
   if (t.closest('[data-importar-datos]')) return importarDesdeArchivo();
-  const p = t.closest('[data-per]');
-  if (p) return openPersona(p.dataset.per);
 }

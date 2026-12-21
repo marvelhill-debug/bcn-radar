@@ -1,5 +1,5 @@
 // Hoteles: alta y ficha (datos, contexto, foto, ubicación y borrar).
-// Ya no son una pestaña: el hotel se elige arriba, en la zona de hotel (zona.js), y su ficha se abre
+// Ya no son una pestaña: el hotel se elige arriba, en el selector (zona.js), y su ficha se abre
 // desde allí. Los hoteles no vienen escritos en el código: los das de alta tú, uno a uno o desde Excel.
 
 import { get, save } from '../core/store.js';
@@ -13,7 +13,7 @@ import { fotoHotel } from './identidad.js';
 import { guardarLogo } from './marcas.js';
 import { botonBorrar, borrarHotel } from './borrar.js';
 
-export const distTexto = (h) => {
+const distTexto = (h) => {
   const d = distanciaA(h);
   return d == null ? '' : d <= RADIO_AQUI ? 'estás aquí' : `a ${fmtDistancia(d)}`;
 };
@@ -117,7 +117,7 @@ export function openFichaHotel(id) {
         <h3>Foto</h3>
         <div id="ht-foto"></div>
         <p class="error" id="ht-foto-err" role="alert"></p>
-        <small class="hint">Se reduce sola, a unos 200 KB, y viaja al sincronizar. Sale arriba, en el banner del hotel y en su tarjeta.</small>
+        <small class="hint">Se reduce sola, a unos 200 KB, y viaja al sincronizar. Sale arriba, en el selector de hotel, y en la lista de hoteles.</small>
       </section>
       <section class="block">
         <h3>Ubicación</h3>

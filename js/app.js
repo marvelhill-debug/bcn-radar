@@ -1,7 +1,7 @@
 // Arranque de BCN Radar. Estructura (igual en móvil y en ordenador):
-//   cabecera (marca, sincronización, ajustes) → zona de hotel (zona.js) → pestañas fijas
-//   (Personas · Interacciones · Indicadores) → la pestaña. Al bajar, la zona de hotel sale de la
-//   pantalla y queda una barra fina con el hotel encima de las pestañas.
+//   barra (marca, sincronización, ajustes) → selector de hotel, en la misma barra (zona.js) → pestañas
+//   (Personas · Interacciones · Indicadores) → la pestaña. Al bajar, el selector y las pestañas se
+//   quedan fijos arriba.
 // También: indicador de sincronización y service worker.
 
 import { initStore, subscribe, syncStatus, getMeta, requestPersistence } from './core/store.js';
@@ -11,14 +11,14 @@ import { esc, icon, logo, fmtDateTime, vivo } from './ui.js';
 import { initTheme } from './theme.js';
 import { syncLabel, syncShort } from './sync-label.js';
 import { initContexto, hotelActualId } from './contexto.js';
-import { renderZona, renderMini, clicZona } from './views/zona.js';
+import { renderZona, renderVacia, clicZona } from './views/zona.js';
 import { renderPersonas } from './views/personas.js';
 import { renderInteracciones, openNuevaInteraccion } from './views/interacciones.js';
 import { renderIndicadores } from './views/indicadores.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
 
-// Tres pestañas, debajo de la zona de hotel. La app abre en Personas («A quién te toca ver»).
-// Hoteles ya no es una pestaña: el hotel se elige en la zona de hotel. La Agenda se descartó (duplicaba Outlook).
+// Tres pestañas, debajo del selector de hotel. La app abre en Personas («A quién te toca ver»).
+// Hoteles ya no es una pestaña: el hotel se elige en el selector. La Agenda se descartó (duplicaba Outlook).
 const TABS = [
   { id: 'personas', label: 'Personas', icon: 'people', render: renderPersonas },
   { id: 'interacciones', label: 'Interacciones', icon: 'chat', render: renderInteracciones },
@@ -37,14 +37,14 @@ function shell() {
         <button class="me" data-action="ajustes" id="me"></button>
       </div>
     </header>
-    <section class="zona" id="zona" aria-label="Hotel"></section>
     <div class="pegado" id="pegado">
-      <div class="mini" id="mini"></div>
+      <section class="selector" id="zona" aria-label="Hotel"></section>
       <nav class="tabs" aria-label="Secciones">${TABS.map(
         (t) => `<a href="#${t.id}" data-tab="${t.id}">${icon(t.icon, 18)}<span>${t.label}</span><span class="badge" data-badge="${t.id}" hidden></span></a>`,
       ).join('')}</nav>
     </div>
     <main class="main">
+      <div class="bienvenida" id="vacia"></div>
       <div id="view" class="view" tabindex="-1"></div>
     </main>
     <button class="fab" data-action="nueva-int" aria-label="Nueva interacción">${icon('plus', 22)}<span>Interacción</span></button>
@@ -58,18 +58,14 @@ function shell() {
     const a = e.target.closest('[data-action]');
     if (a?.dataset.action === 'ajustes') openAjustes();
     if (a?.dataset.action === 'nueva-int') openNuevaInteraccion();
-    if (e.target.closest('#zona, #mini')) clicZona(e);
+    if (e.target.closest('#zona, #vacia')) clicZona(e);
   });
-
-  // Barra fina: aparece cuando la zona de hotel sale de la pantalla.
-  const pegado = document.getElementById('pegado');
-  new IntersectionObserver(([x]) => pegado.classList.toggle('compacta', !x.isIntersecting), { threshold: 0 }).observe(document.getElementById('zona'));
 }
 
-/** Zona de hotel y barra fina: se repintan cuando cambia el hotel elegido o sus datos. */
+/** Selector de hotel (y la bienvenida sin hoteles): se repintan cuando cambia el hotel elegido o sus datos. */
 function renderHotel() {
   renderZona(document.getElementById('zona'));
-  renderMini(document.getElementById('mini'));
+  renderVacia(document.getElementById('vacia'));
 }
 
 function renderSync() {
@@ -124,16 +120,13 @@ function route() {
 }
 
 /**
- * Al cambiar de pestaña o de hotel con la zona de hotel ya fuera de la pantalla, la vista empieza arriba
- * del todo, justo debajo de la barra fija (si no, te quedarías a media lista de otra cosa).
+ * Al cambiar de pestaña o de hotel habiendo bajado, la vista vuelve a empezar justo debajo del selector y las
+ * pestañas (si no, te quedarías a media lista de otra cosa). La parte fija empieza donde acaba la barra de
+ * arriba (offsetTop de un elemento fijo daría dónde está pegado, no su sitio en la página).
  */
 function alPrincipioDeLaVista() {
-  const pegado = document.getElementById('pegado');
-  if (!pegado.classList.contains('compacta')) return;
-  // offsetTop de un elemento fijo (sticky) da dónde está pegado, no su sitio en la página: se mide desde la
-  // zona de hotel, que va justo encima. Un píxel más para que la zona siga fuera y no vuelva a abrirse.
-  const zona = document.getElementById('zona');
-  scrollTo({ top: zona.getBoundingClientRect().bottom + scrollY + parseFloat(getComputedStyle(pegado).marginTop || 0) + 1 });
+  const y = document.querySelector('header.top').getBoundingClientRect().bottom + scrollY;
+  if (scrollY > y + 1) scrollTo({ top: y });
 }
 
 function registerSW() {

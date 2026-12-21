@@ -3,7 +3,8 @@
 //    el objetivo, su evolución mes a mes y el detalle de cada hotel.
 //  · Pestaña Indicadores con un hotel: solo ese hotel, comparado con el mes anterior, el total BCN y el objetivo.
 //  · Arriba eliges «Visibles» (los que marcas en el catálogo) o «Todos» los indicadores.
-//  · Barrita en la ficha del hotel: cada indicador visible en una tesela, con las tres comparaciones.
+//  · Con un hotel elegido, una barrita arriba de la pestaña: cada indicador visible en una tesela, con las
+//    tres comparaciones; tocar una baja hasta su detalle.
 //  · Catálogo: todos los indicadores; cuáles se ven, cómo se acumulan, si es mejor que suban o bajen,
 //    el objetivo (común para todos los hoteles) y la definición.
 

@@ -1,7 +1,6 @@
-// Identidad visual del hotel: su foto (banner, tarjeta o miniatura) y el logo de su marca.
+// Identidad visual del hotel: su foto (en el selector, en la lista de hoteles y en su ficha).
 // Las fotos y los logos los sube cada uno desde la app: nunca están en el código (el repositorio es público).
 
-import { marcaDe } from '../core/consultas.js';
 import { esImagen } from '../core/imagenes.js';
 import { esc } from '../ui.js';
 
@@ -13,10 +12,4 @@ export function fotoHotel(h, cls = '') {
   return esImagen(f)
     ? `<img class="foto ${cls}" src="${esc(f)}" alt="" style="object-position:${ENCUADRE[h.data.encuadre] || 'center'}">`
     : `<span class="foto patron ${cls}" aria-hidden="true"></span>`;
-}
-
-/** Logo de la marca del hotel sobre una placa blanca (se ve igual en modo claro y oscuro). */
-export function logoMarca(h, cls = '') {
-  const m = marcaDe(h);
-  return esImagen(m?.data.logo) ? `<span class="placa ${cls}"><img src="${esc(m.data.logo)}" alt="${esc(m.data.nombre)}"></span>` : '';
 }

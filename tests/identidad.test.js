@@ -94,6 +94,26 @@ const sinSelectores = () => {
 
 const hotel = (page, id) => page.evaluate(async (id) => (await import('./js/core/store.js')).get(id)?.data, id);
 /** Espera a que el hotel guardado cumpla una condición (sondea el almacén: las esperas de Playwright no esperan promesas). */
+/** Lista del selector de hotel: abrir, elegir, abrir una ficha. */
+async function abrirLista(page) {
+  await page.click('#zona .sel-btn');
+  await page.waitForSelector('#dlg-elegir[open]');
+}
+async function cerrarLista(page) {
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#dlg-elegir', { state: 'detached' });
+}
+async function elegir(page, id, nombre) {
+  await abrirLista(page);
+  await page.click(`#dlg-elegir [data-ctx="${id || ''}"]`);
+  if (id) await page.waitForFunction((n) => document.querySelector('#zona .sel-nm')?.textContent.trim() === n, nombre);
+  else await page.waitForFunction(() => document.querySelector('#zona')?.dataset.modo === 'todos');
+}
+async function ficha(page, id) {
+  await abrirLista(page);
+  await page.click(`#dlg-elegir [data-ficha="${id}"]`);
+  await page.waitForSelector('#dlg-hotel[open]');
+}
 async function hastaHotel(page, id, cond, ms = 10000) {
   const t = Date.now();
   while (Date.now() - t < ms) {
@@ -125,18 +145,17 @@ const marcas = (page) => page.evaluate(async () => (await import('./js/core/stor
     await s.save('persona', 'per_2', { nombre: 'Jordi Puig', contacto: '', contexto: '' });
     await s.save('asignacion', 'asg_2', { personaId: 'per_2', hotelId: 'hot_11', puesto: 'Jefe de recepción', departamento: '', desde: '2024-01-01', hasta: '' });
   });
-  await pc.waitForSelector('.hcard');
-  ok((await pc.locator('.hcard .foto.patron.hc-foto').count()) === 3, 'Sin foto: cada tarjeta lleva el dibujo de la app');
+  await pc.waitForSelector('#zona[data-modo="todos"]');
+  await abrirLista(pc);
+  ok((await pc.locator('#dlg-elegir .foto.patron.eh-foto').count()) === 3, 'Sin foto: cada hotel de la lista lleva el dibujo de la app');
+  await cerrarLista(pc);
 
-  await pc.click('.hcard[data-ctx="hot_11"]');
-  await pc.waitForSelector('#zona .bh');
-  ok((await pc.locator('.bh.sin-foto .foto.bh-foto.patron').count()) === 1, 'Banner sin foto: con el dibujo, en pequeño');
-  ok((await pc.locator('.bh-tit .placa').count()) === 0, 'Sin logo todavía: no hay placa');
-  ok((await pc.textContent('.bh')).includes('Dirige Marta Soler'), 'La directora general sale sola en «Dirige»');
-  ok((await pc.locator('.bh-btns a[href*="maps"]').count()) === 1, 'Con ubicación guardada: «Cómo llegar»');
+  await elegir(pc, 'hot_11', 'Hotel Alfa');
+  ok((await pc.locator('#zona .foto.sel-foto.patron').count()) === 1, 'Selector sin foto: con el dibujo');
+  ok((await pc.textContent('#zona .sel-meta')).includes('Dirige Marta Soler'), 'La directora general sale sola en «Dirige»');
+  ok((await pc.locator('#zona a.sel-acc[href*="maps"]').count()) === 1, 'Con ubicación guardada: «Cómo llegar»');
 
-  await pc.click('#zona [data-ficha]');
-  await pc.waitForSelector('#dlg-hotel[open]');
+  await ficha(pc, 'hot_11');
   ok((await pc.$$eval('#ht-marcas option', (os) => os.map((o) => o.value))).join('|') === 'Alba Hotels|Marca Libre', 'La marca se elige de la lista (sin duplicar «alba hotels»)');
   ok(!/Teléfono|Estrellas|Habitaciones|Datos del hotel/.test(await pc.textContent('#dlg-hotel')), 'Sin teléfono, estrellas, habitaciones ni dirección postal');
   ok((await pc.inputValue('#ht-codigo-fijo')) === '11' && (await pc.getAttribute('#ht-codigo-fijo', 'readonly')) !== null, 'El código del hotel se ve en «Editar», sin poder cambiarlo');
@@ -168,46 +187,33 @@ const marcas = (page) => page.evaluate(async () => (await import('./js/core/stor
   await pc.keyboard.press('Escape');
   await pc.waitForSelector('#dlg-hotel', { state: 'detached' });
 
-  // Banner con todo
-  await pc.waitForSelector('.bh:not(.sin-foto) img.foto.bh-foto');
-  ok((await pc.getAttribute('.bh img.foto.bh-foto', 'style')).includes('center 20%'), 'Banner: la foto respeta el encuadre');
-  ok((await pc.locator('.bh-tit .placa img').count()) === 1, 'Banner: logo de la marca en su placa');
-  ok((await pc.getAttribute('.bh-btns a[href*="maps"]', 'href')).endsWith('destination=41.38,2.17'), '«Cómo llegar» con la ubicación del hotel');
-  await pc.click('.bh [data-per="per_1"]');
-  await pc.waitForSelector('#dlg-per[open]');
-  ok(true, 'Tocar «Dirige» abre la ficha de Marta');
-  await pc.click('#dlg-per [data-close]');
-  await shot(pc, 'identidad-banner');
+  // Selector con la foto
+  await pc.waitForSelector('#zona img.foto.sel-foto');
+  ok((await pc.getAttribute('#zona img.foto.sel-foto', 'style')).includes('center 20%'), 'Selector: la foto respeta el encuadre');
+  ok((await pc.getAttribute('#zona a.sel-acc[href*="maps"]', 'href')).endsWith('destination=41.38,2.17'), '«Cómo llegar» con la ubicación del hotel');
+  await shot(pc, 'identidad-selector');
 
-  // Saltar a otro hotel desde el nombre: el otro de la marca (escrita en minúsculas) también lleva el logo
-  const saltarA = async (id, nombre) => {
-    await pc.click('.bh-nombre');
-    await pc.waitForSelector('#dlg-elegir[open]');
-    await pc.click(`#dlg-elegir [data-ctx="${id}"]`);
-    await pc.waitForFunction((n) => document.querySelector('.bh-nombre h2')?.textContent === n, nombre);
-  };
-  await pc.click('.bh-nombre');
-  await pc.waitForSelector('#dlg-elegir[open]');
-  ok((await pc.textContent('#dlg-elegir .eh-row.on .nm')) === 'Hotel Alfa', 'La lista marca el hotel elegido');
+  // La lista marca el hotel elegido; el otro de la marca (escrita en minúsculas) comparte el logo en su ficha
+  await abrirLista(pc);
+  ok((await pc.textContent('#dlg-elegir .eh-fila.on .nm')) === 'Hotel Alfa', 'La lista marca el hotel elegido');
   ok((await pc.locator('#dlg-elegir .eh-row').count()) === 4, 'La lista: «Todos» y los 3 hoteles');
+  ok((await pc.locator('#dlg-elegir [data-ctx="hot_11"] img.foto.eh-foto').count()) === 1, 'Lista: miniatura con la foto');
+  await cerrarLista(pc);
+  await elegir(pc, 'hot_22', 'Hotel Beta');
+  await ficha(pc, 'hot_22');
+  ok((await pc.locator('#ht-logo .placa img').count()) === 1, 'Hotel Beta («alba hotels») comparte el logo de Alba Hotels');
   await pc.keyboard.press('Escape');
-  await saltarA('hot_22', 'Hotel Beta');
-  ok((await pc.locator('.bh-tit .placa img').count()) === 1, 'Hotel Beta («alba hotels») comparte el logo de Alba Hotels');
+  await pc.waitForSelector('#dlg-hotel', { state: 'detached' });
 
-  // El banner se queda arriba en todas las pestañas
-  await saltarA('hot_11', 'Hotel Alfa');
+  // El selector se queda arriba en todas las pestañas
+  await elegir(pc, 'hot_11', 'Hotel Alfa');
   for (const tab of ['interacciones', 'indicadores', 'personas']) {
     await pc.click(`.tabs a[data-tab=${tab}]`);
     await pc.waitForFunction((t) => location.hash === `#${t}`, tab);
-    ok((await pc.textContent('.bh-nombre h2')) === 'Hotel Alfa', `${tab}: el banner sigue con el hotel elegido`);
+    ok((await pc.textContent('#zona .sel-nm')).trim() === 'Hotel Alfa', `${tab}: el selector sigue con el hotel elegido`);
   }
-  ok((await pc.locator('#mini img.foto.mini-foto').count()) === 1 && (await pc.textContent('#mini .mini-nm')) === 'Hotel Alfa', 'Barra fina preparada: foto y nombre');
-  await pc.click('#zona [data-ctx-todos]');
-  await pc.waitForSelector('#zona .tira');
-  ok((await pc.locator('#zona .bh').count()) === 0, '«Todos» quita el banner y vuelve la tira');
-
-  // Tira: miniaturas
-  ok((await pc.locator('.hcard[data-ctx="hot_11"] img.foto.hc-foto').count()) === 1, 'Tira: miniatura con la foto');
+  await elegir(pc, '');
+  ok((await pc.locator('#zona .sel-foto').count()) === 0 && (await pc.locator('#zona .sel-ico').count()) === 1, '«Todos»: el selector lleva el icono de rejilla');
   await shot(pc, 'identidad-inicio');
 
   // ── Ajustes → Marcas ──────────────────────────────────────────────────────
@@ -247,8 +253,8 @@ const marcas = (page) => page.evaluate(async () => (await import('./js/core/stor
     const s = await import('./js/core/store.js');
     await s.save('hotel', 'hot_33', { ...s.get('hot_33').data, foto: 'javascript:alert(1)' });
   });
-  await pc.click('.hcard[data-ctx="hot_33"]');
-  await pc.waitForSelector('.bh .foto.bh-foto.patron');
+  await elegir(pc, 'hot_33', 'Hotel Gamma');
+  await pc.waitForSelector('#zona .foto.sel-foto.patron');
   ok((await pc.locator('img[src^="javascript"]').count()) === 0, 'Una «foto» que no es imagen no se pinta');
 
   // ── Sincronizar: fotos y logos viajan; un choque de fotos se ve con imágenes ──
@@ -264,15 +270,16 @@ const marcas = (page) => page.evaluate(async () => (await import('./js/core/stor
   await mov.click('#dlg-importar [data-aplicar]');
   await mov.waitForSelector('#dlg-importar', { state: 'detached' });
   if (await mov.locator('#dlg-ajustes[open]').count()) await cerrarAjustes(mov);
-  if (await mov.locator('#zona [data-ctx-todos]').count()) await mov.click('#zona [data-ctx-todos]');
-  await mov.waitForSelector('.hcard[data-ctx="hot_11"] img.foto.hc-foto');
+  await abrirLista(mov);
+  await mov.waitForSelector('#dlg-elegir [data-ctx="hot_11"] img.foto.eh-foto');
   ok(true, 'Móvil: llega la foto del hotel');
-  await mov.click('.hcard[data-ctx="hot_11"]');
-  await mov.waitForSelector('.bh-tit .placa img');
-  ok((await mov.getAttribute('.bh img.foto.bh-foto', 'style')).includes('center 20%'), 'Móvil: llegan el logo y el encuadre');
+  await mov.click('#dlg-elegir [data-ctx="hot_11"]');
+  await mov.waitForSelector('#zona img.foto.sel-foto');
+  ok((await mov.getAttribute('#zona img.foto.sel-foto', 'style')).includes('center 20%'), 'Móvil: llega el encuadre');
+  ok((await marcas(mov)).some((m) => m.nombre === 'Alba Resorts' && m.logo), 'Móvil: llega el logo de la marca');
   const ancho = await mov.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
-  ok(ancho[0] <= ancho[1], 'Móvil: el banner no se sale de la pantalla');
-  await shot(mov, 'identidad-movil-banner');
+  ok(ancho[0] <= ancho[1], 'Móvil: el selector no se sale de la pantalla');
+  await shot(mov, 'identidad-movil-selector');
 
   // Cada dispositivo cambia la foto a la vez
   await mov.evaluate(async () => {

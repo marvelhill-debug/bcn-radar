@@ -47,23 +47,33 @@ const seedHoteles = (page, conUbicacion) =>
     await s.save('hotel', 'hot_303', { codigo: '303', nombre: 'Hotel Gamma', marca: 'Marca Dos', foco: false, contexto: '', ubicacion: null });
   }, { conUbicacion, ALFA, BETA });
 
-// Hotel elegido según la zona de hotel: el nombre del banner o «Todos» (tira de hoteles).
+// Hotel elegido según el selector de la barra: el nombre del hotel o «Todos».
 const leerElegido = () => {
   const z = document.querySelector('#zona');
-  return z?.dataset.modo === 'hotel' ? z.querySelector('.bh-nombre h2')?.textContent.trim() : z?.dataset.modo === 'todos' ? 'Todos' : null;
+  return z?.dataset.modo === 'hotel' ? z.querySelector('.sel-nm')?.textContent.trim() : z?.dataset.modo === 'todos' ? 'Todos' : null;
 };
 const elegido = (page) => page.evaluate(leerElegido);
 const esperarElegido = (page, nombre) => page.waitForFunction(`(${leerElegido})() === ${JSON.stringify(nombre)}`, null, { timeout: 5000 });
-/** Elige un hotel (o «Todos» con id vacío): desde la tira, o desde la lista si ya hay uno elegido. */
+/** Elige un hotel (o «Todos» con id vacío) desde la lista del selector. */
 async function elegir(page, id) {
-  if (await page.locator('#zona .tira').count()) {
-    if (id) await page.click(`#zona .hcard[data-ctx="${id}"]`);
-  } else if (!id) {
-    await page.click('#zona [data-ctx-todos]');
-  } else {
-    await page.click('#zona .bh-nombre');
-    await page.click(`#dlg-elegir [data-ctx="${id}"]`);
-  }
+  await page.click('#zona .sel-btn');
+  await page.click(`#dlg-elegir [data-ctx="${id || ''}"]`);
+  await page.waitForSelector('#dlg-elegir', { state: 'detached' });
+}
+/** Abre la ficha de un hotel desde la lista del selector (el lápiz de su fila). */
+async function ficha(page, id) {
+  await page.click('#zona .sel-btn');
+  await page.click(`#dlg-elegir [data-ficha="${id}"]`);
+  await page.waitForSelector('#dlg-hotel[open]');
+}
+/** Lee algo de la lista del selector y la cierra. */
+async function enLista(page, fn) {
+  await page.click('#zona .sel-btn');
+  await page.waitForSelector('#dlg-elegir[open]');
+  const r = await fn();
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#dlg-elegir', { state: 'detached' });
+  return r;
 }
 const localizar = (page) => page.evaluate(async () => (await import('./js/contexto.js')).localizar({ fresca: true }));
 
@@ -87,20 +97,23 @@ const legible = (page) =>
   watchErrors(page, errors);
   await page.goto(BASE);
   await bienvenida(page);
-  ok(await page.locator('#zona .empty [data-hotel-nuevo]').isVisible(), 'Sin hoteles: la zona de hotel invita a darlos de alta');
+  ok(
+    (await page.locator('#zona [data-hotel-nuevo]').isVisible()) && (await page.locator('#vacia [data-hotel-nuevo]').isVisible()),
+    'Sin hoteles: el selector y la bienvenida invitan a darlos de alta',
+  );
   await seedHoteles(page, false);
-  await page.waitForSelector('.hcard[data-ctx="hot_101"]');
-  ok((await page.locator('#zona .hcard').count()) === 3, 'Zona de hotel con «Todos»: la tira con los tres hoteles');
+  await page.waitForFunction(() => document.querySelector('#zona')?.dataset.modo === 'todos');
+  ok((await page.textContent('#zona .sel-nm')).trim() === 'Todos los hoteles', 'Selector con «Todos los hoteles»');
+  ok((await enLista(page, () => page.locator('#dlg-elegir .eh-row[data-ctx]:not(.todos)').count())) === 3, 'La lista del selector: «Todos» y los tres hoteles');
   ok((await elegido(page)) === 'Todos', 'Sin ubicaciones guardadas: «Todos»');
   ok((await page.locator('[data-zona-loc]').count()) === 0, 'Sin ubicaciones guardadas no aparece el botón de ubicación');
 
   // Ficha del hotel y ubicación pegada desde Google Maps
   await elegir(page, 'hot_101');
-  await page.waitForSelector('#zona .bh');
-  ok((await elegido(page)) === 'Hotel Alfa', 'Tocar un hotel lo pone en contexto: su banner sale arriba');
-  ok((await page.textContent('.bh-meta')).includes('sin ubicación'), 'El banner avisa de que falta la ubicación');
-  await page.click('#zona [data-ficha]');
-  await page.waitForSelector('#dlg-hotel[open]');
+  await esperarElegido(page, 'Hotel Alfa');
+  ok(true, 'Elegir un hotel de la lista lo pone en contexto: el selector lo dice');
+  ok((await page.locator('#zona .sel-acc').count()) === 0, 'Sin ubicación guardada: no hay «Cómo llegar»');
+  await ficha(page, 'hot_101');
   await page.fill('#ht-coords', 'esto no son coordenadas');
   await page.click('[data-ubi-pegar]');
   ok((await page.textContent('#ht-ubi-err')).includes('No reconozco'), 'Coordenadas incorrectas: avisa');
@@ -109,14 +122,15 @@ const legible = (page) =>
   await page.waitForFunction(() => document.querySelector('#ht-ubi')?.textContent.includes('41.38510, 2.17340'));
   ok(true, 'Ubicación guardada pegando «41.38510, 2.17340»');
   await page.click('#dlg-hotel [data-close]');
-  await page.waitForFunction(() => document.querySelector('.bh-meta')?.textContent.includes('estás aquí'));
-  ok(true, 'Con la ubicación guardada, el banner dice «estás aquí»');
-  ok((await page.locator('[data-zona-loc]').count()) === 1, 'Aparece el botón de ubicación');
+  await page.waitForFunction(() => document.querySelector('#zona .sel-meta')?.textContent.includes('Estás aquí'));
+  ok(true, 'Con la ubicación guardada, el selector dice «Estás aquí»');
+  ok((await page.getAttribute('#zona a.sel-acc', 'href')).endsWith('destination=41.3851,2.1734'), 'Con ubicación: «Cómo llegar» al lado del selector');
+  ok((await enLista(page, () => page.locator('#dlg-elegir [data-eh-loc]').count())) === 1, 'Aparece el botón de ubicación (en la lista)');
 
   // Beta con un enlace de Google Maps
   await elegir(page, 'hot_202');
   await esperarElegido(page, 'Hotel Beta');
-  await page.click('#zona [data-ficha]');
+  await ficha(page, 'hot_202');
   await page.fill('#ht-coords', 'https://www.google.com/maps/place/Hotel/@41.4030,2.1700,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d41.4036!4d2.1744');
   await page.click('[data-ubi-pegar]');
   await page.waitForFunction(() => document.querySelector('#ht-ubi')?.textContent.includes('41.40360, 2.17440'));
@@ -126,7 +140,7 @@ const legible = (page) =>
   // Elección manual: se respeta aunque estés en otro hotel…
   ok((await elegido(page)) === 'Hotel Beta', 'Elección manual (Beta) estando en Alfa: se respeta');
   await page.reload();
-  await page.waitForSelector('#zona .bh');
+  await page.waitForSelector('#zona[data-modo="hotel"]');
   await localizar(page);
   ok((await elegido(page)) === 'Hotel Beta', 'Tras recargar sigue tu elección manual');
   // …hasta que llegas a un hotel distinto
@@ -144,11 +158,13 @@ const legible = (page) =>
   await localizar(page);
   await page.waitForTimeout(200);
   ok((await elegido(page)) === 'Todos', 'Cerca de un hotel (a unos 900 m) pero no en él: sigue «Todos»');
-  ok((await page.textContent('.hcard[data-ctx="hot_101"]')).includes('Sin visitas') && !(await page.textContent('.hcard[data-ctx="hot_101"]')).includes('Aquí'), 'A 900 m, la tarjeta no dice «Aquí»');
+  const fila900 = await enLista(page, () => page.textContent('#dlg-elegir [data-ctx="hot_101"]'));
+  ok(fila900.includes('Sin visitas') && !fila900.includes('Aquí'), 'A 900 m, la fila del hotel no dice «Aquí»');
+  ok((await page.locator('#zona [data-zona-loc]').count()) === 1, 'Con «Todos», el botón de ubicación sale al lado del selector');
   await ctx.setGeolocation(ALFA);
   await page.click('[data-zona-loc]');
   await esperarElegido(page, 'Hotel Alfa');
-  ok((await page.textContent('.bh-meta')).includes('estás aquí'), 'Botón de ubicación: vuelve al hotel en el que estás');
+  ok((await page.textContent('#zona .sel-meta')).includes('Estás aquí'), 'Botón de ubicación: vuelve al hotel en el que estás');
   const meta = await page.evaluate(async () => (await import('./js/core/store.js')).getMeta('contexto'));
   ok(meta.modo === 'auto' && !('lat' in meta) && !('pos' in meta), 'La posición no se guarda; solo el hotel elegido');
 
@@ -285,8 +301,7 @@ const legible = (page) =>
   ok(true, 'Alfa: solo las de Alfa');
 
   // Ficha del hotel: contexto con guardado automático
-  await page.click('#zona [data-ficha]');
-  await page.waitForSelector('#dlg-hotel[open]');
+  await ficha(page, 'hot_101');
   await page.fill('#hf-ctx', 'Temporada alta; plantilla de refuerzo');
   await page.waitForFunction(() => document.querySelector('#hf-ctx-st')?.textContent === 'Guardado');
   ok(true, 'Contexto del hotel con guardado automático');
@@ -309,11 +324,15 @@ const legible = (page) =>
   await page.waitForFunction(() => location.hash === '#personas');
   ok(true, 'Un enlace antiguo a la Agenda lleva a Personas');
 
-  // Tira con «Todos» y modo oscuro
+  // Lista con «Todos» y modo oscuro
   await elegir(page, '');
-  await page.waitForSelector('#zona .tira');
-  ok((await page.textContent('.hcard[data-ctx="hot_101"]')).includes('Aquí'), 'Tira: el hotel en el que estás dice «Aquí»');
+  await esperarElegido(page, 'Todos');
+  await page.click('#zona .sel-btn');
+  await page.waitForSelector('#dlg-elegir[open]');
+  ok((await page.textContent('#dlg-elegir [data-ctx="hot_101"]')).includes('Aquí'), 'Lista: el hotel en el que estás dice «Aquí»');
   await shot(page, 'escritorio-claro-hoteles');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#dlg-elegir', { state: 'detached' });
   await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
   await elegir(page, 'hot_101');
   await page.click('.tabs a[data-tab=interacciones]');

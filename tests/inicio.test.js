@@ -92,6 +92,20 @@ const seed = (page) =>
   });
 
 const textos = (page, sel) => page.locator(sel).allTextContents().then((xs) => xs.map((x) => x.replace(/\s+/g, ' ').trim()));
+/** Abre la lista del selector de hotel. */
+async function abrirLista(page) {
+  await page.click('#zona .sel-btn');
+  await page.waitForSelector('#dlg-elegir[open]');
+}
+async function cerrarLista(page) {
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#dlg-elegir', { state: 'detached' });
+}
+async function elegir(page, id) {
+  await abrirLista(page);
+  await page.click(`#dlg-elegir [data-ctx="${id || ''}"]`);
+  await page.waitForFunction((m) => document.querySelector('#zona')?.dataset.modo === m, id ? 'hotel' : 'todos');
+}
 
 const legible = (page) =>
   page.evaluate(() => {
@@ -115,16 +129,19 @@ const legible = (page) =>
   await bienvenida(page);
   await seed(page);
 
-  // La app abre en Personas, con la zona de hotel arriba
+  // La app abre en Personas, con el selector de hotel arriba
   await page.goto(BASE);
-  await page.waitForSelector('#zona .tira .hcard');
+  await page.waitForSelector('#zona[data-modo="todos"] .sel-btn');
   ok(new URL(page.url()).hash === '#personas', 'Al abrir la app sin pestaña en la dirección, va a Personas');
+  ok((await page.textContent('#zona .sel-meta')).includes('4 llevan más de 15 días sin visita'), 'Selector con «Todos»: cuántos hoteles pasan del umbral');
 
-  // Orden: primero los foco; dentro de cada grupo, más días sin visita (nunca = primero)
-  const orden = await textos(page, '.hcard .hc-nm');
+  // Lista del selector. Orden: primero los foco; dentro de cada grupo, más días sin visita (nunca = primero)
+  await abrirLista(page);
+  ok((await textos(page, '#dlg-elegir .eh-row.todos')).join() === 'Todos los hoteles 4 con más de 15 días', 'Lista: «Todos» arriba, con cuántos pasan del umbral');
+  const orden = await textos(page, '#dlg-elegir .eh-row:not(.todos) .nm');
   ok(orden.join('|') === 'Hotel Gamma|Hotel Alfa|Hotel Épsilon|Hotel Zeta|Hotel Beta|Hotel Delta', `Orden de hoteles: ${orden.join(', ')}`);
 
-  const visita = (id) => page.locator(`.hcard[data-ctx="${id}"] .visita`);
+  const visita = (id) => page.locator(`#dlg-elegir [data-ctx="${id}"] .visita`);
   ok((await visita('hot_11').textContent()).includes('hace 3 días'), 'Una visita futura no cuenta: Alfa, hace 3 días');
   ok((await visita('hot_22').textContent()).includes('hace 22 días'), 'Una llamada no es una visita: Beta, hace 22 días');
   ok((await visita('hot_55').textContent()).includes('Sin visitas'), 'Una reunión no es una visita: Épsilon, sin visitas');
@@ -133,7 +150,7 @@ const legible = (page) =>
   ok(await tarde('hot_44'), '16 días: en terracota');
   ok(await tarde('hot_55'), 'Sin visitas: en terracota');
   ok(!(await tarde('hot_11')), '3 días: sin marcar');
-  ok((await page.textContent('.zona-head .sub')).includes('4 llevan más de 15 días sin visita'), 'Zona de hotel: cuántos hoteles pasan del umbral');
+  await cerrarLista(page);
 
   // Personas: «Sin contacto reciente». Solo quien pasa de su umbral o no tiene ninguna interacción:
   // primero la dirección, después quien pasa del umbral (más días arriba) y al final quien nunca, por nombre.
@@ -187,7 +204,7 @@ const legible = (page) =>
   ok((await visibles()).length === 16 && (await page.isVisible('.sec-radar')), 'Al borrar la búsqueda vuelven las 16 personas');
 
   // Con un hotel elegido: a quién te toca ver, la dirección destacada y quién estuvo antes
-  await page.click('.hcard[data-ctx="hot_11"]');
+  await elegir(page, 'hot_11');
   await page.waitForSelector('#view .toca');
   ok((await page.locator('#view .sec-radar').count()) === 0, 'Con un hotel elegido no sale la lista general');
   ok((await textos(page, '.toca-chip .nm')).join('|') === 'Jordi', 'A quién te toca ver: Jordi (nunca); Marta está al día');
@@ -214,12 +231,17 @@ const legible = (page) =>
   await page.keyboard.press('Escape');
   await page.waitForSelector('#dlg-nueva-int', { state: 'detached' });
 
-  // Banner del hotel: última visita y quién lo dirige
-  ok((await page.textContent('.bh-meta')).includes('última visita hace 3 días'), 'Banner: última visita');
-  ok((await page.textContent('#zona')).includes('Dirige Marta Soler'), 'Banner: quién dirige el hotel');
-  await page.click('#zona [data-ctx-todos]');
-  await page.waitForSelector('#zona .tira');
-  ok((await textos(page, '.hcard .hc-nm')).indexOf('Hotel Zeta') === 5, 'Zeta, recién visitado, pasa al final');
+  // Selector con un hotel: última visita y quién lo dirige
+  ok((await page.textContent('#zona .sel-nm')).trim() === 'Hotel Alfa', 'Selector: el nombre del hotel');
+  ok((await page.textContent('#zona .sel-meta')).trim() === 'Última visita hace 3 días · Dirige Marta Soler', 'Selector: última visita y quién lo dirige');
+  ok((await page.locator('#zona .sel-aviso').count()) === 0, 'Visitado hace 3 días: sin punto de aviso');
+  await elegir(page, 'hot_44');
+  await page.waitForFunction(() => document.querySelector('#zona .sel-nm')?.textContent.trim() === 'Hotel Delta');
+  ok((await page.locator('#zona .sel-aviso').count()) === 1, 'Delta, 16 días sin visita: con punto de aviso');
+  await elegir(page, '');
+  await abrirLista(page);
+  ok((await textos(page, '#dlg-elegir .eh-row:not(.todos) .nm')).indexOf('Hotel Zeta') === 5, 'Zeta, recién visitado, pasa al final');
+  await cerrarLista(page);
   await ctx.close();
 
   // ── Móvil ───────────────────────────────────────────────────────────────
@@ -230,12 +252,17 @@ const legible = (page) =>
     await mp.goto(BASE);
     await bienvenida(mp);
     await seed(mp);
-    await mp.waitForSelector('.hcard');
-    const tira = await mp.evaluate(() => {
-      const t = document.querySelector('.tira');
-      return { desliza: t.scrollWidth > t.clientWidth, alto: t.getBoundingClientRect().height };
+    await mp.waitForSelector('#zona[data-modo="todos"] .sel-btn');
+    const sel = await mp.evaluate(() => ({ alto: document.querySelector('#zona').getBoundingClientRect().height, loc: !!document.querySelector('#zona [data-zona-loc]') }));
+    ok(sel.alto < 100, `Móvil (${scheme}): el selector ocupa una fila (${Math.round(sel.alto)}px)`);
+    await abrirLista(mp);
+    const hoja = await mp.evaluate(() => {
+      const r = document.querySelector('#dlg-elegir').getBoundingClientRect();
+      return { abajo: Math.abs(r.bottom - innerHeight) < 2, ancho: Math.abs(r.width - innerWidth) < 2 };
     });
-    ok(tira.desliza && tira.alto < 170, `Móvil (${scheme}): la tira de hoteles se desliza en horizontal y ocupa poco (${Math.round(tira.alto)}px)`);
+    ok(hoja.abajo && hoja.ancho, `Móvil (${scheme}): la lista de hoteles sube desde abajo, a todo lo ancho`);
+    await shot(mp, `inicio-movil-${scheme}-lista`);
+    await cerrarLista(mp);
     await shot(mp, `inicio-movil-${scheme}`);
     let l = await legible(mp);
     ok(l.overflow <= 0 && l.minFont >= 13, `Móvil (${scheme}) inicio: sin desbordamiento (${l.overflow}px), texto mínimo ${l.minFont}px`);
@@ -247,36 +274,30 @@ const legible = (page) =>
     l = await legible(mp);
     ok(l.overflow <= 0 && l.minFont >= 13, `Móvil (${scheme}) personas: sin desbordamiento (${l.overflow}px), texto mínimo ${l.minFont}px`);
 
-    // Al bajar, la zona de hotel sale de la pantalla y queda una barra fina fija con las pestañas
-    ok(!(await mp.isVisible('#mini')), `Móvil (${scheme}): arriba del todo no hay barra fina`);
+    // Al bajar, solo se va la fila de la marca: el selector y las pestañas se quedan fijos arriba
     await mp.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await mp.waitForSelector('#pegado.compacta #mini .mini-nm', { state: 'visible' });
+    await mp.waitForTimeout(150);
     const fija = await mp.evaluate(() => {
       const r = (s) => document.querySelector(s).getBoundingClientRect();
-      return { top: r('#pegado').top, alto: r('#pegado').height, enOrden: r('.tabs').top >= r('#mini').bottom - 1, txt: document.querySelector('#mini').textContent.trim() };
+      return { top: r('#pegado').top, marca: r('header.top').bottom, enOrden: r('.tabs').top >= r('#zona').bottom - 1, alto: r('#pegado').height };
     });
-    ok(Math.abs(fija.top) < 1 && fija.enOrden && fija.alto < 110, `Móvil (${scheme}): al bajar, barra fina fija arriba y las pestañas debajo (${Math.round(fija.alto)}px)`);
-    ok(fija.txt === 'Todos los hoteles', `Móvil (${scheme}): la barra fina dice qué está elegido («${fija.txt}»)`);
-    await shot(mp, `personas-movil-${scheme}-barra-fina`);
-    await mp.click('#mini .mini-nm');
-    await mp.waitForSelector('#dlg-elegir[open]');
-    await mp.click('#dlg-elegir [data-ctx="hot_11"]');
-    await mp.waitForFunction(() => document.querySelector('#mini .mini-nm')?.textContent.trim() === 'Hotel Alfa');
+    ok(Math.abs(fija.top) < 1 && fija.marca <= 0 && fija.enOrden, `Móvil (${scheme}): al bajar, el selector y las pestañas quedan fijos arriba (${Math.round(fija.alto)}px)`);
+    await shot(mp, `personas-movil-${scheme}-al-bajar`);
+    const debajo = () =>
+      mp.evaluate(() => {
+        const v = document.querySelector('#view').getBoundingClientRect().top - document.querySelector('#pegado').getBoundingClientRect().bottom;
+        return v >= -1 && v < 40 ? true : Math.round(v);
+      });
+    await elegir(mp, 'hot_11');
     await mp.waitForTimeout(200);
-    const tras = await mp.evaluate(() => {
-      const p = document.querySelector('#pegado');
-      return p.classList.contains('compacta') ? Math.abs(document.querySelector('#view').getBoundingClientRect().top - p.getBoundingClientRect().bottom) < 40 : scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
-    });
-    ok(tras, `Móvil (${scheme}): al cambiar de hotel desde la barra fina, la vista vuelve a empezar arriba`);
-    await mp.evaluate(() => window.scrollTo(0, 0));
-    await mp.click('#zona [data-ctx-todos]');
-    await mp.waitForSelector('#zona .tira');
+    ok((await debajo()) === true, `Móvil (${scheme}): al cambiar de hotel con la página bajada, la vista vuelve a empezar arriba`);
+    await elegir(mp, '');
     await mp.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await mp.waitForSelector('#pegado.compacta #mini .mini-nm', { state: 'visible' });
+    await mp.waitForTimeout(150);
     await mp.click('.tabs a[data-tab=interacciones]');
     await mp.waitForFunction(() => document.title.startsWith('Interacciones')); // hashchange llega después del clic
-    const vista = await mp.evaluate(() => document.querySelector('#view').getBoundingClientRect().top - document.querySelector('#pegado').getBoundingClientRect().bottom);
-    ok(Math.abs(vista) < 40, `Móvil (${scheme}): al cambiar de pestaña con la barra fina, la vista empieza justo debajo (${Math.round(vista)}px)`);
+    const vista = await debajo();
+    ok(vista === true, `Móvil (${scheme}): al cambiar de pestaña con la página bajada, la vista empieza justo debajo de las pestañas (${vista})`);
     await m.close();
   }
 

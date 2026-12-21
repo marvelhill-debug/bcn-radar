@@ -4,7 +4,8 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 3 · carga desde Excel** (v0.6.0): indicadores, catálogo y carga masiva con plantillas. Ver el plan más abajo.
+> Estado: **fase 3 · selector de hotel y borrar** (v0.7.0): el hotel se elige arriba, tres pestañas, borrar con
+> «Deshacer» y «Empezar de cero». Ver el plan más abajo.
 
 ## Probarla en local
 
@@ -41,31 +42,49 @@ Al publicar una versión nueva, sube `VERSION` en `sw.js` y `APP_VERSION` en `js
 (deben coincidir). La app mostrará «Hay una versión nueva» y se actualizará al pulsar **Actualizar**,
 después de guardar todo lo pendiente.
 
-## El inicio y a quién llevas tiempo sin ver
+## Cómo está organizada
 
-La app abre siempre en **Hoteles**, que hace de inicio.
+```
+┌ BCN Radar                         🟠 cambios · Ana · ajustes ┐  ← se va al bajar
+│ [foto] Hotel Alfa ▾                          [Cómo llegar]  │  ← selector de hotel
+│        Última visita hoy · Dirige Marta Soler               │     (fijo al bajar)
+├ Personas · Interacciones · Indicadores ─────────────────────┤  ← pestañas (fijas)
+│ …la pestaña, filtrada por el hotel elegido…                 │
+```
 
-- **Hoteles:** primero los hoteles foco y, después, los que llevan **más días sin visita**. Cada tarjeta dice
-  cuándo fue la última, y la ficha de cada hotel también. Cuenta como visita una interacción de tipo **Visita**
-  en ese hotel (una llamada o una reunión no). Con **más de 15 días**, o sin ninguna visita, sale en terracota.
-- **Personas → Sin contacto reciente:** las 5 personas que más tiempo llevan sin una interacción contigo
-  (de cualquier tipo). Primero las que pasan de su umbral: **90 días**, o **30** si es la dirección del hotel
-  (puesto «Director/a», «Director/a de hotel» o «general», «Hotel manager» o «General manager»). **Ver todos**
-  despliega la lista completa, con las personas con las que aún no hay ninguna interacción al final.
-  Quien ya no está en ningún hotel no sale. Encima, un **buscador** por nombre, puesto u hotel (sin tildes).
+- **Lo primero es elegir hotel** (o **Todos los hoteles**): es la segunda fila de la barra, con la foto del hotel,
+  su nombre, la última visita y quién lo dirige. Con **Todos**, cuántos hoteles llevan más de 15 días sin visita
+  (con un punto mostaza si alguno se pasa). A la derecha, **Cómo llegar** (si el hotel tiene ubicación) o, con
+  Todos, el botón de ubicación.
+- **Al tocarlo se abre la lista** (en el móvil sube desde abajo; en el ordenador se despliega debajo):
+  **Todos** y tus hoteles, primero los foco y luego los que llevan **más días sin visita**, con su foto y los días.
+  El **lápiz** de cada fila abre la **ficha** del hotel (datos, contexto, foto, logo, ubicación y borrar).
+  Abajo, **Añadir hotel**.
+- Debajo, las tres pestañas: **Personas** (la app abre aquí), **Interacciones** e **Indicadores**. Todo se filtra
+  por el hotel elegido. Al bajar, solo se va la fila de la marca: el selector y las pestañas se quedan arriba.
+- Sin ningún hotel todavía, el selector dice **Añade tu primer hotel** y una tarjeta ofrece también cargarlos
+  desde Excel o traer los datos de otro dispositivo.
+
+## A quién llevas tiempo sin ver
+
+- **Visitas:** cuenta como visita una interacción de tipo **Visita** en ese hotel (una llamada o una reunión no).
+  Con **más de 15 días**, o sin ninguna visita, sale en terracota en la lista de hoteles.
+- **Personas → Sin contacto reciente** (con Todos): solo quien **pasa de su umbral** o **no tiene ninguna
+  interacción** contigo (de cualquier tipo). El umbral es **90 días**, o **30** si es la dirección del hotel
+  (puesto «Director/a», «Director/a de hotel» o «general», «Hotel manager» o «General manager»). Primero la
+  dirección, después quien más días lleva y al final quien nunca, por nombre. Se ven 5; **Ver todos** despliega
+  el resto. Quien ya no está en ningún hotel no sale. Encima, un **buscador** por nombre, puesto u hotel (sin tildes).
 - Lo que tiene fecha futura no cuenta: ni es una visita ni un contacto.
 
 ## Cada hotel con su cara
 
-- **Foto del hotel:** se sube desde **Editar** en la ficha. Se reduce en el propio dispositivo a unos **200 KB**
-  y se elige el encuadre (arriba, centro o abajo). Sale como portada de la ficha, en miniatura en el inicio y en la
-  franja del hotel. Sin foto, un dibujo con los colores de la app.
+- **Foto del hotel:** se sube desde su ficha (lápiz en la lista de hoteles). Se reduce en el propio dispositivo a
+  unos **200 KB** y se elige el encuadre (arriba, centro o abajo). Sale en el selector de hotel y en la lista.
+  Sin foto, un dibujo con los colores de la app.
 - **Logo de la marca:** una vez por marca (unos **30 KB**), sobre una placa blanca que se ve igual en claro y en
   oscuro. Se sube desde el propio hotel o desde **Ajustes → Marcas**, donde también se añaden, se renombran
   (cambia en todos sus hoteles) y se borran. La marca se reconoce por el nombre, sin tildes ni mayúsculas.
 - **Quién dirige el hotel** sale solo, a partir del puesto en Personas; con ubicación guardada, **Cómo llegar**.
-- **Franja del hotel:** con un hotel elegido, Personas, Interacciones e Indicadores llevan arriba su foto, logo,
-  nombre y última visita, con **Ver todos** para volver a todos los hoteles.
 - **Personas con un hotel elegido:** «A quién te toca ver» (quien pasa del umbral o no tiene ninguna interacción),
   la dirección destacada con un botón directo de **Interacción**, los jefes y, plegado, **Antes en este hotel**.
 - Fotos y logos viajan en el archivo de sincronización; si chocan, se eligen viéndolos. **Nunca están en el código**:
@@ -76,9 +95,10 @@ La app abre siempre en **Hoteles**, que hace de inicio.
 Un dato al mes por hotel e indicador (provisional, con su fecha de corte, o de cierre). El **total de Barcelona**
 no se calcula: se carga como un hotel más, con el código **BCN**.
 
-- **Barrita en la ficha del hotel:** cada indicador visible con su valor y tres comparaciones: **vs mes anterior**,
-  **vs total BCN** y **vs objetivo** (✓ cumple / ✗ no cumple). Verde es bueno y rojo malo según el indicador sea
-  mejor si baja o si sube; siempre con flecha o ✓/✗, nunca solo color. Tocar una tesela lleva a ese indicador.
+- **Barrita del hotel** (arriba de la pestaña, con un hotel elegido): cada indicador visible con su valor y tres
+  comparaciones: **vs mes anterior**, **vs total BCN** y **vs objetivo** (✓ cumple / ✗ no cumple). Verde es bueno y
+  rojo malo según el indicador sea mejor si baja o si sube; siempre con flecha o ✓/✗, nunca solo color. Tocar una
+  tesela baja hasta ese indicador.
 - **Pestaña Indicadores con «Todos» los hoteles:** por indicador, el total BCN, el objetivo, un gráfico de líneas
   con bolitas de los últimos 12 meses (el objetivo en discontinua) y la tabla de hoteles (foco primero, luego por
   nombre) con su valor, vs mes anterior y vs objetivo. Tocar un hotel lo elige.
@@ -124,15 +144,15 @@ versiones del mismo dato nunca son un conflicto: gana el cierre y, si no, el cor
 
 ## El hotel en el que estás
 
-Arriba de todas las pestañas hay una barra con **Todos** y tus hoteles. El hotel elegido **filtra todo**:
-su ficha en Hoteles, sus personas, sus interacciones, lo pendiente y el contador del menú. Con **Todos** se ve todo.
+El hotel elegido en el selector **filtra todo**: sus personas, sus interacciones, lo pendiente, sus indicadores
+y el contador de la pestaña. Con **Todos** se ve todo.
 
 - **Automático:** si el hotel tiene su ubicación guardada y has dado permiso de ubicación, al abrir la app
-  (y al volver a ella tras unos minutos) se elige el hotel en el que estás (a menos de 250 m) o, si no estás
-  en ninguno, el más cercano a menos de 3 km. Más lejos de todos: **Todos**.
-- **Manual:** toca otro hotel (o **Todos**) cuando quieras. Se respeta hasta que llegues a un hotel distinto.
-  El botón de ubicación (a la derecha de la barra) vuelve al modo automático.
-- **Guardar la ubicación de un hotel:** ficha del hotel → **Editar** → «Estoy aquí: guardar esta ubicación»
+  (y al volver a ella tras unos minutos) se elige el hotel en el que estás, **solo si estás a menos de 250 m**.
+  Si no estás en ninguno: **Todos**. El selector y la lista lo dicen («Estás aquí», «Aquí»).
+- **Manual:** elige otro hotel (o **Todos**) en la lista cuando quieras. Se respeta hasta que llegues a un hotel
+  distinto. El botón de ubicación (al lado del selector con Todos, o arriba en la lista) vuelve al modo automático.
+- **Guardar la ubicación de un hotel:** ficha del hotel → «Estoy aquí: guardar esta ubicación»
   (estando en el hotel) o pega las coordenadas de Google Maps (mantén pulsado el hotel en el mapa y copia
   los números; también vale un enlace de Google Maps).
 - **Privacidad:** tu posición no se guarda ni sale del dispositivo; solo se guardan las coordenadas de cada hotel.
@@ -165,6 +185,19 @@ Qué hace al importar, registro a registro:
 
 Estados: 🟢 todo exportado · 🟠 hay cambios sin exportar · 🔴 hay una importación con conflictos por resolver.
 
+## Borrar
+
+- **Hotel, persona, interacción, nota y tarea** se borran con la **papelera** de la cabecera de su ficha.
+- Antes pregunta, y dice **qué se lleva por delante**: un hotel, sus interacciones (con sus notas y tareas), sus
+  datos de indicadores y los puestos en él (las personas se quedan sin hotel, salvo que marques **Borrar también
+  a esas personas**); una persona, su histórico de puestos (sale de las interacciones en las que estaba, que se
+  quedan, y sus tareas conservan su nombre escrito); una interacción, sus notas y tareas.
+- Después, un aviso con **Deshacer** durante 10 segundos lo deja todo como estaba.
+- Los borrados **viajan** al sincronizar. Si en el otro dispositivo cambiaste lo que aquí borraste, al importar
+  pregunta qué se queda.
+- **Datos y ajustes → Empezar de cero** borra todos los datos de este dispositivo (hay que escribir BORRAR).
+  Antes guarda una **copia de seguridad** y se queda quién eres; el resto de dispositivos no se tocan.
+
 ## Cuidado con los datos
 
 - **Guardar automáticamente no es sincronizar automáticamente.** Cada dispositivo tiene sus propios datos
@@ -182,8 +215,8 @@ index.html              Estructura mínima; el tema se aplica antes de pintar
 manifest.webmanifest    Datos de instalación (nombre, iconos, colores)
 sw.js                   Service worker: copia local de la app para funcionar sin conexión
 css/app.css             Estilos. Claro = paleta A (arena, terracota, oliva) · Oscuro = paleta B
-js/app.js               Arranque, navegación entre las 4 pestañas, indicador de sincronización
-js/contexto.js          Hotel en el que estás: elección automática por ubicación o manual, y su barra
+js/app.js               Arranque, barra (marca, selector de hotel y 3 pestañas), navegación e indicador de sincronización
+js/contexto.js          Hotel en el que estás: elección automática por ubicación (a menos de 250 m) o manual
 js/theme.js             Tema automático / claro / oscuro
 js/ui.js                Escape de texto, iconos, fechas, avisos
 js/sync-label.js        Textos del estado 🟢 🟠 🔴
@@ -198,7 +231,10 @@ js/core/ids.js          Identificadores únicos, revisiones y huellas
 js/core/indicadores.js  Catálogo con tus cambios, valores del mes o acumulados, total BCN, objetivo y variaciones
 js/core/xlsx.js        Leer y escribir Excel (.xlsx) y leer .csv, sin librerías
 js/core/carga.js       Plantillas, lectura con vista previa y aplicación de la carga desde Excel
-js/views/*.js           Una vista por pestaña, piezas comunes (comun.js), el gráfico (grafico.js), «Datos y ajustes» y la carga (carga.js)
+js/core/borrado.js      Qué arrastra cada borrado (plan) y cómo deshacerlo
+js/views/zona.js        Selector de hotel de la barra y su lista (con la ficha de cada hotel)
+js/views/borrar.js      Papelera, confirmación con lo que arrastra y «Deshacer»
+js/views/*.js           Una vista por pestaña, la ficha del hotel (hoteles.js), piezas comunes (comun.js), el gráfico (grafico.js), «Datos y ajustes» y la carga (carga.js)
 tests/                  Pruebas automáticas en navegador (Playwright)
 ```
 
@@ -253,9 +289,10 @@ node tests/inicio.test.js
 node tests/identidad.test.js
 node tests/indicadores.test.js
 node tests/carga.test.js
+node tests/borrar.test.js
 ```
 
-Comprueban, entre otras cosas, el primer arranque, las 4 pestañas, el alta y edición de hoteles, el guardado automático,
+Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
 la persistencia tras recargar, las reglas de versiones, el funcionamiento sin conexión, la sincronización
 entre pestañas, la caché completa, la versión, el móvil sin desbordamiento y el texto mínimo de 13 px.
 La fase 1 simula ubicaciones (en el hotel, cerca, en otro hotel y lejos) y recorre personas con cambio de hotel,
@@ -265,9 +302,10 @@ cambios en paralelo que se combinan solos, conflictos resueltos campo a campo, b
 a medias que sobrevive a una recarga, copias y restauración, archivos dañados o ajenos, archivos antiguos
 y un menú de compartir cancelado. Al final, PC y móvil quedan con los mismos datos y versiones.
 La del inicio comprueba qué cuenta como visita y como contacto, los umbrales (15 días; 90 y 30 para la dirección),
-el orden de hoteles y personas, «Ver todos» y el buscador en Personas, la vista de un hotel y el móvil.
+el orden de hoteles y personas, «Ver todos» y el buscador en Personas, la vista de un hotel y el móvil (la lista
+que sube desde abajo, y el selector y las pestañas que se quedan fijos al bajar).
 La de identidad dibuja imágenes en el navegador: una foto de varios MB que se queda en unos 200 KB, el encuadre,
-el logo compartido por la marca, Ajustes → Marcas, la franja, que nada que no sea una imagen se pinte,
+el logo compartido por la marca, Ajustes → Marcas, el selector, que nada que no sea una imagen se pinte,
 y fotos y logos que viajan a otro dispositivo y, si chocan, se eligen viéndolos.
 La de indicadores carga datos hechos para comprobar las cuentas a mano: total BCN, mes y acumulado (suma, media,
 dato de cierre y desviación recalculada), objetivos y su juicio, mes provisional, el catálogo, la barrita, el
@@ -276,6 +314,9 @@ La de carga descarga las 7 plantillas y sube archivos hechos con openpyxl (como 
 (`tests/fixtures/generar-carga.py` los vuelve a generar): filas buenas y malas de cada tipo con su motivo, nada
 guardado antes de aplicar, resubir sin duplicar, cambio de hotel y salida, cierre sobre provisional con historial,
 corrección, indicador propio, sincronización sin conflictos y el móvil.
+La de borrar recorre cada borrado con lo que arrastra y su «Deshacer», el hotel con y sin su gente, dos personas
+borradas que compartían una interacción, el borrado que viaja y choca con un cambio en el otro dispositivo,
+y «Empezar de cero».
 
 ## Plan
 
@@ -287,7 +328,8 @@ corrección, indicador propio, sincronización sin conflictos y el móvil.
 | **2.1 · Inicio** ✅ | Fuera la Agenda (duplicaba Outlook). Inicio con días sin visita por hotel; «Sin contacto reciente» en Personas |
 | **2.2 · Identidad del hotel** ✅ | Foto con encuadre, logo por marca, franja del hotel, Personas por hotel y buscador |
 | **2.3 · Carga desde Excel** ✅ | Plantillas descargables (hoteles, personas, marcas, catálogo, datos de indicadores, interacciones), vista previa e histórico |
-| **3 · Indicadores** ✅ | Barrita en la ficha, pestaña con total BCN, objetivo, gráfico y detalle por hotel, catálogo |
+| **3 · Indicadores** ✅ | Barrita del hotel, pestaña con total BCN, objetivo, gráfico y detalle por hotel, catálogo |
+| **3.1 · Selector y borrar** ✅ | El hotel se elige arriba (selector con lista), 3 pestañas, borrar con «Deshacer», «Empezar de cero» |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

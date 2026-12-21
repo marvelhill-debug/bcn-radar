@@ -177,7 +177,10 @@ async function aplicar(page) {
   ok((await mov.locator('#dlg-ajustes .copia-row').count()) === 1 && (await mov.textContent('#dlg-ajustes .copia-row')).includes('Antes de importar'), 'Copia de seguridad automática antes de importar');
   await cerrarAjustes(mov);
   await mov.click('.tabs a[data-tab=interacciones]');
-  if (await mov.locator('#zona [data-ctx-todos]').count()) await mov.click('#zona [data-ctx-todos]');
+  if ((await mov.getAttribute('#zona', 'data-modo')) === 'hotel') {
+    await mov.click('#zona .sel-btn');
+    await mov.click('#dlg-elegir [data-ctx=""]');
+  }
   await mov.waitForSelector('.int-item');
   ok((await mov.textContent('.int-item')).includes('Seguimiento'), 'Móvil: la interacción del PC aparece');
 

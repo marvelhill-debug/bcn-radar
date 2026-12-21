@@ -235,11 +235,13 @@ async function deshacerConToast(page, texto) {
   ok(e.personas === inicial.personas && e.asg === inicial.asg && e.int1 === 'per_1,per_2' && e.int2 === 'per_2,per_3,per_4' && e.tar2 === 'Jordi Puig|per_2', '«Deshacer» lo deja todo como estaba');
 
   // ── Hotel: sus interacciones, sus datos y los puestos; la gente se queda ──
-  await page.click('#zona .hcard[data-ctx="hot_11"]');
-  await page.waitForSelector('#zona .bh');
-  await page.click('#zona [data-ficha]');
+  await page.click('#zona .sel-btn');
+  await page.click('#dlg-elegir [data-ctx="hot_11"]');
+  await page.waitForFunction(() => document.querySelector('#zona .sel-nm')?.textContent.trim() === 'Hotel Alfa');
+  await page.click('#zona .sel-btn');
+  await page.click('#dlg-elegir [data-ficha="hot_11"]');
   await page.waitForSelector('#dlg-hotel[open]');
-  ok(await papeleraEnCabecera(page, '#dlg-hotel'), 'Hotel: papelera en la cabecera de su ficha');
+  ok(await papeleraEnCabecera(page, '#dlg-hotel'), 'Hotel: papelera en la cabecera de su ficha (desde el lápiz de la lista)');
   await page.click('#dlg-hotel [data-borrar]');
   await page.waitForSelector('#dlg-confirmar[open]');
   const conf = await textoConfirmar(page);
@@ -256,17 +258,22 @@ async function deshacerConToast(page, texto) {
   ok(e.inds === 'bcn,hot_22', 'Con sus datos de indicadores (el total BCN y los demás hoteles se quedan)');
   ok(e.personas === inicial.personas, 'Las personas se quedan');
   ok(e.asg === 'asg_antes,asg_per_3', 'Sin sus puestos en ese hotel (el histórico en otros se queda)');
-  await page.waitForSelector('#zona .tira');
-  ok((await page.locator('#zona .hcard').count()) === 1, 'La zona vuelve a «Todos» sin el hotel borrado');
+  await page.waitForSelector('#zona[data-modo="todos"]');
+  await page.click('#zona .sel-btn');
+  await page.waitForSelector('#dlg-elegir[open]');
+  ok((await page.locator('#dlg-elegir .eh-row:not(.todos)').count()) === 1, 'El selector vuelve a «Todos» y la lista ya no tiene el hotel borrado');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#dlg-elegir', { state: 'detached' });
   ok((await page.textContent('.toast.con-accion')).includes('Hotel Alfa borrado'), 'Aviso: «Hotel Alfa borrado» con «Deshacer»');
   await deshacerConToast(page, 'Hotel Alfa borrado');
   e = await hasta(page, (x) => x.hoteles.includes('hot_11'));
   ok(JSON.stringify(e) === JSON.stringify(inicial), '«Deshacer» lo devuelve todo');
-  await page.waitForFunction(() => document.querySelector('.bh-nombre h2')?.textContent === 'Hotel Alfa');
+  await page.waitForFunction(() => document.querySelector('#zona .sel-nm')?.textContent.trim() === 'Hotel Alfa');
   ok(true, 'Y el hotel vuelve a estar elegido');
 
   // Ahora con la casilla: también la gente que está en él
-  await page.click('#zona [data-ficha]');
+  await page.click('#zona .sel-btn');
+  await page.click('#dlg-elegir [data-ficha="hot_11"]');
   await page.waitForSelector('#dlg-hotel[open]');
   await page.click('#dlg-hotel [data-borrar]');
   await page.waitForSelector('#dlg-confirmar[open]');
@@ -277,7 +284,7 @@ async function deshacerConToast(page, texto) {
   ok(e.asg === 'asg_per_3', 'Con todo su histórico de puestos');
   ok(e.int2 === 'per_3', `Dos de ellas compartían una interacción en Beta: salen las dos (${e.int2})`);
   ok(e.tar2 === 'Jordi Puig|null' && e.ints === 'int_2,int_3', 'La interacción de Beta y su tarea se quedan, con el nombre escrito');
-  await page.waitForSelector('#zona .tira');
+  await page.waitForSelector('#zona[data-modo="todos"]');
   ok((await page.locator('.per-list .per-row').count()) === 1, 'Personas: solo queda Rosa');
 
   // ── Los borrados viajan; si el otro lo cambió, pregunta ───────────────────
@@ -320,10 +327,11 @@ async function deshacerConToast(page, texto) {
   ok(cero.autor === 'Ana', 'Se queda quién eres en este dispositivo');
   ok(await page.locator('#dlg-ajustes #aj-copias').innerText().then((t) => t.includes('Antes de empezar de cero')), 'La copia sale en «Copias de seguridad»');
   await cerrarAjustes(page);
-  await page.waitForSelector('#zona .zona-vacia');
-  ok(true, 'La zona de hotel vuelve a estar vacía');
+  await page.waitForSelector('#zona[data-modo="vacia"]');
+  await page.waitForSelector('#vacia .zona-vacia');
+  ok(true, 'El selector vuelve a invitar a añadir el primer hotel, con la bienvenida');
   await page.reload();
-  await page.waitForSelector('#zona .zona-vacia');
+  await page.waitForSelector('#vacia .zona-vacia');
   ok((await page.locator('#dlg-bienvenida').count()) === 0, 'Al recargar no vuelve a pedir quién eres');
   ok((await estado(pb)).hoteles === 'hot_22', 'El otro dispositivo no se toca');
 
