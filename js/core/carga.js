@@ -160,7 +160,6 @@ export const HOJAS = {
     columnas: [
       C('ref', 'Ref interacción', { alias: ['ref', 'referencia', 'ref interaccion'], oblig: 'Sí', ancho: 10, ayuda: 'La Ref de su interacción en la hoja Interacciones.', ejemplo: '1' }),
       C('descripcion', 'Descripción', { alias: ['tarea', 'que hay que hacer'], oblig: 'Sí', ancho: 40, ejemplo: 'Mandar el plan de turnos' }),
-      C('responsable', 'Responsable', { ancho: 22, ayuda: 'Un nombre. Si está en Personas, se enlaza con su ficha.', ejemplo: 'Laura Ejemplo' }),
       C('prevista', 'Fecha prevista', { alias: ['prevista', 'fecha limite', 'para'], formato: 'fecha', ancho: 14, ejemplo: '15/01/2027' }),
       C('estado', 'Estado', { lista: ESTADOS_TAREA, ancho: 12, ayuda: 'Vacío: pendiente (o completada, si pones fecha fin).', ejemplo: 'Pendiente' }),
       C('fin', 'Fecha fin', { alias: ['fecha de fin', 'completada el', 'fin'], formato: 'fecha', ancho: 12, ejemplo: '' }),
@@ -906,14 +905,10 @@ function cargarTareas(h, cab, ctx, res) {
       : '';
     if (x.error) return x;
     const estado = est || (fin ? 'completada' : 'pendiente');
-    const respTxt = texto(r.c.responsable);
-    const p = respTxt ? ctx.personasLlamadas(respTxt) : [];
     x.link = link;
     x.data = {
       interaccionId: link.id,
       descripcion: x.descripcion,
-      responsable: p.length === 1 ? ctx.ver(p[0]).nombre : respTxt,
-      responsableId: p.length === 1 ? p[0] : null,
       fechaPrevista: prev || '',
       estado,
       fechaFin: estado === 'completada' ? fin || '' : '',

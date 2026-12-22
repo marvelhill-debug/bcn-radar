@@ -10,11 +10,10 @@ import { TYPES, TIPOS_INTERACCION, TIPO_POR_DEFECTO, tipoInteraccion } from '../
 import { hotelActual, hotelActualId } from '../contexto.js';
 import {
   esc, icon, dialog, autosaveStatus, toast, vivo,
-  fmtFecha, fmtFechaLarga, fmtDateTime, hoyISO, ahoraHM, plural, diasDesdeHoy,
+  fmtFecha, fmtFechaLarga, fmtDateTime, hoyISO, ahoraHM, plural, diasDesdeHoy, parseISODate, toISODate,
 } from '../ui.js';
 import {
   autor, avatar, puestoDe, opcionesHotel, esEscritorio, filaTarea, listaPendientes, clicTarea,
-  datalistResponsables, resolverResponsable,
 } from './comun.js';
 import { botonBorrar, borrarInteraccion, borrarNota } from './borrar.js';
 
@@ -242,16 +241,9 @@ export function renderDetalle(el, id) {
                 <label for="qt-d-${esc(id)}">Nueva tarea</label>
                 <input id="qt-d-${esc(id)}" class="input" data-borr="tarea.descripcion" value="${esc(b.tarea.descripcion)}" placeholder="Qué hay que hacer" autocomplete="off">
               </div>
-              <div class="two">
-                <div class="field">
-                  <label for="qt-r-${esc(id)}">Responsable</label>
-                  <input id="qt-r-${esc(id)}" class="input" list="qt-dl-${esc(id)}" data-borr="tarea.responsable" value="${esc(b.tarea.responsable)}" autocomplete="off">
-                  ${datalistResponsables(`qt-dl-${id}`)}
-                </div>
-                <div class="field">
-                  <label for="qt-f-${esc(id)}">Fecha prevista</label>
-                  <input id="qt-f-${esc(id)}" class="input" type="date" data-borr="tarea.fechaPrevista" value="${esc(b.tarea.fechaPrevista)}">
-                </div>
+              <div class="field">
+                <label for="qt-f-${esc(id)}">Fecha prevista</label>
+                <input id="qt-f-${esc(id)}" class="input" type="date" data-borr="tarea.fechaPrevista" value="${esc(b.tarea.fechaPrevista)}">
               </div>
               <p class="error" data-err="tarea" role="alert"></p>
               <div class="row-btns"><button class="btn primary sm" type="submit">Añadir tarea</button><button class="btn ghost sm" type="button" data-cancelar="tarea">Cancelar</button></div>
@@ -275,7 +267,7 @@ function detalleClic(e, det) {
     return;
   }
   if (e.target.closest('[data-tarea-nueva]')) {
-    b.tarea = { descripcion: '', responsable: '', fechaPrevista: '' };
+    b.tarea = { descripcion: '', fechaPrevista: '' };
     renderDetalle(det, id);
     det.querySelector('[data-borr="tarea.descripcion"]')?.focus();
     return;
@@ -329,7 +321,6 @@ async function detalleSubmit(e) {
       await save('tarea', null, {
         interaccionId: id,
         descripcion,
-        ...resolverResponsable(t.responsable),
         fechaPrevista: t.fechaPrevista || '',
         estado: 'pendiente',
         fechaFin: '',
@@ -409,7 +400,8 @@ function openNota(id) {
 // ── Alta y edición ──────────────────────────────────────────────────────────
 // Alta en una sola pantalla, pensada para apuntarla en plena conversación: hotel, fecha y hora en una línea
 // (se cambian solo si hace falta), el tipo en una fila, con quién (las elegidas arriba, como chips), la nota y
-// «Guardar» siempre a la vista. Sin asunto: se pone solo. Las tareas, después, desde el aviso o el detalle.
+// «Guardar» siempre a la vista. Sin asunto: se pone solo. Las tareas, en la misma pantalla, plegadas tras
+// «+ Añadir tarea»: qué y para cuándo (de serie, sin fecha); se guardan con todo lo demás.
 
 const sinTildes = (s) => (s || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es');
 
@@ -519,25 +511,132 @@ function leerInteraccion(d, elegidas) {
   };
 }
 
-/** Pone el foco en un campo en cuanto aparezca (tras el cambio de pestaña o el repintado). */
-function enfocar(selector, intentos = 20) {
-  const el = document.querySelector(selector);
-  if (el) el.focus();
-  else if (intentos > 0) requestAnimationFrame(() => enfocar(selector, intentos - 1));
-}
-
 /** «hoy, 20:56», «ayer, 9:30», «3 dic, 10:00» */
 function cuando(fecha, hora) {
   const dia = !fecha ? 'sin fecha' : fecha === hoyISO() ? 'hoy' : diasDesdeHoy(fecha) === -1 ? 'ayer' : fmtFecha(fecha);
   return hora ? `${dia}, ${hora}` : dia;
 }
 
-/** Abre una interacción con el formulario de nueva tarea ya abierto (desde el aviso «Añadir tarea»). */
-function anadirTarea(id) {
-  if (!get(id)) return;
-  borrador(id).tarea = { descripcion: '', responsable: '', fechaPrevista: '' };
-  abrirInteraccion(id);
-  enfocar(`[data-det="${CSS.escape(id)}"] [data-borr="tarea.descripcion"]`);
+// ── Tareas al crear la interacción ──────────────────────────────────────────
+// Cada tarea abierta es un bloque (qué y para cuándo); al añadir otra, las anteriores se quedan en una
+// línea (tocándola se vuelve a abrir). Las que no tienen texto no se guardan.
+
+const PLAZOS = [
+  ['sin', 'Sin fecha'],
+  ['manana', 'Mañana'],
+  ['semana', '1 semana'],
+  ['mes', '1 mes'],
+  ['otra', 'Otra'],
+];
+
+/** Fecha prevista de una tarea según el atajo elegido, contando desde hoy. */
+function fechaPlazo(t) {
+  const d = parseISODate(hoyISO());
+  if (t.fecha === 'manana') d.setDate(d.getDate() + 1);
+  else if (t.fecha === 'semana') d.setDate(d.getDate() + 7);
+  else if (t.fecha === 'mes') d.setMonth(d.getMonth() + 1);
+  else return t.fecha === 'otra' ? t.fechaOtra || '' : '';
+  return toISODate(d);
+}
+
+function selectorTareas(d) {
+  const caja = d.querySelector('#ni-tareas');
+  const tareas = [];
+  const nueva = () => ({ desc: '', fecha: 'sin', fechaOtra: '', abierta: true });
+  const opcion = (i, grupo, valor, texto, on) =>
+    `<label class="ni-op"><input type="radio" name="ni-${grupo}-${i}" value="${esc(valor)}" data-ni-${grupo}="${i}" ${on ? 'checked' : ''}><span>${esc(texto)}</span></label>`;
+  const editor = (t, i) =>
+    `<div class="ni-tarea" data-ni-tarea="${i}">
+        <div class="ni-tarea-top">
+          <input class="input" data-ni-t="desc" data-i="${i}" value="${esc(t.desc)}" placeholder="Qué hay que hacer" aria-label="Qué hay que hacer" autocomplete="off">
+          <button type="button" class="ni-quitar" data-ni-tar-quitar="${i}" aria-label="Quitar esta tarea">${icon('close', 16)}</button>
+        </div>
+        <div class="ni-opc" role="radiogroup" aria-label="Fecha prevista">
+          <span class="ni-opc-l" aria-hidden="true">Para</span>
+          ${PLAZOS.map(([v, txt]) => opcion(i, 'fecha', v, txt, t.fecha === v)).join('')}
+        </div>
+        ${t.fecha === 'otra' ? `<input class="input" type="date" data-ni-t="fechaOtra" data-i="${i}" value="${esc(t.fechaOtra)}" aria-label="Fecha prevista">` : ''}
+      </div>`;
+  const linea = (t, i) => {
+    const f = fechaPlazo(t);
+    return `<div class="ni-tarea-linea">
+        <button type="button" class="ni-tl" data-ni-tar-abrir="${i}"><b>${esc(t.desc.trim())}</b><small>${esc(f ? `Para el ${fmtFecha(f)}` : 'Sin fecha')}</small></button>
+        <button type="button" class="ni-quitar" data-ni-tar-quitar="${i}" aria-label="Quitar esta tarea">${icon('close', 16)}</button>
+      </div>`;
+  };
+  const pintar = () => {
+    caja.innerHTML = `${tareas.length ? '<span class="lbl">Tareas</span>' : ''}
+      ${tareas.map((t, i) => (t.abierta ? editor(t, i) : linea(t, i))).join('')}
+      <button type="button" class="link-btn" data-ni-tarea-nueva>${icon('plus', 16)}${tareas.length ? 'Otra tarea' : 'Añadir tarea'}</button>`;
+  };
+  /** Cierra en una línea las que tienen texto y quita las vacías (menos la que se va a abrir). */
+  const recoger = (salvo = -1) => {
+    for (let i = tareas.length - 1; i >= 0; i--) {
+      if (i === salvo) continue;
+      if (tareas[i].desc.trim()) tareas[i].abierta = false;
+      else tareas.splice(i, 1);
+    }
+  };
+  const enfocarDesc = (i) => caja.querySelector(`[data-ni-t="desc"][data-i="${i}"]`)?.focus();
+  // Intro en una tarea no guarda la interacción entera: solo deja de escribir.
+  caja.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.dataset.niT) {
+      e.preventDefault();
+      e.target.blur();
+    }
+  });
+  caja.addEventListener('input', (e) => {
+    const k = e.target.dataset.niT;
+    if (k) tareas[+e.target.dataset.i][k] = e.target.value;
+  });
+  caja.addEventListener('change', (e) => {
+    const r = e.target.dataset.niFecha;
+    if (r == null) return;
+    tareas[+r].fecha = e.target.value;
+    pintar();
+    const otra = e.target.value === 'otra' && caja.querySelector(`[data-i="${r}"][data-ni-t="fechaOtra"]`);
+    (otra || caja.querySelector(`input[name="${e.target.name}"]:checked`))?.focus();
+  });
+  caja.addEventListener('click', (e) => {
+    const quitar = e.target.closest('[data-ni-tar-quitar]');
+    if (quitar) {
+      tareas.splice(+quitar.dataset.niTarQuitar, 1);
+      pintar();
+      caja.querySelector('[data-ni-tarea-nueva]').focus();
+      return;
+    }
+    const abrir = e.target.closest('[data-ni-tar-abrir]');
+    if (abrir) {
+      const t = tareas[+abrir.dataset.niTarAbrir];
+      recoger(tareas.indexOf(t));
+      t.abierta = true;
+      pintar();
+      enfocarDesc(tareas.indexOf(t));
+      return;
+    }
+    if (e.target.closest('[data-ni-tarea-nueva]')) {
+      recoger();
+      tareas.push(nueva());
+      pintar();
+      enfocarDesc(tareas.length - 1);
+    }
+  });
+  pintar();
+  return {
+    pintar,
+    /** Las tareas con texto, listas para guardar en la interacción `intId`. */
+    datos: (intId) =>
+      tareas
+        .filter((t) => t.desc.trim())
+        .map((t) => ({
+          interaccionId: intId,
+          descripcion: t.desc.trim(),
+          fechaPrevista: fechaPlazo(t),
+          estado: 'pendiente',
+          fechaFin: '',
+          registradoPor: autor(),
+        })),
+  };
 }
 
 export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = null } = {}) {
@@ -562,11 +661,13 @@ export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = nu
         <label for="ni-nota">Nota <span class="opt">(opcional)</span></label>
         <textarea id="ni-nota" class="input area ni-nota" rows="3" placeholder="Lo que habéis hablado…"></textarea>
       </div>
+      <div class="field ni-tareas" id="ni-tareas"></div>
       <p class="error" id="ni-err" role="alert"></p>
       <div class="ni-pie"><button class="btn primary" type="submit">Guardar</button></div>
     </form>`,
   );
   d.classList.add('dlg-ni');
+  const tareasNi = selectorTareas(d);
   const sel = d.querySelector('#ni-hotel');
   const mas = d.querySelector('#ni-mas');
   const cambiar = d.querySelector('[data-ni-cambiar]');
@@ -618,6 +719,8 @@ export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = nu
     const texto = d.querySelector('#ni-nota').value.trim();
     const guardar = [{ type: 'interaccion', id, data: { ...x, titulo: '', registradoPor: autor() } }];
     if (texto) guardar.push({ type: 'nota', id: newId(TYPES.nota.prefix), data: { interaccionId: id, texto, registradoPor: autor() } });
+    const tareas = tareasNi.datos(id);
+    tareas.forEach((data) => guardar.push({ type: 'tarea', id: newId(TYPES.tarea.prefix), data }));
     try {
       await cambiarVarios({ guardar });
     } catch (x2) {
@@ -627,7 +730,10 @@ export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = nu
       return;
     }
     d.close();
-    toast('Interacción guardada', { ms: 6000, accion: { texto: 'Añadir tarea', fn: () => anadirTarea(id) } });
+    toast(`Interacción guardada${tareas.length ? ` · ${plural(tareas.length, 'tarea', 'tareas')}` : ''}`, {
+      ms: 6000,
+      accion: { texto: 'Ver', fn: () => get(id) && abrirInteraccion(id) },
+    });
   });
   if (elegidas.size) d.querySelector('#ni-nota').focus();
 }

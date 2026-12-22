@@ -41,9 +41,12 @@ async function elegir(page, id) {
   await page.waitForSelector('#dlg-elegir', { state: 'detached' });
   await page.waitForTimeout(100);
 }
+/** Abre la ficha y despliega «Hotel y puesto» (plegado al final de la ficha). */
 async function fichaPersona(page, nombre) {
   await page.click(`.per-list .per-row:has(.nm:text-is("${nombre}"))`);
   await page.waitForSelector('#dlg-per[open]');
+  await page.click('#dlg-per .per-puesto > summary');
+  await page.waitForSelector('#dlg-per .per-puesto[open] .block');
 }
 const cerrarFicha = async (page) => {
   await page.click('#dlg-per .dlg-head [data-close]');
@@ -120,7 +123,8 @@ const abiertos = async (page, pid) => (await puestos(page, pid)).filter((x) => x
   // ── Ficha: varios puestos ───────────────────────────────────────────────────
   await elegir(page, '');
   await fichaPersona(page, 'Pau Rius');
-  ok(limpio(await page.textContent('#dlg-per .block h3')) === 'Hoteles y puestos · 2' && (await page.locator('#dlg-per .puesto').count()) === 2, 'Ficha: «Hoteles y puestos · 2», uno por hotel');
+  ok(limpio(await page.textContent('#dlg-per .per-puesto-t')) === 'Hoteles y puestos · 2' && (await page.locator('#dlg-per .puesto').count()) === 2, 'Ficha: «Hoteles y puestos · 2», uno por hotel');
+  ok(limpio(await page.textContent('#dlg-per .per-hero .per-pu')) === 'Cluster HR manager' && limpio(await page.textContent('#dlg-per .per-hero .per-id-tx .m')) === 'Hotel Alfa, Hotel Beta', 'Cabecera: su puesto y sus dos hoteles');
   ok((await page.locator('#dlg-per .puesto [data-cambiar]').count()) === 2 && (await page.locator('#dlg-per .puesto [data-salida]').count()) === 2, 'Cada puesto con su «Cambiar» y su «Ya no está aquí»');
   await shot(page, 'cluster-ficha');
   // Cambiar el de Beta por Gamma: se cierra solo el de Beta
@@ -140,7 +144,7 @@ const abiertos = async (page, pid) => (await puestos(page, pid)).filter((x) => x
 
   // Jordi, en un hotel: «Añadir otro hotel» lo suma sin cerrar el suyo
   await fichaPersona(page, 'Jordi Puig');
-  ok((await page.textContent('#dlg-per .block h3')) === 'Hotel y puesto' && (await page.textContent('#dlg-per')).includes('«Añadir otro hotel» lo suma sin cerrar este'), 'En un solo hotel: lo de siempre y la pista para añadir otro');
+  ok((await page.textContent('#dlg-per .per-puesto-t')) === 'Hotel y puesto' && (await page.textContent('#dlg-per')).includes('«Añadir otro hotel» lo suma sin cerrar este'), 'En un solo hotel: lo de siempre y la pista para añadir otro');
   await page.click('#dlg-per [data-otro-hotel]');
   await page.waitForSelector('#dlg-cambio[open]');
   ok((await page.textContent('#dlg-cambio h2')) === 'Añadir otro hotel' && (await page.inputValue('#dlg-cambio #pp-puesto')) === 'Jefe de recepción', '«Añadir otro hotel», con su puesto ya escrito');
@@ -278,6 +282,8 @@ const abiertos = async (page, pid) => (await puestos(page, pid)).filter((x) => x
   await mp.goto(BASE + '#personas');
   await mp.waitForSelector('.per-list .per-row');
   await mp.click('.per-list .per-row');
+  await mp.waitForSelector('#dlg-per[open]');
+  await mp.click('#dlg-per .per-puesto > summary');
   await mp.waitForSelector('#dlg-per[open] .puesto');
   await shot(mp, 'cluster-movil-ficha');
   const ancho = await mp.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.querySelector('#dlg-per').scrollWidth - document.querySelector('#dlg-per').clientWidth]);

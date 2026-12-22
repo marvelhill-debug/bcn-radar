@@ -159,6 +159,7 @@ async function sinDesborde(page) {
   ok(igual(await cuentas(page, 'tareas'), { nuevos: 2, actualizados: 0, iguales: 0, rechazadas: 2 }), 'Tareas: 2 nuevas y 2 rechazadas');
   t = await textoHoja(page, 'tareas');
   ok(t.includes('Su interacción (fila 5 de Interacciones) se ha rechazado') && t.includes('Ref «9»'), 'Tareas: su interacción rechazada y Ref que no existe');
+  ok(t.includes('La columna «Responsable» no es de la plantilla: no se carga'), 'Tareas: un Excel antiguo con «Responsable» se carga igual y avisa de que esa columna no');
   ok(igual(await cuentas(page, 'indicadores'), { nuevos: 4, actualizados: 0, iguales: 0, rechazadas: 5 }), 'Datos de indicadores: 4 filas nuevas y 5 rechazadas');
   t = await textoHoja(page, 'indicadores');
   ok(t.includes('La columna «Desv. coste social (%)» no se carga'), 'Indicadores: la columna de desviación no se carga y lo dice');
@@ -194,7 +195,7 @@ async function sinDesborde(page) {
       nuria: { actual: C.asignacionActual(per('Núria Ejemplo').id), todas: C.asignacionesDe(per('Núria Ejemplo').id).map((a) => a.data) },
       int1: { ...int1.data, personas: int1.data.personaIds.map((id) => s.get(id).data.nombre), nota: C.notasDe(int1.id)[0]?.data.texto },
       int2: int2?.data,
-      tareas: tareas.map((x) => ({ d: x.data.descripcion, resp: x.data.responsable, respId: !!x.data.responsableId, estado: x.data.estado, fin: x.data.fechaFin, prev: x.data.fechaPrevista })),
+      tareas: tareas.map((x) => ({ d: x.data.descripcion, resp: 'responsable' in x.data || 'responsableId' in x.data, estado: x.data.estado, fin: x.data.fechaFin, prev: x.data.fechaPrevista })),
       abs: ind('hot_101', 'absentismo', '2026-10'),
       costeBeta: ind('hot_202', 'coste_social', '2026-11'),
       rotBeta: ind('hot_202', 'rot_voluntaria', '2026-11'),
@@ -216,7 +217,7 @@ async function sinDesborde(page) {
   ok(datos.int2?.tipo === 'Individual', `El tipo antiguo «one-to-one» se acepta y se guarda como «Individual» (${datos.int2?.tipo})`);
   const tPlan = datos.tareas.find((x) => x.d === 'Mandar el plan de turnos');
   const tVac = datos.tareas.find((x) => x.d === 'Revisar vacantes');
-  ok(tPlan?.respId && tPlan.estado === 'pendiente' && tPlan.prev === '2026-12-15' && !tVac?.respId && tVac?.resp === 'Alguien de fuera' && tVac.estado === 'completada' && tVac.fin === '2026-11-30', 'Tareas: responsable enlazado si está en Personas, estado y fechas');
+  ok(tPlan && !tPlan.resp && !tVac?.resp && tPlan.estado === 'pendiente' && tPlan.prev === '2026-12-15' && tVac.estado === 'completada' && tVac.fin === '2026-11-30', 'Tareas: estado y fechas, sin responsable');
   ok(datos.abs?.valor === 5 && datos.abs.cierre === true && datos.abs.fechaCorte === '2026-10-31', 'Indicadores: 0,05 con formato de % entra como 5 %, cierre a fin de mes');
   ok(datos.costeBeta?.valor === 412300 && datos.rotBeta?.valor === 1.6, 'Indicadores: «412.300» y «1,6» escritos como texto');
   ok(datos.alfaNov?.valor === 0.8 && datos.alfaNov.cierre === false && datos.alfaNov.fechaCorte === '2026-11-15', 'Indicadores: provisional con su fecha de corte y el mes como fecha «nov-26»');

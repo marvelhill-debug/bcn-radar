@@ -5,7 +5,7 @@
 //    Las personas se quedan (sin ese hotel), salvo que pidas borrar también a las que están ahora solo en él:
 //    quien está además en otro hotel (un cluster, por ejemplo) se queda siempre, con sus otros hoteles.
 //  · Persona: con su histórico de puestos. Sale de las interacciones en las que estaba (que se quedan) y,
-//    si era responsable de alguna tarea, su nombre se queda escrito en la tarea.
+//    si era responsable de alguna tarea antigua (de antes de la 0.10), su nombre se queda escrito en la tarea.
 //  · Interacción: con sus notas y tareas.  · Tarea y nota: solo ellas.
 
 import { get, list } from './store.js';

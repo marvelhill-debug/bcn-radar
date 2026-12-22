@@ -203,6 +203,7 @@ function tramos(valores, X, Y) {
 function enganchar(el) {
   if (el._enganchado) return;
   el._enganchado = true;
+  el.dataset.noDeslizar = ''; // arrastrar el dedo por el gráfico recorre los meses: no cambia de pestaña
   const desde = (e) => {
     const g = el._geo;
     if (!g) return null;

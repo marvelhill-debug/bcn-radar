@@ -1,8 +1,9 @@
-// Panel «Ajustes», en cuatro secciones (pestañas arriba, en el móvil en dos filas de dos):
+// Panel «Ajustes», en cinco secciones (pestañas arriba; en el móvil, dos arriba y tres debajo):
 //  · Sincronizar: exportar e importar entre dispositivos y los conflictos. Es la que se abre por defecto.
 //  · Cargas masivas: plantillas de Excel y subir archivos.
-//  · General: tu nombre, el del dispositivo, apariencia y marcas.
-//  · Información de la aplicación: copias de seguridad, almacenamiento, «Empezar de cero» y la versión.
+//  · General: tu nombre, el del dispositivo y marcas.
+//  · Apariencia: el tema (automático, claro u oscuro).
+//  · Datos: copias de seguridad, almacenamiento, «Empezar de cero» y la versión.
 // No es una pestaña de la app: se abre con la ruedecita, con el indicador de sincronización o con tu inicial.
 
 import { getMeta, setMeta, subscribe, storageInfo, requestPersistence } from '../core/store.js';
@@ -20,10 +21,11 @@ const SECCIONES = [
   ['sync', 'Sincronizar'],
   ['carga', 'Cargas masivas'],
   ['general', 'General'],
-  ['info', 'Información de la aplicación'],
+  ['apariencia', 'Apariencia'],
+  ['info', 'Datos'],
 ];
 
-/** `seccion`: 'sync' (por defecto), 'carga', 'general' o 'info'. */
+/** `seccion`: 'sync' (por defecto), 'carga', 'general', 'apariencia' o 'info' (Datos). */
 export function openAjustes({ seccion = 'sync' } = {}) {
   if (!SECCIONES.some(([k]) => k === seccion)) seccion = 'sync';
   const panel = (k) => `class="aj-sec" role="tabpanel" id="aj-sec-${k}" aria-labelledby="aj-tab-${k}" ${k === seccion ? '' : 'hidden'}`;
@@ -74,8 +76,11 @@ export function openAjustes({ seccion = 'sync' } = {}) {
         <div id="aj-marcas"></div>
       </section>
 
+     </div>
+
+     <div ${panel('apariencia')}>
       <section class="block">
-        <h3 id="aj-tema">Apariencia</h3>
+        <h3 id="aj-tema">Tema</h3>
         <div class="seg" role="radiogroup" aria-labelledby="aj-tema">
           ${[
             ['auto', 'Automático'],
@@ -88,6 +93,7 @@ export function openAjustes({ seccion = 'sync' } = {}) {
             )
             .join('')}
         </div>
+        <small class="hint">Automático sigue al teléfono o al ordenador: claro de día y oscuro de noche, si lo tienes así.</small>
       </section>
      </div>
 

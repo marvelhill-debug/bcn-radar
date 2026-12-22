@@ -17,6 +17,7 @@ import { renderInteracciones, openNuevaInteraccion } from './views/interacciones
 import { registrarVisita, avisoVisita, visitadoHoy } from './views/visita.js';
 import { renderIndicadores } from './views/indicadores.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
+import { deslizarPestanas } from './deslizar.js';
 
 // Tres pestañas, debajo del selector de hotel. La app abre en Personas («A quién te toca ver»).
 // Hoteles ya no es una pestaña: el hotel se elige en el selector. La Agenda se descartó (duplicaba Outlook).
@@ -192,6 +193,13 @@ async function boot() {
   }
   shell();
   route();
+  // En el móvil, deslizar el dedo de lado sobre la vista pasa a la pestaña de al lado.
+  deslizarPestanas(app.querySelector('main.main'), document.getElementById('view'), (paso) => {
+    const t = TABS[TABS.findIndex((x) => x.id === current) + paso];
+    if (!t) return false;
+    location.hash = `#${t.id}`;
+    return true;
+  });
   renderSync();
   renderBadges();
   renderHotel();

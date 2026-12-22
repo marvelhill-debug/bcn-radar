@@ -1,7 +1,7 @@
-// Piezas compartidas por las vistas: avatares, filas de tareas, responsables y selector de hotel.
+// Piezas compartidas por las vistas: avatares, filas de tareas y selector de hotel.
 
 import { get, save, getMeta } from '../core/store.js';
-import { hoteles, personasDe, nombreResponsable, hotelDeTarea, gruposPendientes, asignacionActual, asignacionesActuales, tituloInteraccion } from '../core/consultas.js';
+import { hoteles, hotelDeTarea, gruposPendientes, asignacionActual, asignacionesActuales, tituloInteraccion } from '../core/consultas.js';
 import { esc, icon, iniciales, fmtFecha, hoyISO, dialog, autosaveStatus, toast } from '../ui.js';
 import { botonBorrar, borrarTarea } from './borrar.js';
 
@@ -79,22 +79,6 @@ export function opcionesHotel(selId, { vacia = null } = {}) {
     .join('')}`;
 }
 
-// ── Responsable de una tarea ────────────────────────────────────────────────
-// Se escribe a mano con sugerencias. Si coincide con una persona del directorio se guarda su ID
-// (así, si cambia de nombre, la tarea lo refleja); si no, se guarda el texto tal cual.
-
-export function datalistResponsables(id) {
-  const nombres = [autor(), ...personasDe(null).map((p) => p.data.nombre)];
-  return `<datalist id="${id}">${[...new Set(nombres)].map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
-}
-
-export function resolverResponsable(texto) {
-  const t = String(texto || '').trim();
-  if (!t) return { responsable: '', responsableId: null };
-  const p = personasDe(null).find((x) => x.data.nombre.localeCompare(t, 'es', { sensitivity: 'base' }) === 0);
-  return { responsable: p ? p.data.nombre : t, responsableId: p ? p.id : null };
-}
-
 // ── Tareas ──────────────────────────────────────────────────────────────────
 
 /** Fila de tarea: casilla para completarla y texto que abre su edición. */
@@ -102,7 +86,7 @@ export function filaTarea(t, { conHotel = false } = {}) {
   const hecha = t.data.estado === 'completada';
   const f = t.data.fechaPrevista;
   const vencida = !hecha && f && f < hoyISO();
-  const meta = [`Resp. ${nombreResponsable(t)}`, `registró ${t.data.registradoPor || '—'}`];
+  const meta = [`registró ${t.data.registradoPor || '—'}`];
   if (conHotel) meta.unshift(hotelDeTarea(t)?.data.nombre || 'Sin hotel');
   const fecha = hecha
     ? `Hecha${t.data.fechaFin ? ` ${fmtFecha(t.data.fechaFin)}` : ''}`
@@ -174,16 +158,9 @@ export function openTarea(id, { abrirInteraccion } = {}) {
         <label for="tr-desc">Descripción</label>
         <textarea id="tr-desc" class="input area" rows="2">${esc(t.data.descripcion)}</textarea>
       </div>
-      <div class="two">
-        <div class="field">
-          <label for="tr-resp">Responsable</label>
-          <input id="tr-resp" class="input" list="tr-resp-dl" value="${esc(nombreResponsable(t) === 'Sin responsable' ? '' : nombreResponsable(t))}" autocomplete="off">
-          ${datalistResponsables('tr-resp-dl')}
-        </div>
-        <div class="field">
-          <label for="tr-fecha">Fecha prevista</label>
-          <input id="tr-fecha" class="input" type="date" value="${esc(t.data.fechaPrevista || '')}">
-        </div>
+      <div class="field">
+        <label for="tr-fecha">Fecha prevista</label>
+        <input id="tr-fecha" class="input" type="date" value="${esc(t.data.fechaPrevista || '')}">
       </div>
       <div class="two">
         <label class="check"><input type="checkbox" id="tr-hecha" ${hecha ? 'checked' : ''}><span>Hecha</span></label>
@@ -211,7 +188,6 @@ export function openTarea(id, { abrirInteraccion } = {}) {
     if (!desc) return;
     saver.schedule({
       descripcion: desc,
-      ...resolverResponsable($('#tr-resp').value),
       fechaPrevista: $('#tr-fecha').value,
       estado: done ? 'completada' : 'pendiente',
       fechaFin: done ? $('#tr-fin').value : '',

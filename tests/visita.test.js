@@ -1,7 +1,7 @@
 // Visitas e interacción rápida (v0.9.0): aviso «¿Registrar la visita de hoy?» por ubicación, botón «Registrar
 // visita» (móvil y ordenador), deshacer, una vez por hotel y día; pantalla única de nueva interacción (tipo,
-// personas como chips, nota, «Añadir tarea»); cuatro tipos con los antiguos leídos como los nuevos; asunto
-// automático; puesto en la lista; puestos en mayúsculas legibles; Ajustes con ruedecita y cuatro secciones.
+// personas como chips, nota, «Ver» al guardar); cuatro tipos con los antiguos leídos como los nuevos; asunto
+// automático; puesto en la lista; puestos en mayúsculas legibles; Ajustes con ruedecita y sus secciones.
 // Uso: node tests/visita.test.js [carpeta-capturas]   (con el servidor en 127.0.0.1:8765 o BASE_URL)
 const { chromium, devices } = require('playwright');
 const path = require('path');
@@ -240,7 +240,7 @@ const toastCon = (page, txt) => page.locator(`.toast.con-accion:has-text("${txt}
   await page.waitForSelector('#dlg-ajustes', { state: 'detached' });
   await page.click('#me');
   await page.waitForSelector('#dlg-ajustes[open]');
-  ok((await page.getAttribute('#aj-tab-general', 'aria-selected')) === 'true' && (await page.isVisible('#aj-marcas')), 'Tu inicial abre General (con Marcas y Apariencia)');
+  ok((await page.getAttribute('#aj-tab-general', 'aria-selected')) === 'true' && (await page.isVisible('#aj-marcas')), 'Tu inicial abre General (con Marcas)');
   await page.click('#dlg-ajustes .dlg-head [data-close]');
   await ctx.close();
 
@@ -318,16 +318,18 @@ const toastCon = (page, txt) => page.locator(`.toast.con-accion:has-text("${txt}
   await mp.click('#dlg-nueva-int button[type=submit]');
   await mp.waitForSelector('#dlg-nueva-int', { state: 'detached' });
   await toastCon(mp, 'Interacción guardada').locator('.toast-btn').click();
-  await mp.waitForSelector('#dlg-int[open]');
-  await mp.waitForFunction(() => document.activeElement?.matches('#dlg-int [data-borr="tarea.descripcion"]'));
-  ok((await mp.textContent('#dlg-int .nota .txt')) === 'Pide un pinche más para Navidad', '«Añadir tarea»: la interacción con su nota y la tarea lista para escribir');
+  await mp.waitForSelector('#dlg-int[open] .nota');
+  ok((await mp.textContent('#dlg-int .nota .txt')) === 'Pide un pinche más para Navidad', '«Ver»: la interacción con su nota');
   await mp.click('#dlg-int .dlg-head [data-close]');
 
-  // Ajustes en el móvil: cuatro secciones en 2×2
+  // Ajustes en el móvil: cinco secciones, dos arriba y tres debajo, a todo el ancho
   await mp.click('.rueda');
   await mp.waitForSelector('#dlg-ajustes[open]');
   const rej = await mp.$$eval('#dlg-ajustes .aj-tab', (xs) => xs.map((x) => x.getBoundingClientRect()).map((r) => [Math.round(r.top), Math.round(r.left)]));
-  ok(rej.length === 4 && new Set(rej.map((r) => r[0])).size === 2 && new Set(rej.map((r) => r[1])).size === 2, `Móvil: las cuatro secciones en una rejilla de 2×2 (${JSON.stringify(rej)})`);
+  const filas = rej.map((r) => r[0]);
+  ok(rej.length === 5 && filas[0] === filas[1] && filas[2] === filas[3] && filas[3] === filas[4] && filas[2] > filas[0], `Móvil: las cinco secciones, dos arriba y tres debajo (${JSON.stringify(rej)})`);
+  const anchos = await mp.$$eval('#dlg-ajustes .aj-tab', (xs) => xs.map((x) => [x.scrollWidth <= x.clientWidth + 1, x.getBoundingClientRect().height]));
+  ok(anchos.every(([cabe, alto]) => cabe && alto === anchos[0][1]), `Móvil: los nombres caben en una línea, todas igual de altas (${JSON.stringify(anchos)})`);
   await mp.click('#dlg-ajustes [data-aj-sec="info"]');
   await shot(mp, 'visita-ajustes-movil');
   const la = await mp.evaluate(() => document.documentElement.scrollWidth - innerWidth);

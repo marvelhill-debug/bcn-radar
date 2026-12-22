@@ -374,7 +374,7 @@ function resumenTexto(p) {
   return partes.length ? `Importado: ${partes.join(' · ')}` : '';
 }
 
-// ── Bloques de Ajustes (Sincronizar e Información de la aplicación) ─────────
+// ── Bloques de Ajustes (Sincronizar y Datos) ────────────────────────────────
 
 export function pintarSync(el) {
   const s = syncStatus();

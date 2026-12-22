@@ -120,13 +120,17 @@ function watchErrors(page, bag) {
   await page.waitForSelector('#dlg-elegir', { state: 'detached' });
   await shot(page, 'escritorio-claro-hoteles');
 
-  // Ajustes: la ruedecita abre Sincronizar; cuatro secciones; tu inicial abre General
+  // Ajustes: la ruedecita abre Sincronizar; cinco secciones; tu inicial abre General
   await page.click('[data-action="ajustes"].rueda');
   await page.waitForSelector('#dlg-ajustes[open]');
   ok((await page.textContent('#aj-title')) === 'Ajustes' && (await page.isVisible('#aj-sync')) && (await page.getAttribute('#aj-tab-sync', 'aria-selected')) === 'true', 'La ruedecita abre Ajustes en Sincronizar');
-  ok((await page.$$eval('#dlg-ajustes .aj-tab', (xs) => xs.map((x) => x.textContent))).join('|') === 'Sincronizar|Cargas masivas|General|Información de la aplicación', 'Cuatro secciones: Sincronizar, Cargas masivas, General e Información de la aplicación');
+  ok((await page.$$eval('#dlg-ajustes .aj-tab', (xs) => xs.map((x) => x.textContent))).join('|') === 'Sincronizar|Cargas masivas|General|Apariencia|Datos', 'Cinco secciones: Sincronizar, Cargas masivas, General, Apariencia y Datos');
+  await page.click('#dlg-ajustes [data-aj-sec="apariencia"]');
+  ok((await page.isVisible('#dlg-ajustes input[name=tema][value=auto]')) && !(await page.isVisible('#aj-marcas')), 'Apariencia, aparte: el tema (automático, claro u oscuro)');
+  await page.click('#dlg-ajustes [data-aj-sec="general"]');
+  ok((await page.isVisible('#aj-marcas')) && !(await page.isVisible('#dlg-ajustes input[name=tema][value=auto]')), 'General ya no lleva el tema');
   await page.click('#dlg-ajustes [data-aj-sec="info"]');
-  ok((await page.isVisible('#aj-storage')) && !(await page.isVisible('#aj-sync')) && (await page.isVisible('#dlg-ajustes .foot')), 'Cada sección enseña solo lo suyo (la versión, en Información de la aplicación)');
+  ok((await page.isVisible('#aj-storage')) && !(await page.isVisible('#aj-sync')) && (await page.isVisible('#dlg-ajustes .foot')), 'Cada sección enseña solo lo suyo (la versión, en Datos)');
   await page.click('#dlg-ajustes .dlg-head [data-close]');
   await page.waitForSelector('#dlg-ajustes', { state: 'detached' });
   await page.click('#me');
@@ -136,6 +140,7 @@ function watchErrors(page, bag) {
   await page.fill('#aj-disp', 'PC de la oficina');
   await page.waitForFunction(() => document.querySelector('#aj-disp-st')?.textContent === 'Guardado');
   ok(true, 'Nombre del dispositivo guardado automáticamente');
+  await page.click('#dlg-ajustes [data-aj-sec="apariencia"]');
   await page.click('#dlg-ajustes label:has(input[value=dark])');
   ok((await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'Tema oscuro aplicado');
   await shot(page, 'escritorio-oscuro-ajustes');

@@ -14,6 +14,7 @@ const ok = (cond, msg) => {
   if (!cond) failures++;
 };
 const shot = async (page, name) => SHOTS && page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+const limpio = (t) => (t || '').replace(/\s+/g, ' ').trim();
 function watchErrors(page, bag) {
   page.on('pageerror', (e) => bag.push(`pageerror: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && bag.push(`console: ${m.text()}`));
@@ -202,7 +203,9 @@ const legible = (page) =>
   // Cambio de hotel con histórico
   await page.click('[data-per]:has-text("Jordi")');
   await page.waitForSelector('#dlg-per[open]');
-  await page.click('[data-cambiar]');
+  ok(!(await page.isVisible('#dlg-per [data-cambiar]')), 'Ficha: hotel y puesto, plegado al final');
+  await page.click('#dlg-per .per-puesto > summary');
+  await page.click('#dlg-per [data-cambiar]');
   await page.waitForSelector('#dlg-cambio[open]');
   await page.selectOption('#dlg-cambio #pp-hotel', 'hot_101');
   await page.fill('#dlg-cambio #pp-puesto', 'Subdirector');
@@ -212,9 +215,14 @@ const legible = (page) =>
   await page.waitForFunction(() => document.querySelector('#dlg-per .puesto')?.textContent.includes('Hotel Alfa'));
   ok((await page.textContent('#dlg-per .puesto')).includes('Subdirector · Dirección'), 'Cambio de hotel: nuevo hotel y puesto');
   ok((await page.textContent('#dlg-per .historial')).includes('Hotel Beta · Jefe de mantenimiento'), 'El hotel anterior queda en el histórico');
+  ok((await page.textContent('#dlg-per .per-hero .per-pu')) === 'Subdirector · Dirección', 'La cabecera de la ficha sigue el cambio');
+  ok(!(await page.isVisible('#pf-contexto')), 'La ficha se abre para leer');
+  await page.click('#dlg-per [data-per-recordar]');
   await page.fill('#pf-contexto', 'Muy resolutivo');
   await page.waitForFunction(() => document.querySelector('#pf-contexto-st')?.textContent === 'Guardado');
-  ok(true, 'Contexto de la persona con guardado automático');
+  ok(true, '«Para recordar» con guardado automático');
+  await page.click('#dlg-per [data-per-hecho]');
+  ok((await page.textContent('#dlg-per .per-recordar p')) === 'Muy resolutivo' && !(await page.isVisible('#pf-contexto')), '«Hecho»: vuelve a la ficha, con «Para recordar»');
   await shot(page, 'escritorio-claro-persona');
   await page.click('#dlg-per [data-close]');
   await elegir(page, 'hot_101');
@@ -253,13 +261,12 @@ const legible = (page) =>
     return { tipo: i.data.tipo, hora: i.data.hora, titulo: i.data.titulo, notas: s.list('nota').filter((n) => n.data.interaccionId === i.id).map((n) => n.data.texto) };
   });
   ok(creada.tipo === 'Individual' && creada.hora === '09:15' && creada.titulo === '' && creada.notas.join() === 'Quiere formación en idiomas', 'Se guarda con su nota, en una sola pantalla');
+  ok((await page.textContent('.toast.con-accion:has-text("Interacción guardada") .toast-btn')) === 'Ver', 'El aviso trae «Ver»');
   await page.click('.toast.con-accion:has-text("Interacción guardada") .toast-btn');
-  await page.waitForFunction(() => document.activeElement?.matches('[data-borr="tarea.descripcion"]'));
-  ok(true, '«Añadir tarea» abre la interacción con la tarea lista para escribir');
-  ok((await page.textContent('.int-det h2')) === 'Individual con Marta Soler', 'Asunto automático: «Individual con Marta Soler»');
+  await page.waitForSelector('.int-det h2');
+  ok((await page.textContent('.int-det h2')) === 'Individual con Marta Soler', '«Ver» la abre; asunto automático: «Individual con Marta Soler»');
   ok((await page.textContent('.det-meta')).includes('registrado por Ana'), 'Se ve quién la registró');
   ok((await page.textContent('.int-item .l3')) === 'Marta Soler · Jefa de recepción', 'En la lista: con quién y su puesto');
-  await page.click('[data-cancelar="tarea"]');
 
   // Repintado sin perder lo que escribes
   await page.click('[data-nota-nueva]');
@@ -272,10 +279,10 @@ const legible = (page) =>
   ok((await page.locator('.nota .tick, .nota [data-tick]').count()) === 0, 'Las notas no tienen estado');
   ok((await page.locator('[data-form="nota"]').count()) === 0, 'El formulario de nota se cierra tras guardar');
 
-  const altaTarea = async (desc, resp, fecha) => {
+  const altaTarea = async (desc, fecha) => {
     await page.click('[data-tarea-nueva]');
+    ok((await page.locator('[data-form="tarea"] input').count()) === 2, `Nueva tarea: qué y fecha, sin responsable (${desc})`);
     await page.fill('[data-borr="tarea.descripcion"]', desc);
-    await page.fill('[data-borr="tarea.responsable"]', resp);
     if (fecha) await page.fill('[data-borr="tarea.fechaPrevista"]', fecha);
     await page.click('[data-form="tarea"] button[type=submit]');
     await page.waitForSelector('[data-form="tarea"]', { state: 'detached' });
@@ -284,11 +291,12 @@ const legible = (page) =>
   await page.click('[data-form="tarea"] button[type=submit]');
   ok((await page.textContent('[data-err="tarea"]')).includes('Escribe qué hay que hacer'), 'Tarea vacía: avisa');
   await page.click('[data-cancelar="tarea"]');
-  await altaTarea('Revisar cuadrante de verano', 'marta soler', iso(-1));
-  await altaTarea('Preparar evaluación', 'Ana', iso(5));
+  await altaTarea('Revisar cuadrante de verano', iso(-1));
+  await altaTarea('Preparar evaluación', iso(5));
   ok((await page.locator('.int-det .tarea').count()) === 2, 'Dos tareas en la interacción');
   const t1 = await page.evaluate(async () => (await import('./js/core/store.js')).list('tarea').find((t) => t.data.descripcion.startsWith('Revisar')).data);
-  ok(t1.responsableId && t1.responsable === 'Marta Soler' && t1.registradoPor === 'Ana' && t1.estado === 'pendiente', 'Responsable enlazado a la persona (aunque se escriba en minúsculas)');
+  ok(!('responsable' in t1) && !('responsableId' in t1) && t1.registradoPor === 'Ana' && t1.estado === 'pendiente', 'Se guarda sin responsable, con quién la registró');
+  ok(!(await page.textContent('.int-det .tarea')).includes('Resp.'), 'La fila de tarea ya no habla de responsable');
   ok((await page.textContent('.int-det .tarea:has-text("Revisar") .due')).startsWith('Venció'), 'Tarea vencida marcada');
   await page.waitForFunction(() => document.querySelector('.tabs [data-badge="interacciones"]')?.textContent === '2');
   ok(true, 'Contador de pendientes en el menú: 2');
@@ -339,11 +347,11 @@ const legible = (page) =>
   const ctxHotel = await page.evaluate(async () => (await import('./js/core/store.js')).get('hot_101').data.contexto);
   ok(ctxHotel === 'Temporada alta; plantilla de refuerzo', 'El contexto queda guardado en el hotel');
 
-  // Persona: lo pendiente a su cargo
+  // Persona: lo pendiente de sus interacciones
   await page.click('.tabs a[data-tab=personas]');
   await page.click('.per-list [data-per]:has-text("Marta")');
   await page.waitForSelector('#dlg-per[open] .mini-int');
-  ok((await page.locator('#dlg-per .tarea').count()) === 1, 'Ficha de persona: lo pendiente a su cargo');
+  ok((await page.locator('#dlg-per .tarea').count()) === 1, 'Ficha de persona: lo pendiente de sus interacciones');
   ok((await page.locator('#dlg-per .mini-int').count()) === 1, 'Ficha de persona: sus interacciones');
   await page.click('#dlg-per [data-close]');
 
@@ -411,21 +419,21 @@ const legible = (page) =>
     ok(aLaVista, `Móvil (${scheme}): «Guardar» se ve sin bajar`);
     await mp.click('#ni-personas input[value]');
     await mp.fill('#ni-nota', 'Pide reforzar el turno de tarde');
+    await mp.click('[data-ni-tarea-nueva]');
+    await mp.keyboard.type('Revisar turnos de tarde');
+    await mp.click('#ni-tareas .ni-op:has-text("1 semana")');
     await shot(mp, `movil-${scheme}-nueva`);
     l = await legible(mp);
     ok(l.overflow <= 0 && l.minFont >= 13, `Móvil (${scheme}) nueva interacción: sin desbordamiento (${l.overflow}px), texto mínimo ${l.minFont}px`);
     await mp.click('#dlg-nueva-int button[type=submit]');
     await mp.waitForSelector('#dlg-nueva-int', { state: 'detached' });
-    await mp.click('.toast.con-accion:has-text("Interacción guardada") .toast-btn');
-    await mp.waitForSelector('#dlg-int.full[open]');
-    await mp.waitForFunction(() => document.activeElement?.matches('#dlg-int [data-borr="tarea.descripcion"]'));
+    await mp.click('.toast.con-accion:has-text("Interacción guardada · 1 tarea") .toast-btn');
+    await mp.waitForSelector('#dlg-int.full[open] .tarea');
     const w = await mp.evaluate(() => [document.querySelector('#dlg-int').getBoundingClientRect().width, innerWidth]);
-    ok(w[0] === w[1], `Móvil (${scheme}): «Añadir tarea» abre el detalle a pantalla completa, con la tarea lista para escribir`);
+    ok(w[0] === w[1], `Móvil (${scheme}): «Ver» abre el detalle a pantalla completa`);
     ok((await mp.textContent('#dlg-int .nota .txt')) === 'Pide reforzar el turno de tarde', `Móvil (${scheme}): la nota escrita al crearla está guardada`);
-    await mp.fill('#dlg-int [data-borr="tarea.descripcion"]', 'Revisar turnos de tarde');
-    await mp.fill('#dlg-int [data-borr="tarea.responsable"]', 'Laura Vidal');
-    await mp.click('#dlg-int [data-form="tarea"] button[type=submit]');
-    await mp.waitForSelector('#dlg-int .tarea');
+    const prev = await mp.evaluate(async () => (await import('./js/core/store.js')).list('tarea').find((t) => t.data.descripcion === 'Revisar turnos de tarde')?.data.fechaPrevista);
+    ok(limpio(await mp.textContent('#dlg-int .tarea')).includes('Revisar turnos de tarde') && prev === iso(7), `Móvil (${scheme}): y la tarea, para dentro de una semana (${prev})`);
     await shot(mp, `movil-${scheme}-detalle`);
     l = await legible(mp);
     ok(l.minFont >= 13, `Móvil (${scheme}) detalle: texto mínimo ${l.minFont}px`);

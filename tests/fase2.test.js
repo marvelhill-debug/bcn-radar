@@ -276,7 +276,7 @@ async function aplicar(page) {
   await shot(pc, 'escritorio-ajustes-sincronizacion');
   await pc.click('#dlg-ajustes [data-aj-sec="info"]');
   await pc.waitForFunction(() => document.querySelectorAll('#dlg-ajustes .copia-row').length >= 2);
-  ok(await pc.isVisible('#dlg-ajustes .copia-row'), 'Las copias de seguridad están en «Información de la aplicación»');
+  ok(await pc.isVisible('#dlg-ajustes .copia-row'), 'Las copias de seguridad están en «Datos»');
   await pc.click('#dlg-ajustes .copia-row [data-copia-restaurar]');
   await pc.click('#dlg-confirmar [data-si]');
   await pc.waitForFunction(async () => (await import('./js/core/store.js')).get('per_marta')?.data.contexto === 'Quiere formación en idiomas');

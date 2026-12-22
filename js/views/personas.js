@@ -6,10 +6,10 @@
 // asignación actual y abre otra, así nunca se pierde por dónde ha pasado.
 
 import { get, save, subscribe } from '../core/store.js';
-import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abiertasEn, hotelesDe, interaccionesDe, tareasDeResponsable, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn, tituloInteraccion } from '../core/consultas.js';
+import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abiertasEn, hotelesDe, interaccionesDe, tareasConPersona, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn, tituloInteraccion, notasDe } from '../core/consultas.js';
 import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, tipoInteraccion } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
-import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural } from '../ui.js';
+import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural, parseISODate } from '../ui.js';
 import { avatar, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace, fmtPuesto } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 import { botonBorrar, borrarPersona } from './borrar.js';
@@ -133,7 +133,7 @@ function tambienEn(p, hotelId) {
 }
 
 function filaDireccion(p, hotelId) {
-  const pend = tareasDeResponsable(p.id).length;
+  const pend = tareasConPersona(p.id).length;
   const linea = [puestoDe(p.id, hotelId), tambienEn(p, hotelId)].filter(Boolean).join(' · ');
   return `<div class="per-row destacada">
     <button class="per-open" data-per="${esc(p.id)}">
@@ -192,7 +192,7 @@ function alternarRadar(el, clave) {
 /** Fila del directorio. Con un hotel (`hotelId`): su puesto en ese hotel y, si está en más, dónde más. */
 function filaPersona(p, { hotelId = null, contacto = false }) {
   const ultima = interaccionesDe({ personaId: p.id })[0];
-  const pend = tareasDeResponsable(p.id).length;
+  const pend = tareasConPersona(p.id).length;
   const linea = hotelId ? [puestoDe(p.id, hotelId), tambienEn(p, hotelId)].filter(Boolean).join(' · ') : lineaPuestos(p.id);
   const buscar = [p.data.nombre, lineaPuestos(p.id), ...asignacionesActuales(p.id).map((a) => a.data.departamento)].join(' ');
   return `<button class="per-row" data-per="${esc(p.id)}" data-q="${esc(normal(buscar))}">
@@ -268,34 +268,52 @@ export function openPersona(id) {
   if (!p) return;
   const d = dialog(
     'dlg-per',
-    `<div class="dlg-head">
-      ${avatar(p.data.nombre)}
-      <h2 id="per-titulo">${esc(p.data.nombre)}</h2>
+    `<div class="dlg-head per-head">
+      <button class="icon-btn" data-per-editar aria-label="Editar sus datos" aria-pressed="false" title="Editar">${icon('edit')}</button>
       ${botonBorrar('Borrar a esta persona')}
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
-    <div class="dlg-body">
-      <div class="field"><label for="pf-nombre">Nombre y apellidos</label><input id="pf-nombre" class="input" value="${esc(p.data.nombre)}" autocomplete="off"><span class="saved" id="pf-nombre-st" aria-live="polite"></span></div>
-      <div class="field"><label for="pf-contacto">Contacto</label><input id="pf-contacto" class="input" value="${esc(p.data.contacto)}" autocomplete="off" placeholder="Teléfono o correo"><span class="saved" id="pf-contacto-st" aria-live="polite"></span></div>
-      <div class="field"><label for="pf-contexto">Contexto</label><textarea id="pf-contexto" class="input area" rows="3" placeholder="Lo que conviene recordar de esta persona">${esc(p.data.contexto)}</textarea><span class="saved" id="pf-contexto-st" aria-live="polite"></span></div>
+    <div class="dlg-body per">
+      <section class="per-editar" id="pf-editar" hidden aria-label="Sus datos">
+        <div class="field"><label for="pf-nombre">Nombre y apellidos</label><input id="pf-nombre" class="input" value="${esc(p.data.nombre)}" autocomplete="off"><span class="saved" id="pf-nombre-st" aria-live="polite"></span></div>
+        <div class="field"><label for="pf-contacto">Contacto</label><input id="pf-contacto" class="input" value="${esc(p.data.contacto)}" autocomplete="off" placeholder="Teléfono o correo"><span class="saved" id="pf-contacto-st" aria-live="polite"></span></div>
+        <div class="field"><label for="pf-contexto">Para recordar</label><textarea id="pf-contexto" class="input area" rows="3" placeholder="Lo que conviene recordar de esta persona">${esc(p.data.contexto)}</textarea><span class="saved" id="pf-contexto-st" aria-live="polite"></span></div>
+        <div class="row-btns"><button class="btn primary sm" type="button" data-per-hecho>Hecho</button></div>
+      </section>
       <div id="pf-vivo"></div>
     </div>`,
   );
+  d.setAttribute('aria-labelledby', 'per-titulo');
   const $ = (s) => d.querySelector(s);
   const campo = (k) =>
     bindAutosave($(`#pf-${k}`), $(`#pf-${k}-st`), async (v) => {
       if (k === 'nombre' && !v) return;
       await save('persona', id, { ...get(id).data, [k]: v });
-      if (k === 'nombre') $('#per-titulo').textContent = v;
     });
   ['nombre', 'contacto', 'contexto'].forEach(campo);
+  // Se abre para leer; el lápiz muestra sus datos para cambiarlos (se guardan solos).
+  const editar = (si, foco = '#pf-nombre') => {
+    $('#pf-editar').hidden = !si;
+    d.classList.toggle('editando', si);
+    $('[data-per-editar]').setAttribute('aria-pressed', String(si));
+    if (si) $(foco).focus();
+  };
 
   const vivoEl = $('#pf-vivo');
-  const pintar = () => pintarFichaViva(vivoEl, id);
+  const estado = { puestoAbierto: !asignacionesActuales(id).length, todas: false };
+  const pintar = () => pintarFichaViva(vivoEl, id, estado);
   pintar();
   const stop = vivo(vivoEl, pintar, subscribe);
   d.addEventListener('close', stop);
+  vivoEl.addEventListener('toggle', (e) => e.target.matches('.per-puesto') && (estado.puestoAbierto = e.target.open), true);
   d.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-per-editar]')) return editar(d.querySelector('#pf-editar').hidden);
+    if (e.target.closest('[data-per-hecho]')) return editar(false);
+    if (e.target.closest('[data-per-recordar]')) return editar(true, '#pf-contexto');
+    if (e.target.closest('[data-per-todas]')) {
+      estado.todas = true;
+      return pintar();
+    }
     if (clicTarea(e, { abrirInteraccion: (x) => (d.close(), abrirInteraccion(x)) })) return;
     const it = e.target.closest('[data-int]');
     if (it) {
@@ -329,17 +347,108 @@ export function openPersona(id) {
   });
 }
 
-function pintarFichaViva(el, id) {
-  if (!get(id)) return;
+// ── Ficha de persona ────────────────────────────────────────────────────────
+// Cabecera con lo importante (puesto, hotel, último contacto frente a su umbral y cómo contactarla), «Para
+// recordar», lo pendiente a su cargo, sus interacciones en una línea de tiempo y, plegado, hotel y puesto.
+
+/** Correo y teléfono que se puedan tocar, sacados del campo «Contacto» (texto libre). */
+export function enlacesContacto(texto) {
+  const t = String(texto || '');
+  const correo = t.match(/[^\s@,;<>()]+@[^\s@,;<>()]+\.[^\s@,;<>()]+/)?.[0] || '';
+  const tel = t.replace(correo, '').match(/\+?\d[\d\s.-]{7,}\d/)?.[0].replace(/[\s.-]/g, '') || '';
+  return { correo, tel };
+}
+
+const mesAnio = (iso) => parseISODate(iso).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }).replace('.', '');
+const COLOR_TIPO = { Individual: 'ind', Briefing: 'brief', Otro: 'otro', Visita: 'vis' };
+
+function cabeceraPersona(p, actuales) {
+  const id = p.id;
+  const hotel = (a) => get(a.data.hotelId)?.data.nombre || 'Hotel eliminado';
+  let l1;
+  let l2;
+  if (actuales.length === 1) {
+    const a = actuales[0];
+    l1 = [fmtPuesto(a.data.puesto), fmtPuesto(a.data.departamento)].filter(Boolean).join(' · ') || 'Sin puesto';
+    l2 = `${hotel(a)}${a.data.desde ? ` · desde ${mesAnio(a.data.desde)}` : ''}`;
+  } else if (actuales.length) {
+    l1 = [...new Set(actuales.map((a) => fmtPuesto(a.data.puesto)).filter(Boolean))].join(' / ') || 'Sin puesto';
+    l2 = actuales.map(hotel).join(', ');
+  } else {
+    l1 = 'Ahora no está en ningún hotel';
+    l2 = '';
+  }
+  const { dias } = ultimoContacto(id);
+  const umbral = umbralContacto(id);
+  const tono = !actuales.length ? 'neutro' : dias == null || dias > umbral ? 'tarde' : 'ok';
+  const estado = dias == null ? 'Todavía sin ninguna interacción' : dias === 0 ? 'Último contacto hoy' : `Último contacto ${hace(dias)}`;
+  const { correo, tel } = enlacesContacto(p.data.contacto);
+  const otroContacto = !correo && !tel && p.data.contacto ? p.data.contacto : '';
+  return `<section class="per-hero">
+      <div class="per-id">
+        ${avatar(p.data.nombre, 'xl')}
+        <div class="per-id-tx">
+          <h2 id="per-titulo">${esc(p.data.nombre)}</h2>
+          <div class="per-pu">${esc(l1)}</div>
+          ${l2 ? `<div class="m">${esc(l2)}</div>` : ''}
+        </div>
+      </div>
+      <div class="per-estado">
+        <span class="estado ${tono}"><i aria-hidden="true"></i>${esc(estado)}</span>
+        ${actuales.length ? `<span class="m" title="Días sin contacto a partir de los cuales sale en «A quién te toca ver»">umbral ${umbral}</span>` : ''}
+      </div>
+      <div class="per-acc">
+        <button class="btn olive" data-nueva-int>${icon('plus', 18)}Interacción</button>
+        ${correo ? `<a class="btn ghost" href="mailto:${esc(correo)}" title="${esc(correo)}" aria-label="Correo a ${esc(correo)}">${icon('mail', 18)}<span class="per-acc-tx">Correo</span></a>` : ''}
+        ${tel ? `<a class="btn ghost" href="tel:${esc(tel)}" title="${esc(tel)}" aria-label="Llamar al ${esc(tel)}">${icon('phone', 18)}<span class="per-acc-tx">Llamar</span></a>` : ''}
+      </div>
+      ${otroContacto ? `<p class="m per-contacto">${esc(otroContacto)}</p>` : ''}
+    </section>`;
+}
+
+function lineaTiempo(ints, todas) {
+  const MAX = 8;
+  const xs = todas ? ints : ints.slice(0, MAX);
+  return `<div class="per-tl">
+      ${xs
+        .map((i) => {
+          const tipo = tipoInteraccion(i.data.tipo);
+          const nota = notasDe(i.id)[0]?.data.texto || '';
+          return `<button class="mini-int tl-it ${COLOR_TIPO[tipo] || 'otro'}" data-int="${esc(i.id)}">
+              <span>${esc(fmtFecha(i.data.fecha))} · ${esc(tipo)}</span>
+              <strong>${esc(tituloInteraccion(i))}</strong>
+              ${nota ? `<span class="tl-nota">${esc(nota)}</span>` : ''}
+            </button>`;
+        })
+        .join('')}
+    </div>
+    ${ints.length > xs.length ? `<button class="link-btn" data-per-todas>Ver las ${ints.length}</button>` : ''}`;
+}
+
+function pintarFichaViva(el, id, estado = { puestoAbierto: false, todas: false }) {
+  const p = get(id);
+  if (!p) return;
   const actuales = asignacionesActuales(id);
   const historial = asignacionesDe(id).filter((a) => a.data.hasta);
   const ints = interaccionesDe({ personaId: id });
-  const tareas = tareasDeResponsable(id);
+  const tareas = tareasConPersona(id);
   const periodo = (a) => `${a.data.desde ? `desde ${fmtFecha(a.data.desde)}` : ''}${a.data.hasta ? ` hasta ${fmtFecha(a.data.hasta)}` : ''}`.trim();
   const varios = actuales.length > 1;
   el.innerHTML = `
-    <section class="block">
-      <h3>${varios ? `Hoteles y puestos · ${actuales.length}` : 'Hotel y puesto'}</h3>
+    ${cabeceraPersona(p, actuales)}
+    ${
+      p.data.contexto
+        ? `<section class="per-recordar"><span class="lbl-rec">Para recordar</span><p>${esc(p.data.contexto)}</p></section>`
+        : '<button class="link-btn per-recordar-vacio" data-per-recordar>' + icon('plus', 16) + 'Añade lo que conviene recordar</button>'
+    }
+    ${tareas.length ? `<section class="block per-pend"><h3>Pendiente · ${tareas.length}</h3>${tareas.map((t) => filaTarea(t, { conHotel: true })).join('')}</section>` : ''}
+    <section class="block per-ints">
+      <div class="sec-head"><h3>Interacciones${ints.length ? ` · ${ints.length}` : ''}</h3><button class="link-btn" data-nueva-int>${icon('plus', 16)}Nueva</button></div>
+      ${ints.length ? lineaTiempo(ints, estado.todas) : '<p class="hint">Todavía sin interacciones.</p>'}
+    </section>
+    <details class="per-puesto" ${estado.puestoAbierto ? 'open' : ''}>
+      <summary><span class="per-puesto-t">${varios ? `Hoteles y puestos · ${actuales.length}` : 'Hotel y puesto'}</span><span class="m">${actuales.length ? 'Cambiar · Ya no está' : 'Asignar'}</span>${icon('chevron', 18)}</summary>
+      <div class="block">
       ${
         actuales.length
           ? actuales
@@ -368,19 +477,8 @@ function pintarFichaViva(el, id) {
               .join('')}</div>`
           : ''
       }
-    </section>
-    ${tareas.length ? `<section class="block"><h3>Pendiente a su cargo · ${tareas.length}</h3>${tareas.map((t) => filaTarea(t, { conHotel: true })).join('')}</section>` : ''}
-    <section class="block">
-      <div class="sec-head"><h3>Interacciones${ints.length ? ` · ${ints.length}` : ''}</h3><button class="link-btn" data-nueva-int>${icon('plus', 16)}Nueva</button></div>
-      ${
-        ints.length
-          ? ints
-              .slice(0, 8)
-              .map((i) => `<button class="mini-int" data-int="${esc(i.id)}"><span>${esc(fmtFecha(i.data.fecha))} · ${esc(tipoInteraccion(i.data.tipo))}</span><strong>${esc(tituloInteraccion(i))}</strong></button>`)
-              .join('')
-          : '<p class="hint">Todavía sin interacciones.</p>'
-      }
-    </section>`;
+      </div>
+    </details>`;
 }
 
 /**

@@ -164,12 +164,9 @@ export function tareasPendientes(hotelId = null) {
   return hotelId ? p.filter((t) => get(t.data.interaccionId)?.data.hotelId === hotelId) : p;
 }
 
-export const tareasDeResponsable = (personaId) => idx().pendientes.filter((t) => t.data.responsableId === personaId);
-
-export function nombreResponsable(t) {
-  if (t.data.responsableId) return get(t.data.responsableId)?.data.nombre || t.data.responsable || '—';
-  return t.data.responsable || 'Sin responsable';
-}
+/** Tareas pendientes de las interacciones en las que ha estado una persona. */
+export const tareasConPersona = (personaId) =>
+  idx().pendientes.filter((t) => (get(t.data.interaccionId)?.data.personaIds || []).includes(personaId));
 
 /** Hotel de una tarea (a través de su interacción). */
 export const hotelDeTarea = (t) => get(get(t.data.interaccionId)?.data.hotelId) || null;

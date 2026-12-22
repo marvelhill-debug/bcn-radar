@@ -34,8 +34,8 @@ export const TYPES = {
 //  asignacion   personaId, hotelId, puesto, departamento, desde, hasta (vacío = actual)
 //  interaccion  fecha, hora, hotelId, personaIds[], tipo, titulo, registradoPor
 //  nota         interaccionId, texto, registradoPor   (la fecha de registro es createdAt)
-//  tarea        interaccionId, descripcion, registradoPor, responsable (texto), responsableId
-//               (si es alguien de Personas), fechaPrevista, estado ('pendiente' | 'completada'), fechaFin
+//  tarea        interaccionId, descripcion, registradoPor, fechaPrevista, estado ('pendiente' | 'completada'),
+//               fechaFin (las anteriores a la 0.10 pueden traer responsable y responsableId: se conservan sin usarse)
 //  indicador    hotelId, indicador, periodo ('AAAA-MM'), valor, fechaCorte, cierre (bool),
 //               importacionId, historial[] (valores anteriores del mismo mes)
 //  catalogo     indicador (código), visible, objetivo, mejor ('sube' | 'baja' | ''), definicion

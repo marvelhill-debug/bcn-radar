@@ -305,7 +305,7 @@ async function deshacerConToast(page, texto) {
   const eb = await estado(pb);
   ok(eb.hoteles === 'hot_22' && eb.personas === 'per_3' && eb.int2 === 'per_3' && eb.inds === 'bcn,hot_22', 'El otro dispositivo queda igual que este');
 
-  // ── Empezar de cero (en «Información de la aplicación») ─────────────────
+  // ── Empezar de cero (en «Datos») ───────────────────────────────────────
   await abrirAjustes(page, 'info');
   await page.click('#dlg-ajustes [data-cero]');
   await page.waitForSelector('#dlg-cero[open]');

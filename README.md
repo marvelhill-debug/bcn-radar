@@ -64,6 +64,9 @@ después de guardar todo lo pendiente.
   Abajo, **Añadir hotel**.
 - Debajo, las tres pestañas: **Personas** (la app abre aquí), **Interacciones** e **Indicadores**. Todo se filtra
   por el hotel elegido. Al bajar, solo se va la fila de la marca: el selector y las pestañas se quedan arriba.
+- En el móvil, **deslizar el dedo** a un lado sobre la pestaña pasa a la de al lado (a la izquierda, la siguiente;
+  a la derecha, la anterior). No cuenta si empieza en el borde de la pantalla (el «atrás» del teléfono), en un
+  campo de texto, en el gráfico de indicadores o con una ficha abierta; ni si el dedo va más de arriba abajo.
 - Sin ningún hotel todavía, el selector dice **Añade tu primer hotel** y una tarjeta ofrece también cargarlos
   desde Excel o traer los datos de otro dispositivo.
 
@@ -108,10 +111,13 @@ Una sola pantalla, pensada para apuntarla en plena conversación, con **Guardar*
   puesto, sin tildes) y una lista compacta con nombre y puesto. Desde la ficha de una persona, o su botón
   **Interacción**, ya viene puesta y la lista queda plegada tras «+ Añadir a alguien más».
 - **Nota** (opcional), en la misma pantalla.
+- **Tareas**, plegadas tras **+ Añadir tarea**: qué hay que hacer y para cuándo (**Sin fecha**, de serie;
+  **Mañana**, **1 semana**, **1 mes** u **Otra**, con calendario). Con **+ Otra tarea** se añaden más; las
+  anteriores se quedan en una línea (tocándola se abre otra vez) con su ✕. Una sin texto no se guarda. Intro en
+  una tarea no guarda la interacción. Las tareas no tienen responsable.
 - **Sin asunto:** se pone solo («Individual con Marta Soler», «Briefing con Lola Gil y 3 más»). Si quieres uno,
   se escribe después al editarla.
-- Al guardar, un aviso «Interacción guardada» con **Añadir tarea**, que abre la interacción con la tarea lista
-  para escribir.
+- Al guardar, un aviso «Interacción guardada · 2 tareas» con **Ver**, que la abre.
 
 En la lista de **Interacciones**, debajo del asunto: el hotel (con Todos), con quién y su puesto («Lola Gil · Jefa
 de cocina»; con varias, «Lola Gil (Jefa de cocina), Jordi Puig (Director de RRHH)», en dos renglones como mucho
@@ -125,16 +131,33 @@ también los nombres antiguos.
 siglas sin vocales se quedan (RRHH, SSTT, F&B) y lo escrito con mayúsculas y minúsculas no se toca. Solo cambia cómo
 se ve: el dato guardado es el mismo.
 
+## Ficha de una persona
+
+Se abre para **leer**; el **lápiz** de arriba (junto a la papelera) muestra nombre, contacto y «Para recordar» para
+cambiarlos (se guardan solos; **Hecho** vuelve). De arriba abajo:
+
+- **Cabecera:** iniciales, nombre, puesto y departamento, y su hotel con desde cuándo (si está en varios, sus
+  puestos y hoteles). Debajo, el **último contacto**, en verde si está dentro de su umbral (90 días; 30 la
+  dirección) y en mostaza si se ha pasado o no hay ninguno, con el umbral al lado.
+- **Interacción**, y **Correo** y **Llamar** si en Contacto hay un correo o un teléfono (en el móvil, como iconos).
+- **Para recordar**, en una tarjeta (si está vacío, «+ Añade lo que conviene recordar»).
+- **Pendiente:** las tareas abiertas de las interacciones en las que ha estado.
+- **Interacciones**, como línea de tiempo: fecha, tipo (con su color), asunto y la primera nota. Se ven 8 y
+  «Ver las N».
+- **Hotel y puesto**, plegado al final (abierto si ahora no está en ningún hotel): Cambiar, Ya no está aquí,
+  Añadir otro hotel y el histórico.
+
 ## Ajustes
 
-La **ruedecita** de arriba abre **Ajustes**, con cuatro secciones (en el móvil, en una rejilla de 2×2):
+La **ruedecita** de arriba abre **Ajustes**, con cinco secciones (en el móvil, dos arriba y tres debajo):
 
 | Sección | Qué hay | Se abre también desde |
 |---|---|---|
 | **Sincronizar** (la de serie) | Exportar, importar, conflictos | El indicador 🟢🟠🔴 de arriba |
 | **Cargas masivas** | Plantillas y subir Excel, últimas cargas | «Cargarlos desde Excel» |
-| **General** | Tu nombre, este dispositivo, apariencia y marcas | Tu inicial, arriba |
-| **Información de la aplicación** | Copias de seguridad, almacenamiento, empezar de cero y versión | |
+| **General** | Tu nombre, este dispositivo y marcas | Tu inicial, arriba |
+| **Apariencia** | Tema: automático, claro u oscuro | |
+| **Datos** | Copias de seguridad, almacenamiento, empezar de cero y versión | |
 
 ## Personas en varios hoteles (cluster)
 
@@ -259,7 +282,7 @@ Qué hace al importar, registro a registro:
   Por defecto está marcado lo más reciente y, si uno lo borró, conservarlo.
 - Si cierras sin resolver, no se aplica nada y el indicador se queda en 🔴 hasta que lo resuelvas o descartes el archivo.
 - Antes de cualquier importación que cambie datos se hace una **copia de seguridad** automática. En
-  **Ajustes → Información de la aplicación → Copias de seguridad** puedes descargar cualquiera o **restaurarla** (antes se guarda otra
+  **Ajustes → Datos → Copias de seguridad** puedes descargar cualquiera o **restaurarla** (antes se guarda otra
   del estado actual, así que también se puede deshacer). Se guardan las 10 últimas.
 
 Estados: 🟢 todo exportado · 🟠 hay cambios sin exportar · 🔴 hay una importación con conflictos por resolver.
@@ -270,11 +293,11 @@ Estados: 🟢 todo exportado · 🟠 hay cambios sin exportar · 🔴 hay una im
 - Antes pregunta, y dice **qué se lleva por delante**: un hotel, sus interacciones (con sus notas y tareas), sus
   datos de indicadores y los puestos en él (las personas se quedan sin hotel, salvo que marques **Borrar también
   a esas personas**); una persona, su histórico de puestos (sale de las interacciones en las que estaba, que se
-  quedan, y sus tareas conservan su nombre escrito); una interacción, sus notas y tareas.
+  quedan); una interacción, sus notas y tareas.
 - Después, un aviso con **Deshacer** durante 10 segundos lo deja todo como estaba.
 - Los borrados **viajan** al sincronizar. Si en el otro dispositivo cambiaste lo que aquí borraste, al importar
   pregunta qué se queda.
-- **Ajustes → Información de la aplicación → Empezar de cero** borra todos los datos de este dispositivo (hay que escribir BORRAR).
+- **Ajustes → Datos → Empezar de cero** borra todos los datos de este dispositivo (hay que escribir BORRAR).
   Antes guarda una **copia de seguridad** y se queda quién eres; el resto de dispositivos no se tocan.
 
 ## Cuidado con los datos
@@ -332,7 +355,7 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 | `asignacion` | persona ↔ hotel con puesto, departamento y fechas: histórico de cambios de hotel. Una persona puede tener varias abiertas a la vez, una por hotel (cluster) |
 | `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra |
 | `nota` | **Lo importante**: interacción, texto, autor, fecha. Sin estado |
-| `tarea` | **Lo pendiente**: interacción, descripción, quién la registra, responsable, fecha prevista, estado y fecha real de fin |
+| `tarea` | **Lo pendiente**: interacción, descripción, quién la registra, fecha prevista, estado y fecha real de fin |
 | `indicador` | hotel (o `bcn`, el total de Barcelona) · indicador · mes (`AAAA-MM`), valor, fecha de corte, provisional o cierre, e historial de valores anteriores |
 | `catalogo` | tus cambios a un indicador: visible, cómo se acumula, mejor si sube o baja, objetivo y definición. Los indicadores propios (dados de alta desde Excel) llevan además nombre y unidad |
 | `importacion` | archivo, fecha, tipo (Excel o JSON) y resultado |
@@ -372,6 +395,7 @@ node tests/carga.test.js
 node tests/borrar.test.js
 node tests/cluster.test.js
 node tests/visita.test.js
+node tests/ficha.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -407,9 +431,15 @@ de un solo hotel y una persona nueva en dos hoteles).
 La de visitas simula estar en un hotel: el aviso, «Ahora no» (que no vuelve a preguntar ni al recargar), registrar
 desde el aviso y desde el botón (ordenador y móvil), «Deshacer», que con una visita hoy no haya ni aviso ni botón,
 y una visita olvidada con su fecha. Recorre también la pantalla nueva de interacción (tipo de serie, la línea de
-hotel y hora, el hotel que sale de la primera persona, chips, buscador por puesto, nota y «Añadir tarea»), los tipos
+hotel y hora, el hotel que sale de la primera persona, chips, buscador por puesto, nota y «Ver»), los tipos
 antiguos vistos como los nuevos sin reescribir datos, el asunto automático, el puesto en la lista, los puestos en
-mayúsculas y Ajustes (qué sección abre cada botón y la rejilla de 2×2 en el móvil).
+mayúsculas y Ajustes (qué sección abre cada botón y las cinco secciones en el móvil).
+La de la ficha recorre la ficha de persona (cabecera, estado frente al umbral, correo y teléfono, «Para recordar»,
+lo pendiente de sus interacciones, la línea de tiempo con «Ver las N», hotel y puesto plegados que no se pliegan
+solos al repintar, el lápiz, alguien sin interacciones y alguien sin hotel), las tareas al crear la interacción
+(atajos de fecha, varias, plegar, ✕, Intro, la vacía que no se guarda y el aviso con «Ver») y, en el móvil,
+deslizar entre pestañas (siguiente, anterior, los extremos, el arrastre vertical, el corto y lento, el borde de la
+pantalla, el golpe rápido y con una ficha abierta).
 
 ## Plan
 
@@ -425,6 +455,7 @@ mayúsculas y Ajustes (qué sección abre cada botón y la rejilla de 2×2 en el
 | **3.1 · Selector y borrar** ✅ | El hotel se elige arriba (selector con lista y distancias), 3 pestañas, borrar con «Deshacer», «Empezar de cero» |
 | **3.2 · Varios hoteles por persona** ✅ | Cluster managers y departamentos en dos hoteles: ficha, listas, dirección de cluster, borrar y Excel |
 | **3.3 · Visitas e interacción rápida** ✅ | Registrar la visita (aviso al llegar y botón), una sola pantalla para la interacción, cuatro tipos, puesto en la lista, Ajustes por secciones |
+| **3.4 · Ficha de persona y tareas al momento** ✅ | Ficha nueva (perfil, estado del contacto, para recordar, línea de tiempo), tareas en la pantalla de nueva interacción y sin responsable, deslizar entre pestañas, Apariencia y Datos en Ajustes |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con
