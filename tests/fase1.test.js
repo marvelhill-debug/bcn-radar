@@ -45,6 +45,8 @@ const seedHoteles = (page, conUbicacion) =>
     await s.save('hotel', 'hot_101', { codigo: '0101', nombre: 'Hotel Alfa', marca: 'Marca Uno', foco: false, contexto: '', ubicacion: u(ALFA) });
     await s.save('hotel', 'hot_202', { codigo: '202', nombre: 'Hotel Beta', marca: '', foco: true, contexto: '', ubicacion: u(BETA) });
     await s.save('hotel', 'hot_303', { codigo: '303', nombre: 'Hotel Gamma', marca: 'Marca Dos', foco: false, contexto: '', ubicacion: null });
+    // Esta suite prueba la ubicación y el selector: el aviso «¿Registrar la visita de hoy?» se prueba en visita.test.js.
+    await s.setMeta('visitaNoPreguntar', { fecha: new Date().toLocaleDateString('sv-SE'), ids: ['hot_101', 'hot_202', 'hot_303'] });
   }, { conUbicacion, ALFA, BETA });
 
 // Hotel elegido según el selector de la barra: el nombre del hotel o «Todos».
@@ -112,7 +114,7 @@ const legible = (page) =>
   await elegir(page, 'hot_101');
   await esperarElegido(page, 'Hotel Alfa');
   ok(true, 'Elegir un hotel de la lista lo pone en contexto: el selector lo dice');
-  ok((await page.locator('#zona .sel-acc').count()) === 0, 'Sin ubicación guardada: no hay «Cómo llegar»');
+  ok((await page.locator('#zona .sel-acc:not(.sel-visita)').count()) === 0, 'Sin ubicación guardada: no hay «Cómo llegar»');
   await ficha(page, 'hot_101');
   await page.fill('#ht-coords', 'esto no son coordenadas');
   await page.click('[data-ubi-pegar]');
@@ -226,23 +228,46 @@ const legible = (page) =>
   ok((await page.locator('.rail').count()) === 1, 'Pantalla ancha: carril con lo pendiente');
   await page.click('[data-nueva]');
   await page.waitForSelector('#dlg-nueva-int[open]');
-  ok((await page.inputValue('#ni-hotel')) === 'hot_101', 'Nueva interacción: el hotel en contexto viene puesto');
+  const ctxTxt = await page.textContent('#ni-ctx');
+  ok(ctxTxt.startsWith('Hotel Alfa · hoy, ') && (await page.inputValue('#ni-hotel')) === 'hot_101' && !(await page.isVisible('#ni-hotel')), `Nueva interacción: el hotel en contexto, hoy y la hora en una línea, sin desplegar los campos («${ctxTxt}»)`);
+  ok(
+    (await page.$$eval('#dlg-nueva-int input[name="ni-tipo"]', (xs) => xs.map((x) => x.value))).join('|') === 'Individual|Briefing|Otro|Visita' &&
+      (await page.isChecked('#dlg-nueva-int input[name="ni-tipo"][value="Individual"]')),
+    'Cuatro tipos (Individual, Briefing, Otro y Visita), con «Individual» marcado',
+  );
+  ok((await page.locator('#dlg-nueva-int #ni-titulo').count()) === 0, 'Sin asunto al crearla: se pone solo');
   ok((await page.locator('#ni-personas .pick-row').count()) === 2, 'Propone a las personas del hotel');
-  await page.click('#dlg-nueva-int label:has(input[value="One-to-one"])');
-  await page.fill('#ni-titulo', 'One-to-one de seguimiento');
-  await page.check('#ni-personas label:has-text("Marta Soler") input');
+  await page.click('#ni-personas label:has-text("Marta Soler") input');
+  ok((await page.textContent('#ni-chips')).includes('Marta Soler') && (await page.locator('#ni-personas .pick-row').count()) === 1, 'Marta sube arriba, como chip, y sale de la lista');
+  await page.click('[data-ni-cambiar]');
+  ok(await page.isVisible('#ni-fecha'), '«Cambiar» despliega fecha, hora y hotel');
+  await page.fill('#ni-hora', '09:15');
+  ok((await page.textContent('#ni-ctx')) === 'Hotel Alfa · hoy, 09:15', 'La línea de arriba sigue lo que cambias');
+  await page.fill('#ni-nota', 'Quiere formación en idiomas');
   await page.click('#dlg-nueva-int button[type=submit]');
   await page.waitForSelector('#dlg-nueva-int', { state: 'detached' });
-  await page.waitForFunction(() => document.activeElement?.matches('[data-borr="nota"]'));
-  ok(true, 'Al crearla, el cursor queda listo para escribir la primera nota');
+  await page.waitForSelector('.toast.con-accion:has-text("Interacción guardada")');
+  const creada = await page.evaluate(async () => {
+    const s = await import('./js/core/store.js');
+    const i = s.list('interaccion')[0];
+    return { tipo: i.data.tipo, hora: i.data.hora, titulo: i.data.titulo, notas: s.list('nota').filter((n) => n.data.interaccionId === i.id).map((n) => n.data.texto) };
+  });
+  ok(creada.tipo === 'Individual' && creada.hora === '09:15' && creada.titulo === '' && creada.notas.join() === 'Quiere formación en idiomas', 'Se guarda con su nota, en una sola pantalla');
+  await page.click('.toast.con-accion:has-text("Interacción guardada") .toast-btn');
+  await page.waitForFunction(() => document.activeElement?.matches('[data-borr="tarea.descripcion"]'));
+  ok(true, '«Añadir tarea» abre la interacción con la tarea lista para escribir');
+  ok((await page.textContent('.int-det h2')) === 'Individual con Marta Soler', 'Asunto automático: «Individual con Marta Soler»');
   ok((await page.textContent('.det-meta')).includes('registrado por Ana'), 'Se ve quién la registró');
+  ok((await page.textContent('.int-item .l3')) === 'Marta Soler · Jefa de recepción', 'En la lista: con quién y su puesto');
+  await page.click('[data-cancelar="tarea"]');
 
   // Repintado sin perder lo que escribes
-  await page.keyboard.type('Quiere formación en idiomas');
+  await page.click('[data-nota-nueva]');
+  await page.keyboard.type('Y mentoring para su segundo');
   await page.evaluate(async () => (await import('./js/core/store.js')).save('hotel', 'hot_303', { codigo: '303', nombre: 'Hotel Gamma', marca: 'Marca Dos', foco: false, contexto: 'cambio externo', ubicacion: null }));
-  ok((await page.evaluate(() => document.activeElement?.value)) === 'Quiere formación en idiomas', 'Un cambio de datos mientras escribes no te quita el texto ni el foco');
+  ok((await page.evaluate(() => document.activeElement?.value)) === 'Y mentoring para su segundo', 'Un cambio de datos mientras escribes no te quita el texto ni el foco');
   await page.click('[data-form="nota"] button[type=submit]');
-  await page.waitForSelector('.nota');
+  await page.waitForFunction(() => document.querySelectorAll('.nota').length === 2);
   ok((await page.textContent('.nota .by')).startsWith('Ana'), 'Nota guardada con su autora');
   ok((await page.locator('.nota .tick, .nota [data-tick]').count()) === 0, 'Las notas no tienen estado');
   ok((await page.locator('[data-form="nota"]').count()) === 0, 'El formulario de nota se cierra tras guardar');
@@ -292,7 +317,7 @@ const legible = (page) =>
   await page.click('[data-nueva]');
   await page.click('#dlg-nueva-int button[type=submit]');
   await page.waitForSelector('#dlg-nueva-int', { state: 'detached' });
-  await page.click('[data-cancelar="nota"]');
+  await page.waitForSelector('.int-det [data-tarea-nueva]');
   await altaTarea('Llamar a mantenimiento', '', '');
   ok((await page.locator('.int-item').count()) === 1, 'Beta: una interacción');
   ok((await page.textContent('.tabs [data-badge="interacciones"]')) === '1', 'Contador de Beta: 1');
@@ -371,24 +396,32 @@ const legible = (page) =>
     await mp.reload();
     await esperarElegido(mp, 'Hotel Alfa');
     ok(true, `Móvil (${scheme}): al abrir la app elige el hotel en el que estás`);
-    ok(await mp.locator('.fab').isVisible(), `Móvil (${scheme}): botón flotante «Interacción»`);
+    ok(await mp.locator('.fab[data-action="nueva-int"]').isVisible(), `Móvil (${scheme}): botón flotante «Interacción»`);
     await shot(mp, `movil-${scheme}-inicio`);
     let l = await legible(mp);
     ok(l.overflow <= 0 && l.minFont >= 13, `Móvil (${scheme}) inicio: sin desbordamiento (${l.overflow}px), texto mínimo ${l.minFont}px`);
 
-    await mp.click('.fab');
+    await mp.click('.fab[data-action="nueva-int"]');
     await mp.waitForSelector('#dlg-nueva-int[open]');
-    ok((await mp.inputValue('#ni-hotel')) === 'hot_101', `Móvil (${scheme}): la interacción nace en el hotel en el que estás`);
-    await mp.check('#ni-personas input[value]');
+    ok((await mp.inputValue('#ni-hotel')) === 'hot_101' && (await mp.textContent('#ni-ctx')).startsWith('Hotel Alfa · hoy'), `Móvil (${scheme}): la interacción nace en el hotel en el que estás`);
+    const aLaVista = await mp.evaluate(() => {
+      const r = document.querySelector('#dlg-nueva-int .ni-pie button').getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight;
+    });
+    ok(aLaVista, `Móvil (${scheme}): «Guardar» se ve sin bajar`);
+    await mp.click('#ni-personas input[value]');
+    await mp.fill('#ni-nota', 'Pide reforzar el turno de tarde');
+    await shot(mp, `movil-${scheme}-nueva`);
+    l = await legible(mp);
+    ok(l.overflow <= 0 && l.minFont >= 13, `Móvil (${scheme}) nueva interacción: sin desbordamiento (${l.overflow}px), texto mínimo ${l.minFont}px`);
     await mp.click('#dlg-nueva-int button[type=submit]');
+    await mp.waitForSelector('#dlg-nueva-int', { state: 'detached' });
+    await mp.click('.toast.con-accion:has-text("Interacción guardada") .toast-btn');
     await mp.waitForSelector('#dlg-int.full[open]');
-    await mp.waitForFunction(() => document.activeElement?.matches('#dlg-int [data-borr="nota"]'));
+    await mp.waitForFunction(() => document.activeElement?.matches('#dlg-int [data-borr="tarea.descripcion"]'));
     const w = await mp.evaluate(() => [document.querySelector('#dlg-int').getBoundingClientRect().width, innerWidth]);
-    ok(w[0] === w[1], `Móvil (${scheme}): detalle a pantalla completa, listo para escribir`);
-    await mp.keyboard.type('Pide reforzar el turno de tarde');
-    await mp.click('#dlg-int [data-form="nota"] button[type=submit]');
-    await mp.waitForSelector('#dlg-int .nota');
-    await mp.click('#dlg-int [data-tarea-nueva]');
+    ok(w[0] === w[1], `Móvil (${scheme}): «Añadir tarea» abre el detalle a pantalla completa, con la tarea lista para escribir`);
+    ok((await mp.textContent('#dlg-int .nota .txt')) === 'Pide reforzar el turno de tarde', `Móvil (${scheme}): la nota escrita al crearla está guardada`);
     await mp.fill('#dlg-int [data-borr="tarea.descripcion"]', 'Revisar turnos de tarde');
     await mp.fill('#dlg-int [data-borr="tarea.responsable"]', 'Laura Vidal');
     await mp.click('#dlg-int [data-form="tarea"] button[type=submit]');

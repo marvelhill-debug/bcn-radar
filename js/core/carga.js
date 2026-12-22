@@ -16,7 +16,7 @@ import { list, get, getMeta, preparar, commit, nowISO } from './store.js';
 import { copia, podarCopias } from './sync.js';
 import { flushAll } from './autosave.js';
 import { newId, codeId, slug, sameContent } from './ids.js';
-import { hotelId as idHotel, marcaId, CODIGO_HOTEL, TIPOS_INTERACCION, BCN } from './schema.js';
+import { hotelId as idHotel, marcaId, CODIGO_HOTEL, TIPOS_INTERACCION, TIPOS_ANTIGUOS, tipoInteraccion, BCN } from './schema.js';
 import { catalogo, ACUMULA, UNIDADES, acumulaDefecto, nombrePeriodo } from './indicadores.js';
 import { hoteles as listaHoteles, marcasConHoteles, asignacionesActuales, asignacionesDe } from './consultas.js';
 import { escribirXlsx, leerLibro, fechaDeSerie, ESTILO } from './xlsx.js';
@@ -59,7 +59,7 @@ export const HOJAS = {
     nombres: ['marcas', 'marca'],
     columnas: [C('nombre', 'Nombre', { alias: ['marca'], oblig: 'Sí', ancho: 30, ayuda: 'El nombre de la marca. Solo se crean las que falten.', ejemplo: 'Marca Ejemplo' })],
     notas: [
-      'Los logos se suben en la app (Ajustes → Marcas): en Excel no van bien las imágenes.',
+      'Los logos se suben en la app (Ajustes → General → Marcas): en Excel no van bien las imágenes.',
       'Las marcas también se crean solas al escribirlas en la hoja Hoteles.',
     ],
   },
@@ -142,7 +142,7 @@ export const HOJAS = {
       C('fecha', 'Fecha', { oblig: 'Sí', formato: 'fecha', ancho: 12, ejemplo: '18/12/2026' }),
       C('hora', 'Hora', { formato: 'texto', ancho: 8, ayuda: 'Opcional.', ejemplo: '10:30' }),
       C('hotel', 'Código hotel', { alias: ['codigo', 'codigo del hotel', 'cod hotel'], oblig: 'Sí', ancho: 12, ejemplo: '1234' }),
-      C('tipo', 'Tipo', { lista: TIPOS_INTERACCION, oblig: 'Sí', ancho: 14, ayuda: TIPOS_INTERACCION.join(', ') + '.', ejemplo: 'Visita' }),
+      C('tipo', 'Tipo', { lista: TIPOS_INTERACCION, oblig: 'Sí', ancho: 14, ayuda: `${TIPOS_INTERACCION.join(', ')}. También vale lo de antes: One-to-one, Llamada y Videollamada entran como Individual; Reunión, como Otro.`, ejemplo: 'Individual' }),
       C('titulo', 'Asunto', { alias: ['titulo', 'tema'], ancho: 30, ayuda: 'Opcional.', ejemplo: 'Revisión de plantilla' }),
       C('personas', 'Personas', { ancho: 34, ayuda: 'Nombres separados por punto y coma (;), escritos tal como están en Personas.', ejemplo: 'Laura Ejemplo; Marc Ejemplo' }),
       C('nota', 'Lo importante', { alias: ['nota', 'notas'], ancho: 50, ayuda: 'La nota de la interacción.', ejemplo: 'Quiere reforzar el turno de noche.' }),
@@ -821,8 +821,10 @@ function personaLlamada(ctx, nombre) {
   return { id: ids[0] };
 }
 
-const claveInteraccion = (d) => [d.fecha, d.hora || '', d.hotelId || '', norm(d.tipo), norm(d.titulo)].join('|');
-const OPC_TIPO = Object.fromEntries(TIPOS_INTERACCION.flatMap((t) => [[clave(t), t], [clave(t).replace(/ /g, ''), t]]));
+const claveInteraccion = (d) => [d.fecha, d.hora || '', d.hotelId || '', norm(tipoInteraccion(d.tipo)), norm(d.titulo)].join('|');
+const OPC_TIPO = Object.fromEntries(
+  [...TIPOS_INTERACCION.map((t) => [t, t]), ...Object.entries(TIPOS_ANTIGUOS)].flatMap(([t, nuevo]) => [[clave(t), nuevo], [clave(t).replace(/ /g, ''), nuevo]]),
+);
 
 function cargarInteracciones(h, cab, ctx, res) {
   const existentes = new Map([...ctx.tabla('interaccion')].map(([id, d]) => [claveInteraccion(d), id]));
@@ -1177,7 +1179,7 @@ function hojaDatos(k) {
 }
 
 const GENERALES = [
-  'Súbela en BCN Radar: Datos y ajustes → Carga desde Excel → Subir Excel. Antes de guardar nada verás qué entra, qué no y por qué.',
+  'Súbela en BCN Radar: Ajustes (la ruedecita) → Cargas masivas → Subir Excel. Antes de guardar nada verás qué entra, qué no y por qué.',
   'Nunca se borra nada. Una celda vacía deja como está lo que ya hubiera.',
   'Subir dos veces el mismo archivo no duplica nada: lo que ya está igual sale como «sin cambios».',
   'No cambies los títulos de las columnas. Las columnas en gris son para que te orientes: la app no las lee (salvo el ID app y el código del catálogo, que no se tocan).',

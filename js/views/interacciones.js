@@ -3,13 +3,14 @@
 // Escritorio: lista | detalle | carril con lo pendiente (si cabe).  Móvil: lista y detalle en pantalla completa.
 // Todo se filtra por el hotel en contexto.
 
-import { get, save, subscribe, notify } from '../core/store.js';
-import { interaccionesDe, notasDe, tareasDe, resumenTareas, tareasPendientes, personasDe, nombrePersona, asignacionActual } from '../core/consultas.js';
-import { TIPOS_INTERACCION } from '../core/schema.js';
+import { get, save, subscribe, notify, cambiarVarios } from '../core/store.js';
+import { newId } from '../core/ids.js';
+import { interaccionesDe, notasDe, tareasDe, resumenTareas, tareasPendientes, personasDe, nombrePersona, asignacionActual, hotelesDe, tituloInteraccion } from '../core/consultas.js';
+import { TYPES, TIPOS_INTERACCION, TIPO_POR_DEFECTO, tipoInteraccion } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import {
   esc, icon, dialog, autosaveStatus, toast, vivo,
-  fmtFecha, fmtFechaLarga, fmtDateTime, hoyISO, ahoraHM, plural,
+  fmtFecha, fmtFechaLarga, fmtDateTime, hoyISO, ahoraHM, plural, diasDesdeHoy,
 } from '../ui.js';
 import {
   autor, avatar, puestoDe, opcionesHotel, esEscritorio, filaTarea, listaPendientes, clicTarea,
@@ -46,7 +47,6 @@ const borrador = (intId) => {
   return borr.get(intId);
 };
 
-const tituloDe = (i) => i.data.titulo || `${i.data.tipo || 'Interacción'} en ${get(i.data.hotelId)?.data.nombre || 'hotel'}`;
 
 /** Abre una interacción: en escritorio la selecciona en la pestaña; en móvil, en pantalla completa. */
 export function abrirInteraccion(id) {
@@ -141,16 +141,30 @@ export function renderInteracciones(el) {
   el.oninput = (e) => detalleInput(e);
 }
 
+/**
+ * Con quién, con su puesto en el hotel de la interacción: «Lola Gil · Jefa de cocina» o, con varias,
+ * «Lola Gil (Jefa de cocina), Jordi Puig (Jefe de recepción)»; a partir de la cuarta, «y N más».
+ */
+function personasConPuesto(i) {
+  const ids = i.data.personaIds || [];
+  const hid = i.data.hotelId;
+  const una = (pid, sola) => {
+    const n = nombrePersona(pid);
+    const pu = get(pid) && hid && asignacionActual(pid, hid) ? puestoDe(pid, hid, { departamento: false }) : '';
+    return !pu ? n : sola ? `${n} · ${pu}` : `${n} (${pu})`;
+  };
+  if (ids.length === 1) return una(ids[0], true);
+  const xs = ids.slice(0, 3).map((pid) => una(pid, false));
+  return ids.length > 3 ? `${xs.join(', ')} y ${ids.length - 3} más` : xs.join(', ');
+}
+
 function itemInteraccion(i, { ctx, on }) {
   const r = resumenTareas(i.id);
   const st = r.abiertas ? `<span class="st open">${plural(r.abiertas, 'abierta', 'abiertas')}</span>` : r.total ? '<span class="st ok">Todo hecho</span>' : '';
-  const personas = (i.data.personaIds || []).map(nombrePersona);
-  const l3 = [!ctx && i.data.titulo ? get(i.data.hotelId)?.data.nombre : null, personas.length > 2 ? `${personas.slice(0, 2).join(', ')} y ${personas.length - 2} más` : personas.join(', ')]
-    .filter(Boolean)
-    .join(' · ');
+  const l3 = [!ctx ? get(i.data.hotelId)?.data.nombre : null, personasConPuesto(i)].filter(Boolean).join(' · ');
   return `<button class="int-item${on ? ' on' : ''}" data-int="${esc(i.id)}" ${on ? 'aria-current="true"' : ''}>
-    <span class="l1"><span>${esc(fmtFecha(i.data.fecha))} · ${esc(i.data.tipo || '')}</span>${st}</span>
-    <span class="l2">${esc(i.data.titulo || get(i.data.hotelId)?.data.nombre || 'Interacción')}</span>
+    <span class="l1"><span>${esc(fmtFecha(i.data.fecha))} · ${esc(tipoInteraccion(i.data.tipo))}</span>${st}</span>
+    <span class="l2">${esc(tituloInteraccion(i))}</span>
     ${l3 ? `<span class="l3">${esc(l3)}</span>` : ''}
   </button>`;
 }
@@ -169,12 +183,12 @@ export function renderDetalle(el, id) {
   const tareas = tareasDe(id);
   const r = resumenTareas(id);
   const b = borrador(id);
-  const meta = [fmtFechaLarga(i.data.fecha), i.data.hora, i.data.tipo].filter(Boolean).join(' · ');
+  const meta = [fmtFechaLarga(i.data.fecha), i.data.hora, tipoInteraccion(i.data.tipo)].filter(Boolean).join(' · ');
 
   el.innerHTML = `
     <div class="det-meta">${esc(meta)} · registrado por <strong>${esc(i.data.registradoPor || '—')}</strong></div>
     <div class="det-title">
-      <h2>${esc(tituloDe(i))}</h2>
+      <h2>${esc(tituloInteraccion(i))}</h2>
       <button class="icon-btn" data-int-edit aria-label="Editar la interacción">${icon('edit')}</button>
       ${botonBorrar('Borrar la interacción', 'data-int-borrar')}
     </div>
@@ -393,52 +407,106 @@ function openNota(id) {
 }
 
 // ── Alta y edición ──────────────────────────────────────────────────────────
+// Alta en una sola pantalla, pensada para apuntarla en plena conversación: hotel, fecha y hora en una línea
+// (se cambian solo si hace falta), el tipo en una fila, con quién (las elegidas arriba, como chips), la nota y
+// «Guardar» siempre a la vista. Sin asunto: se pone solo. Las tareas, después, desde el aviso o el detalle.
 
-function camposInteraccion(v) {
-  return `
-    <div class="field">
-      <span class="lbl" id="ni-tipo-l">Tipo</span>
-      <div class="seg seg-wrap" role="radiogroup" aria-labelledby="ni-tipo-l">
-        ${TIPOS_INTERACCION.map((t) => `<label><input type="radio" name="ni-tipo" value="${esc(t)}" ${v.tipo === t ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}
+const sinTildes = (s) => (s || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es');
+
+function camposTipo(tipo, { conTitulo = false } = {}) {
+  return `<div class="field">
+      ${conTitulo ? '<span class="lbl" id="ni-tipo-l">Tipo</span>' : ''}
+      <div class="seg ni-tipos" role="radiogroup" ${conTitulo ? 'aria-labelledby="ni-tipo-l"' : 'aria-label="Tipo"'}>
+        ${TIPOS_INTERACCION.map((t) => `<label><input type="radio" name="ni-tipo" value="${esc(t)}" ${tipo === t ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}
       </div>
-    </div>
-    <div class="two">
+    </div>`;
+}
+
+function camposCuando(v) {
+  return `<div class="two">
       <div class="field"><label for="ni-fecha">Fecha</label><input id="ni-fecha" class="input" type="date" value="${esc(v.fecha)}" required></div>
       <div class="field"><label for="ni-hora">Hora</label><input id="ni-hora" class="input" type="time" value="${esc(v.hora)}"></div>
     </div>
     <div class="field">
       <label for="ni-hotel">Hotel</label>
       <select id="ni-hotel" class="input" required>${opcionesHotel(v.hotelId, { vacia: 'Elige el hotel' })}</select>
-    </div>
-    <div class="field">
-      <label for="ni-titulo">Asunto <span class="opt">(opcional)</span></label>
-      <input id="ni-titulo" class="input" value="${esc(v.titulo)}" placeholder="Por ejemplo: One-to-one con dirección" autocomplete="off">
-    </div>
-    <div class="field">
-      <span class="lbl">Personas</span>
-      <input id="ni-buscar" class="input" type="search" placeholder="Buscar en todas las personas" autocomplete="off" aria-label="Buscar personas">
-      <div class="pick" id="ni-personas" data-scroll="pick"></div>
     </div>`;
 }
 
-/** Lista de personas para marcar: las del hotel elegido (y las ya marcadas); al buscar, todas. */
-function pintarPersonas(d, elegidas) {
-  const hotelId = d.querySelector('#ni-hotel').value;
-  const q = d.querySelector('#ni-buscar').value.trim().toLocaleLowerCase('es');
-  const todas = personasDe(null);
-  const lista = q
-    ? todas.filter((p) => p.data.nombre.toLocaleLowerCase('es').includes(q))
-    : todas.filter((p) => elegidas.has(p.id) || (hotelId && personasDe(hotelId).some((x) => x.id === p.id)));
-  d.querySelector('#ni-personas').innerHTML = lista.length
-    ? lista
-        .map(
-          (p) => {
-            const pu = puestoDe(p.id, hotelId && asignacionActual(p.id, hotelId) ? hotelId : null);
-            return `<label class="check pick-row"><input type="checkbox" value="${esc(p.id)}" ${elegidas.has(p.id) ? 'checked' : ''}>${avatar(p.data.nombre, 'sm')}<span>${esc(p.data.nombre)}${pu ? ` <small>${esc(pu)}</small>` : ''}</span></label>`;
-          },
-        )
-        .join('')
-    : `<p class="hint">${q ? 'Nadie con ese nombre.' : hotelId ? 'Nadie de este hotel en Personas todavía. Busca arriba o añádelas en Personas.' : 'Elige antes el hotel.'}</p>`;
+function camposPersonas() {
+  return `<div class="field ni-quien">
+      <span class="lbl" id="ni-quien-l">Con quién</span>
+      <div class="ni-chips" id="ni-chips" hidden></div>
+      <button type="button" class="link-btn ni-otra" data-ni-otra hidden>${icon('plus', 16)}Añadir a alguien más</button>
+      <div class="ni-buscador" id="ni-buscador">
+        <input id="ni-buscar" class="input" type="search" placeholder="Buscar a alguien" autocomplete="off" aria-label="Buscar a alguien">
+        <div class="pick" id="ni-personas" data-scroll="pick" role="group" aria-labelledby="ni-quien-l"></div>
+      </div>
+    </div>`;
+}
+
+/**
+ * Elegir personas: las elegidas arriba, como chips con ✕; debajo, el buscador y la lista (las del hotel; al
+ * buscar, todas; sin hotel, todas). `plegado`: con alguien ya elegido, la lista espera tras «Añadir a alguien más».
+ */
+function selectorPersonas(d, { elegidas, hotelId, alCambiar = () => {}, plegado = false }) {
+  const chips = d.querySelector('#ni-chips');
+  const otra = d.querySelector('[data-ni-otra]');
+  const buscador = d.querySelector('#ni-buscador');
+  const q = d.querySelector('#ni-buscar');
+  const lista = d.querySelector('#ni-personas');
+  let abierto = !plegado || !elegidas.size;
+  const pintar = () => {
+    const hid = hotelId();
+    chips.hidden = !elegidas.size;
+    chips.innerHTML = [...elegidas]
+      .map((pid) => {
+        const n = nombrePersona(pid);
+        return `<span class="chip person ni-chip">${avatar(n, 'sm')}<span>${esc(n)}</span><button type="button" class="ni-quitar" data-ni-quitar="${esc(pid)}" aria-label="Quitar a ${esc(n)}">${icon('close', 14)}</button></span>`;
+      })
+      .join('');
+    otra.hidden = abierto;
+    buscador.hidden = !abierto;
+    const txt = sinTildes(q.value.trim());
+    const base = txt ? personasDe(null).filter((p) => sinTildes(`${p.data.nombre} ${puestoDe(p.id)}`).includes(txt)) : personasDe(hid || null);
+    const xs = base.filter((p) => !elegidas.has(p.id));
+    lista.innerHTML = xs.length
+      ? xs
+          .map((p) => {
+            const pu = puestoDe(p.id, hid && asignacionActual(p.id, hid) ? hid : null, { departamento: false });
+            return `<label class="pick-row"><input type="checkbox" value="${esc(p.id)}">${avatar(p.data.nombre, 'sm')}<span class="pk"><b>${esc(p.data.nombre)}</b>${pu ? `<small>${esc(pu)}</small>` : ''}</span></label>`;
+          })
+          .join('')
+      : `<p class="hint">${
+          txt ? 'Nadie con ese nombre.'
+          : base.length ? 'Ya están todas. Busca arriba a alguien de otro hotel.'
+          : hid ? 'Nadie de este hotel en Personas todavía. Busca arriba o añádelas en Personas.'
+          : 'Todavía no hay nadie en Personas.'
+        }</p>`;
+  };
+  lista.addEventListener('change', (e) => {
+    if (e.target.type !== 'checkbox' || !e.target.checked) return;
+    elegidas.add(e.target.value);
+    q.value = '';
+    alCambiar(e.target.value);
+    pintar();
+  });
+  q.addEventListener('input', pintar);
+  d.addEventListener('click', (e) => {
+    const x = e.target.closest('[data-ni-quitar]');
+    if (x) {
+      elegidas.delete(x.dataset.niQuitar);
+      if (!elegidas.size) abierto = true;
+      alCambiar(null);
+      pintar();
+    } else if (e.target.closest('[data-ni-otra]')) {
+      abierto = true;
+      pintar();
+      q.focus();
+    }
+  });
+  pintar();
+  return { pintar };
 }
 
 function leerInteraccion(d, elegidas) {
@@ -447,21 +515,8 @@ function leerInteraccion(d, elegidas) {
     fecha: d.querySelector('#ni-fecha').value,
     hora: d.querySelector('#ni-hora').value,
     hotelId: d.querySelector('#ni-hotel').value,
-    titulo: d.querySelector('#ni-titulo').value.trim(),
     personaIds: [...elegidas],
   };
-}
-
-function enlazarPersonas(d, elegidas, alCambiar = () => {}) {
-  pintarPersonas(d, elegidas);
-  d.querySelector('#ni-hotel').addEventListener('change', () => pintarPersonas(d, elegidas));
-  d.querySelector('#ni-buscar').addEventListener('input', () => pintarPersonas(d, elegidas));
-  d.querySelector('#ni-personas').addEventListener('change', (e) => {
-    if (e.target.type !== 'checkbox') return;
-    if (e.target.checked) elegidas.add(e.target.value);
-    else elegidas.delete(e.target.value);
-    alCambiar();
-  });
 }
 
 /** Pone el foco en un campo en cuanto aparezca (tras el cambio de pestaña o el repintado). */
@@ -471,34 +526,110 @@ function enfocar(selector, intentos = 20) {
   else if (intentos > 0) requestAnimationFrame(() => enfocar(selector, intentos - 1));
 }
 
+/** «hoy, 20:56», «ayer, 9:30», «3 dic, 10:00» */
+function cuando(fecha, hora) {
+  const dia = !fecha ? 'sin fecha' : fecha === hoyISO() ? 'hoy' : diasDesdeHoy(fecha) === -1 ? 'ayer' : fmtFecha(fecha);
+  return hora ? `${dia}, ${hora}` : dia;
+}
+
+/** Abre una interacción con el formulario de nueva tarea ya abierto (desde el aviso «Añadir tarea»). */
+function anadirTarea(id) {
+  if (!get(id)) return;
+  borrador(id).tarea = { descripcion: '', responsable: '', fechaPrevista: '' };
+  abrirInteraccion(id);
+  enfocar(`[data-det="${CSS.escape(id)}"] [data-borr="tarea.descripcion"]`);
+}
+
 export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = null } = {}) {
-  const elegidas = new Set(personaId ? [personaId] : []);
+  const elegidas = new Set(personaId && get(personaId) ? [personaId] : []);
+  if (!hotelId && personaId) hotelId = hotelesDe(personaId)[0] || null;
+  const v = { tipo: TIPO_POR_DEFECTO, fecha: hoyISO(), hora: ahoraHM(), hotelId };
   const d = dialog(
     'dlg-nueva-int',
     `<div class="dlg-head">
       <h2>Nueva interacción</h2>
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
-    <form class="dlg-body" novalidate>
-      ${camposInteraccion({ tipo: 'Visita', fecha: hoyISO(), hora: ahoraHM(), hotelId, titulo: '' })}
+    <form class="dlg-body ni" novalidate>
+      <div class="ni-ctx">
+        <span class="ni-ctx-txt" id="ni-ctx"></span>
+        <button type="button" class="link-btn" data-ni-cambiar aria-expanded="false" aria-controls="ni-mas">Cambiar</button>
+      </div>
+      <div class="ni-mas" id="ni-mas" hidden>${camposCuando(v)}</div>
+      ${camposTipo(v.tipo)}
+      ${camposPersonas()}
+      <div class="field">
+        <label for="ni-nota">Nota <span class="opt">(opcional)</span></label>
+        <textarea id="ni-nota" class="input area ni-nota" rows="3" placeholder="Lo que habéis hablado…"></textarea>
+      </div>
       <p class="error" id="ni-err" role="alert"></p>
-      <button class="btn primary" type="submit">Crear y apuntar notas</button>
+      <div class="ni-pie"><button class="btn primary" type="submit">Guardar</button></div>
     </form>`,
   );
-  enlazarPersonas(d, elegidas);
-  d.querySelector('form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const v = leerInteraccion(d, elegidas);
-    const err = !v.fecha ? 'Falta la fecha.' : !v.hotelId ? 'Elige el hotel.' : '';
-    d.querySelector('#ni-err').textContent = err;
-    if (err) return;
-    const rec = await save('interaccion', null, { ...v, registradoPor: autor() });
-    borrador(rec.id).nota = '';
-    d.close();
-    toast('Interacción creada');
-    abrirInteraccion(rec.id);
-    enfocar(`[data-det="${CSS.escape(rec.id)}"] [data-borr="nota"]`);
+  d.classList.add('dlg-ni');
+  const sel = d.querySelector('#ni-hotel');
+  const mas = d.querySelector('#ni-mas');
+  const cambiar = d.querySelector('[data-ni-cambiar]');
+  const pintarCtx = () => {
+    const h = get(sel.value);
+    d.querySelector('#ni-ctx').textContent = `${h ? h.data.nombre : 'Sin hotel'} · ${cuando(d.querySelector('#ni-fecha').value, d.querySelector('#ni-hora').value)}`;
+  };
+  const abrirMas = () => {
+    mas.hidden = false;
+    cambiar.hidden = true;
+    cambiar.setAttribute('aria-expanded', 'true');
+  };
+  const quien = selectorPersonas(d, {
+    elegidas,
+    hotelId: () => sel.value,
+    plegado: true,
+    // Sin hotel elegido (con «Todos»), el de la primera persona que marques.
+    alCambiar: (pid) => {
+      if (pid && !sel.value && hotelesDe(pid)[0]) {
+        sel.value = hotelesDe(pid)[0];
+        pintarCtx();
+      }
+    },
   });
+  pintarCtx();
+  cambiar.addEventListener('click', () => {
+    abrirMas();
+    d.querySelector('#ni-fecha').focus();
+  });
+  mas.addEventListener('input', pintarCtx);
+  sel.addEventListener('change', () => {
+    pintarCtx();
+    quien.pintar();
+  });
+  const form = d.querySelector('form');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const x = leerInteraccion(d, elegidas);
+    const err = !x.fecha ? 'Falta la fecha.' : !x.hotelId ? 'Elige el hotel.' : '';
+    d.querySelector('#ni-err').textContent = err;
+    if (err) {
+      abrirMas();
+      return;
+    }
+    const btn = form.querySelector('[type=submit]');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const id = newId(TYPES.interaccion.prefix);
+    const texto = d.querySelector('#ni-nota').value.trim();
+    const guardar = [{ type: 'interaccion', id, data: { ...x, titulo: '', registradoPor: autor() } }];
+    if (texto) guardar.push({ type: 'nota', id: newId(TYPES.nota.prefix), data: { interaccionId: id, texto, registradoPor: autor() } });
+    try {
+      await cambiarVarios({ guardar });
+    } catch (x2) {
+      console.error(x2);
+      btn.disabled = false;
+      toast('No se ha podido guardar', { kind: 'error', ms: 4000 });
+      return;
+    }
+    d.close();
+    toast('Interacción guardada', { ms: 6000, accion: { texto: 'Añadir tarea', fn: () => anadirTarea(id) } });
+  });
+  if (elegidas.size) d.querySelector('#ni-nota').focus();
 }
 
 function openEditarInteraccion(id) {
@@ -513,19 +644,26 @@ function openEditarInteraccion(id) {
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="dlg-body">
-      ${camposInteraccion(i.data)}
+      ${camposTipo(tipoInteraccion(i.data.tipo), { conTitulo: true })}
+      ${camposCuando(i.data)}
+      <div class="field">
+        <label for="ni-titulo">Asunto <span class="opt">(opcional)</span></label>
+        <input id="ni-titulo" class="input" value="${esc(i.data.titulo || '')}" placeholder="${esc(tituloInteraccion({ data: { ...i.data, titulo: '' } }))}" autocomplete="off">
+      </div>
+      ${camposPersonas()}
       <p class="error" id="ni-err" role="alert"></p>
       <span class="saved" id="ni-st" aria-live="polite"></span>
     </div>`,
   );
   const saver = autosaveStatus(d.querySelector('#ni-st'), (v) => save('interaccion', id, { ...get(id).data, ...v }));
   const cambio = () => {
-    const v = leerInteraccion(d, elegidas);
+    const v = { ...leerInteraccion(d, elegidas), titulo: d.querySelector('#ni-titulo').value.trim() };
     const err = !v.fecha ? 'Falta la fecha.' : !v.hotelId ? 'Elige el hotel.' : '';
     d.querySelector('#ni-err').textContent = err;
     if (!err) saver.schedule(v);
   };
-  enlazarPersonas(d, elegidas, cambio);
+  const quien = selectorPersonas(d, { elegidas, hotelId: () => d.querySelector('#ni-hotel').value, alCambiar: cambio });
+  d.querySelector('#ni-hotel').addEventListener('change', () => quien.pintar());
   d.addEventListener('input', (e) => {
     if (e.target.id !== 'ni-buscar' && e.target.type !== 'checkbox') cambio();
   });

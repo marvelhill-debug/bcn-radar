@@ -4,8 +4,9 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 3 · personas en varios hoteles** (v0.8.1): clusters y departamentos en dos hoteles, además del
-> selector de hotel arriba, borrar con «Deshacer» y «Empezar de cero». Ver el plan más abajo.
+> Estado: **fase 3 · visitas e interacción rápida** (v0.9.0): registrar la visita con un toque (o cuando la app
+> ve que estás en el hotel), una sola pantalla para apuntar una interacción, cuatro tipos y Ajustes por secciones.
+> Ver el plan más abajo.
 
 ## Probarla en local
 
@@ -45,9 +46,9 @@ después de guardar todo lo pendiente.
 ## Cómo está organizada
 
 ```
-┌ BCN Radar                         🟠 cambios · Ana · ajustes ┐  ← se va al bajar
-│ [foto] Hotel Alfa ▾                          [Cómo llegar]  │  ← selector de hotel
-│        Última visita hoy · Dirige Marta Soler               │     (fijo al bajar)
+┌ BCN Radar                              🟠 cambios · A · ⚙   ┐  ← se va al bajar
+│ [foto] Hotel Alfa ▾          [Registrar visita] [Cómo llegar] │  ← selector de hotel
+│        Última visita hace 5 días · Dirige Marta Soler        │     (fijo al bajar)
 ├ Personas · Interacciones · Indicadores ─────────────────────┤  ← pestañas (fijas)
 │ …la pestaña, filtrada por el hotel elegido…                 │
 ```
@@ -68,7 +69,8 @@ después de guardar todo lo pendiente.
 
 ## A quién llevas tiempo sin ver
 
-- **Visitas:** cuenta como visita una interacción de tipo **Visita** en ese hotel (una llamada o una reunión no).
+- **Visitas:** cuenta como visita una interacción de tipo **Visita** en ese hotel (un individual, un briefing u
+  otro, no: pueden ser en remoto). Cómo registrarla, en el apartado siguiente.
   Con **más de 15 días**, o sin ninguna visita, sale en terracota en la lista de hoteles.
 - **Personas → Sin contacto reciente** (con Todos): solo quien **pasa de su umbral** o **no tiene ninguna
   interacción** contigo (de cualquier tipo). El umbral es **90 días**, o **30** si es la dirección del hotel
@@ -77,6 +79,62 @@ después de guardar todo lo pendiente.
   dirección, después quien más días lleva y al final quien nunca, por nombre. Se ven 5; **Ver todos** despliega
   el resto. Quien ya no está en ningún hotel no sale. Encima, un **buscador** por nombre, puesto u hotel (sin tildes).
 - Lo que tiene fecha futura no cuenta: ni es una visita ni un contacto.
+
+## Registrar una visita
+
+Una visita es una interacción de tipo **Visita** de ese hotel, con la fecha y la hora de ahora y sin personas
+(después se le pueden añadir notas, personas o tareas). Tres maneras:
+
+- **Aviso al llegar:** si la app ve que estás en un hotel (a menos de 250 m) y hoy no tiene visita, pregunta
+  «Estás en Hotel Alfa · ¿Registrar la visita de hoy?» con **Registrar visita** y **Ahora no**. Una vez por hotel
+  y día: con «Ahora no» no vuelve a preguntar hoy por ese hotel. Necesita la ubicación del hotel guardada y el
+  permiso de ubicación, y **solo funciona con la app abierta** (una web no puede vigilar la ubicación cerrada):
+  el aviso sale al abrirla, o al volver a ella, estando allí.
+- **Botón «Registrar visita»:** con un hotel elegido y sin visita hoy. En el móvil, encima de «+ Interacción»;
+  en el ordenador, en el selector de hotel. Desaparece en cuanto la registras.
+- **Una visita olvidada:** «+ Interacción», tipo **Visita** y, en «Cambiar», otra fecha.
+
+Al registrarla sale un aviso con **Deshacer** y el selector pasa a «Última visita hoy». Si ya hay una visita hoy
+en ese hotel, ni aviso ni botón.
+
+## Registrar una interacción
+
+Una sola pantalla, pensada para apuntarla en plena conversación, con **Guardar** siempre a la vista abajo:
+
+- **Arriba, una línea:** «Hotel Alfa · hoy, 20:56 · **Cambiar**». Cambiar despliega fecha, hora y hotel. Con
+  Todos, el hotel lo pone la primera persona que marques.
+- **Tipo:** **Individual** (marcado de serie), **Briefing**, **Otro** y **Visita**.
+- **Con quién:** las personas marcadas suben arriba como chips (con su ✕); debajo, un buscador (por nombre o
+  puesto, sin tildes) y una lista compacta con nombre y puesto. Desde la ficha de una persona, o su botón
+  **Interacción**, ya viene puesta y la lista queda plegada tras «+ Añadir a alguien más».
+- **Nota** (opcional), en la misma pantalla.
+- **Sin asunto:** se pone solo («Individual con Marta Soler», «Briefing con Lola Gil y 3 más»). Si quieres uno,
+  se escribe después al editarla.
+- Al guardar, un aviso «Interacción guardada» con **Añadir tarea**, que abre la interacción con la tarea lista
+  para escribir.
+
+En la lista de **Interacciones**, debajo del asunto: el hotel (con Todos), con quién y su puesto («Lola Gil · Jefa
+de cocina»; con varias, «Lola Gil (Jefa de cocina), Jordi Puig (Director de RRHH)», en dos renglones como mucho
+y después «y N más»).
+
+**Tipos antiguos:** One-to-one, Llamada y Videollamada se ven como **Individual**, y Reunión como **Otro**. No se
+reescribe ningún dato: solo cambia cómo se ven (y, al editar una, ya se guarda con el tipo nuevo). El Excel acepta
+también los nombres antiguos.
+
+**Puestos en mayúsculas** (como vienen de algunos Excel): «HOUSEKEEPING MANAGER» se ve «Housekeeping manager». Las
+siglas sin vocales se quedan (RRHH, SSTT, F&B) y lo escrito con mayúsculas y minúsculas no se toca. Solo cambia cómo
+se ve: el dato guardado es el mismo.
+
+## Ajustes
+
+La **ruedecita** de arriba abre **Ajustes**, con cuatro secciones (en el móvil, en una rejilla de 2×2):
+
+| Sección | Qué hay | Se abre también desde |
+|---|---|---|
+| **Sincronizar** (la de serie) | Exportar, importar, conflictos | El indicador 🟢🟠🔴 de arriba |
+| **Cargas masivas** | Plantillas y subir Excel, últimas cargas | «Cargarlos desde Excel» |
+| **General** | Tu nombre, este dispositivo, apariencia y marcas | Tu inicial, arriba |
+| **Información de la aplicación** | Copias de seguridad, almacenamiento, empezar de cero y versión | |
 
 ## Personas en varios hoteles (cluster)
 
@@ -100,7 +158,7 @@ departamentos en dos hoteles distintos.
   unos **200 KB** y se elige el encuadre (arriba, centro o abajo). Sale en el selector de hotel y en la lista.
   Sin foto, un dibujo con los colores de la app.
 - **Logo de la marca:** una vez por marca (unos **30 KB**), sobre una placa blanca que se ve igual en claro y en
-  oscuro. Se sube desde el propio hotel o desde **Ajustes → Marcas**, donde también se añaden, se renombran
+  oscuro. Se sube desde el propio hotel o desde **Ajustes → General → Marcas**, donde también se añaden, se renombran
   (cambia en todos sus hoteles) y se borran. La marca se reconoce por el nombre, sin tildes ni mayúsculas.
 - **Quién dirige el hotel** sale solo, a partir del puesto en Personas; con ubicación guardada, **Cómo llegar**.
 - **Personas con un hotel elegido:** «A quién te toca ver» (quien pasa del umbral o no tiene ninguna interacción),
@@ -132,7 +190,7 @@ no se calcula: se carga como un hotel más, con el código **BCN**.
 
 ## Carga desde Excel
 
-**Datos y ajustes → Carga desde Excel.** Para dar de alta o poner al día muchas cosas de golpe.
+**Ajustes → Cargas masivas.** Para dar de alta o poner al día muchas cosas de golpe.
 
 - **Plantillas:** Hoteles, Personas, Marcas, Catálogo de indicadores, Datos de indicadores, Interacciones (con su
   hoja de Tareas) y **Todo en un archivo**. Vienen **con tus datos de ahora** (las interacciones, vacías; los datos
@@ -155,7 +213,7 @@ Reglas por tipo:
 | Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie |
 | Catálogo | código | Visible, acumulado, mejor si, objetivo y definición. Un código nuevo da de alta **un indicador propio**. No se borran: Visible = No. Un guion (-) quita el objetivo o vuelve a la definición de serie |
 | Datos de indicadores | código de hotel (o BCN) + mes | Una columna por indicador. Provisional (con fecha de corte) o cierre. Un cierre sustituye al provisional; un provisional no toca un mes cerrado ni un corte más antiguo. Corregir un cierre es volver a cargarlo: el valor anterior queda en el historial. La desviación no se carga: se calcula |
-| Interacciones y Tareas | fecha, hora, hotel, tipo y asunto | Solo altas (lo que ya está se cambia en la app). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
+| Interacciones y Tareas | fecha, hora, hotel, tipo y asunto | Solo altas (lo que ya está se cambia en la app). Tipo: Individual, Briefing, Otro o Visita (también los antiguos: One-to-one, Llamada y Videollamada entran como Individual; Reunión, como Otro). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
 
 Los datos de indicadores no se editan a mano en la app: se corrigen volviendo a cargarlos. Al sincronizar, dos
 versiones del mismo dato nunca son un conflicto: gana el cierre y, si no, el corte más reciente; la otra va al historial.
@@ -180,7 +238,8 @@ y el contador de la pestaña. Con **Todos** se ve todo.
 
 ## Sincronizar entre dispositivos (PC ↔ móvil)
 
-Todo a mano y con archivos, sin servidores. **Datos y ajustes** (el indicador 🟢🟠🔴) → **Exportar** / **Importar**.
+Todo a mano y con archivos, sin servidores. **Ajustes → Sincronizar** (el indicador 🟢🟠🔴 o la ruedecita) →
+**Exportar** / **Importar**.
 
 1. En el dispositivo donde has trabajado, **Exportar**.
    - Ordenador (Chrome o Edge): se abre «Guardar como». Elige la carpeta de OneDrive; la próxima vez la recordará.
@@ -200,7 +259,7 @@ Qué hace al importar, registro a registro:
   Por defecto está marcado lo más reciente y, si uno lo borró, conservarlo.
 - Si cierras sin resolver, no se aplica nada y el indicador se queda en 🔴 hasta que lo resuelvas o descartes el archivo.
 - Antes de cualquier importación que cambie datos se hace una **copia de seguridad** automática. En
-  **Datos y ajustes → Copias de seguridad** puedes descargar cualquiera o **restaurarla** (antes se guarda otra
+  **Ajustes → Información de la aplicación → Copias de seguridad** puedes descargar cualquiera o **restaurarla** (antes se guarda otra
   del estado actual, así que también se puede deshacer). Se guardan las 10 últimas.
 
 Estados: 🟢 todo exportado · 🟠 hay cambios sin exportar · 🔴 hay una importación con conflictos por resolver.
@@ -215,7 +274,7 @@ Estados: 🟢 todo exportado · 🟠 hay cambios sin exportar · 🔴 hay una im
 - Después, un aviso con **Deshacer** durante 10 segundos lo deja todo como estaba.
 - Los borrados **viajan** al sincronizar. Si en el otro dispositivo cambiaste lo que aquí borraste, al importar
   pregunta qué se queda.
-- **Datos y ajustes → Empezar de cero** borra todos los datos de este dispositivo (hay que escribir BORRAR).
+- **Ajustes → Información de la aplicación → Empezar de cero** borra todos los datos de este dispositivo (hay que escribir BORRAR).
   Antes guarda una **copia de seguridad** y se queda quién eres; el resto de dispositivos no se tocan.
 
 ## Cuidado con los datos
@@ -254,7 +313,8 @@ js/core/carga.js       Plantillas, lectura con vista previa y aplicación de la 
 js/core/borrado.js      Qué arrastra cada borrado (plan) y cómo deshacerlo
 js/views/zona.js        Selector de hotel de la barra y su lista (con la ficha de cada hotel)
 js/views/borrar.js      Papelera, confirmación con lo que arrastra y «Deshacer»
-js/views/*.js           Una vista por pestaña, la ficha del hotel (hoteles.js), piezas comunes (comun.js), el gráfico (grafico.js), «Datos y ajustes» y la carga (carga.js)
+js/views/visita.js      Registrar la visita: aviso al llegar a un hotel, botón y «Deshacer»
+js/views/*.js           Una vista por pestaña, la ficha del hotel (hoteles.js), piezas comunes (comun.js), el gráfico (grafico.js), Ajustes (ajustes.js) y la carga (carga.js)
 tests/                  Pruebas automáticas en navegador (Playwright)
 ```
 
@@ -311,6 +371,7 @@ node tests/indicadores.test.js
 node tests/carga.test.js
 node tests/borrar.test.js
 node tests/cluster.test.js
+node tests/visita.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -343,6 +404,12 @@ La de cluster recorre a alguien en dos hoteles: las listas con Todos y con cada 
 y su umbral, añadir otro hotel, cambiar uno, «Ya no está aquí», borrar un hotel sin borrar a quien sigue en otro
 y la carga desde Excel con una fila por persona y hotel (sumar un hotel, el caso dudoso que se rechaza, la salida
 de un solo hotel y una persona nueva en dos hoteles).
+La de visitas simula estar en un hotel: el aviso, «Ahora no» (que no vuelve a preguntar ni al recargar), registrar
+desde el aviso y desde el botón (ordenador y móvil), «Deshacer», que con una visita hoy no haya ni aviso ni botón,
+y una visita olvidada con su fecha. Recorre también la pantalla nueva de interacción (tipo de serie, la línea de
+hotel y hora, el hotel que sale de la primera persona, chips, buscador por puesto, nota y «Añadir tarea»), los tipos
+antiguos vistos como los nuevos sin reescribir datos, el asunto automático, el puesto en la lista, los puestos en
+mayúsculas y Ajustes (qué sección abre cada botón y la rejilla de 2×2 en el móvil).
 
 ## Plan
 
@@ -357,6 +424,7 @@ de un solo hotel y una persona nueva en dos hoteles).
 | **3 · Indicadores** ✅ | Barrita del hotel, pestaña con total BCN, objetivo, gráfico y detalle por hotel, catálogo |
 | **3.1 · Selector y borrar** ✅ | El hotel se elige arriba (selector con lista y distancias), 3 pestañas, borrar con «Deshacer», «Empezar de cero» |
 | **3.2 · Varios hoteles por persona** ✅ | Cluster managers y departamentos en dos hoteles: ficha, listas, dirección de cluster, borrar y Excel |
+| **3.3 · Visitas e interacción rápida** ✅ | Registrar la visita (aviso al llegar y botón), una sola pantalla para la interacción, cuatro tipos, puesto en la lista, Ajustes por secciones |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

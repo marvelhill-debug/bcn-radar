@@ -1,12 +1,12 @@
 // Exportar, importar (con resumen previo y resolución de conflictos) y copias de seguridad.
-// Se usa desde «Datos y ajustes» y desde la pestaña Hoteles vacía.
+// Se usa desde Ajustes → Sincronizar y desde la bienvenida sin hoteles.
 
 import { get, getMeta, setMeta, deleteMeta, syncStatus, notify } from '../core/store.js';
 import {
   crearExportacion, nombreArchivo, textoArchivo, marcarExportado, leerArchivo, planificar, importar,
   listarCopias, crearCopia, restaurarCopia, copiaComoArchivo,
 } from '../core/sync.js';
-import { TYPES } from '../core/schema.js';
+import { TYPES, tipoInteraccion } from '../core/schema.js';
 import { esImagen } from '../core/imagenes.js';
 import { ENCUADRE } from './identidad.js';
 import { esc, icon, dialog, toast, confirmar, fmtDateTime, fmtFecha, plural } from '../ui.js';
@@ -232,7 +232,7 @@ function abrirImportacion(pendiente, elecciones) {
       case 'asignacion':
         return `${buscar(d.personaId)?.data.nombre || 'Persona'} en ${buscar(d.hotelId)?.data.nombre || 'un hotel'}`;
       case 'interaccion':
-        return d.titulo || `${d.tipo || 'Interacción'} · ${fmtFecha(d.fecha)}`;
+        return d.titulo || `${tipoInteraccion(d.tipo) || 'Interacción'} · ${fmtFecha(d.fecha)}`;
       case 'nota':
         return recorta(d.texto);
       case 'tarea':
@@ -374,7 +374,7 @@ function resumenTexto(p) {
   return partes.length ? `Importado: ${partes.join(' · ')}` : '';
 }
 
-// ── Bloques de «Datos y ajustes» ────────────────────────────────────────────
+// ── Bloques de Ajustes (Sincronizar e Información de la aplicación) ─────────
 
 export function pintarSync(el) {
   const s = syncStatus();

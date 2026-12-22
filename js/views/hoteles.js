@@ -162,7 +162,7 @@ export function openFichaHotel(id) {
     if (await borrarHotel(id)) d.close();
   });
 
-  // Logo de la marca: se sube desde aquí o desde Ajustes → Marcas; lo comparten todos sus hoteles.
+  // Logo de la marca: se sube desde aquí o desde Ajustes → General → Marcas; lo comparten todos sus hoteles.
   const pintarLogo = () => {
     const nombre = $('#ht-marca').value.trim();
     const m = marcaLlamada(nombre);

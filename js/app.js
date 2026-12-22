@@ -14,6 +14,7 @@ import { initContexto, hotelActualId } from './contexto.js';
 import { renderZona, renderVacia, clicZona } from './views/zona.js';
 import { renderPersonas } from './views/personas.js';
 import { renderInteracciones, openNuevaInteraccion } from './views/interacciones.js';
+import { registrarVisita, avisoVisita, visitadoHoy } from './views/visita.js';
 import { renderIndicadores } from './views/indicadores.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
 
@@ -34,7 +35,8 @@ function shell() {
       <div class="top-row">
         <div class="brand">${logo(24)}<span>BCN Radar</span></div>
         <button class="pill" data-action="ajustes" id="pill"></button>
-        <button class="me" data-action="ajustes" id="me"></button>
+        <button class="me" data-action="ajustes-general" id="me"></button>
+        <button class="icon-btn rueda" data-action="ajustes" aria-label="Ajustes" title="Ajustes">${icon('gear', 22)}</button>
       </div>
     </header>
     <div class="pegado" id="pegado">
@@ -47,6 +49,7 @@ function shell() {
       <div class="bienvenida" id="vacia"></div>
       <div id="view" class="view" tabindex="-1"></div>
     </main>
+    <button class="fab fab-visita" id="fab-visita" data-action="visita" hidden>${icon('pin', 20)}<span>Registrar visita</span></button>
     <button class="fab" data-action="nueva-int" aria-label="Nueva interacción">${icon('plus', 22)}<span>Interacción</span></button>
     <div class="banner" id="update" role="status" hidden>
       <span>Hay una versión nueva de BCN Radar.</span>
@@ -57,7 +60,9 @@ function shell() {
   app.addEventListener('click', (e) => {
     const a = e.target.closest('[data-action]');
     if (a?.dataset.action === 'ajustes') openAjustes();
+    if (a?.dataset.action === 'ajustes-general') openAjustes({ seccion: 'general' });
     if (a?.dataset.action === 'nueva-int') openNuevaInteraccion();
+    if (a?.dataset.action === 'visita') registrarVisita(hotelActualId());
     if (e.target.closest('#zona, #vacia')) clicZona(e);
   });
 }
@@ -66,6 +71,11 @@ function shell() {
 function renderHotel() {
   renderZona(document.getElementById('zona'));
   renderVacia(document.getElementById('vacia'));
+  // «Registrar visita» (móvil): con un hotel elegido que hoy aún no tiene visita.
+  const id = hotelActualId();
+  const fv = document.getElementById('fab-visita');
+  fv.hidden = !id || visitadoHoy(id);
+  document.body.classList.toggle('con-visita', !fv.hidden);
 }
 
 function renderSync() {
@@ -73,14 +83,13 @@ function renderSync() {
   const label = syncLabel(s);
   const pill = document.getElementById('pill');
   pill.innerHTML = `<span class="dot ${s.state}"></span><span class="only-desk">${esc(label)}</span><span class="only-movil">${esc(syncShort(s))}</span>`;
-  pill.setAttribute('aria-label', `${label}. Abrir datos y ajustes`);
+  pill.setAttribute('aria-label', `${label}. Abrir la sincronización`);
   pill.title = `${label} · Exportado: ${fmtDateTime(s.lastExportAt)} · Importado: ${fmtDateTime(s.lastImportAt)} · Excel: ${fmtDateTime(s.lastExcelAt)}`;
   const author = getMeta('author') || 'Sin nombre';
   document.getElementById('me').innerHTML = `
     <span class="avatar" aria-hidden="true">${esc(author.slice(0, 1).toUpperCase())}</span>
-    <span class="me-name">${esc(author)}<small>${esc(getMeta('device')?.name || '')}</small></span>
-    ${icon('sliders', 18)}`;
-  document.getElementById('me').setAttribute('aria-label', `${author}. Datos y ajustes`);
+    <span class="me-name">${esc(author)}<small>${esc(getMeta('device')?.name || '')}</small></span>`;
+  document.getElementById('me').setAttribute('aria-label', `${author}. Tu nombre y este dispositivo`);
 }
 
 /** Contador de tareas pendientes (del hotel en contexto) junto a «Interacciones». */
@@ -194,6 +203,8 @@ async function boot() {
       renderBadges();
       renderHotel();
     }
+    // ¿Estás en un hotel sin visita hoy? Se mira cuando cambia lo que se sabe de dónde estás.
+    if (d.ui || d.meta === 'contexto') avisoVisita();
     if (hotelActualId() !== hotel) {
       hotel = hotelActualId();
       alPrincipioDeLaVista();

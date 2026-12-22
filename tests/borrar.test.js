@@ -30,10 +30,11 @@ async function bienvenida(page, autor = 'Ana', disp = 'Ordenador') {
   await page.click('#dlg-bienvenida button[type=submit]');
   await page.waitForSelector('#dlg-bienvenida', { state: 'detached' });
 }
-async function abrirAjustes(page) {
-  if (await page.locator('#dlg-ajustes[open]').count()) return;
-  await page.click('#pill');
-  await page.waitForSelector('#dlg-ajustes[open] [data-exportar]');
+/** Abre Ajustes (la píldora lleva a Sincronizar) y, si se pide, otra sección. */
+async function abrirAjustes(page, sec = 'sync') {
+  if (!(await page.locator('#dlg-ajustes[open]').count())) await page.click('#pill');
+  await page.waitForSelector('#dlg-ajustes[open] [data-exportar]', { state: 'attached' });
+  if ((await page.getAttribute(`#aj-tab-${sec}`, 'aria-selected')) !== 'true') await page.click(`#dlg-ajustes [data-aj-sec="${sec}"]`);
 }
 const cerrarAjustes = (page) => page.click('#dlg-ajustes > .dlg-head [data-close]');
 async function exportar(page) {
@@ -304,8 +305,8 @@ async function deshacerConToast(page, texto) {
   const eb = await estado(pb);
   ok(eb.hoteles === 'hot_22' && eb.personas === 'per_3' && eb.int2 === 'per_3' && eb.inds === 'bcn,hot_22', 'El otro dispositivo queda igual que este');
 
-  // ── Empezar de cero ───────────────────────────────────────────────────────
-  await abrirAjustes(page);
+  // ── Empezar de cero (en «Información de la aplicación») ─────────────────
+  await abrirAjustes(page, 'info');
   await page.click('#dlg-ajustes [data-cero]');
   await page.waitForSelector('#dlg-cero[open]');
   ok(await page.isDisabled('#dlg-cero [data-si]'), '«Borrar todo» desactivado hasta escribir BORRAR');

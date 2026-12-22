@@ -3,7 +3,7 @@
 
 import { list, get, dataVersion } from './store.js';
 import { slug } from './ids.js';
-import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel } from './schema.js';
+import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel, tipoInteraccion } from './schema.js';
 import { hoyISO, parseISODate, toISODate, diasDesdeHoy } from '../ui.js';
 
 const porNombre = (a, b) => a.data.nombre.localeCompare(b.data.nombre, 'es', { sensitivity: 'base' });
@@ -127,6 +127,19 @@ export function personasDe(hotelId) {
 }
 
 export const nombrePersona = (id) => get(id)?.data.nombre || 'Persona eliminada';
+
+/**
+ * Título de una interacción: su asunto o, si no tiene, uno automático. «Individual con Marta Soler»,
+ * «Briefing con Marta Soler y 3 más», «Visita a Hotel Alfa» (sin personas) u «Otro en Hotel Alfa».
+ */
+export function tituloInteraccion(i) {
+  if (i.data.titulo) return i.data.titulo;
+  const tipo = tipoInteraccion(i.data.tipo) || 'Interacción';
+  const ns = (i.data.personaIds || []).map(nombrePersona);
+  if (ns.length) return `${tipo} con ${ns.length === 2 ? `${ns[0]} y ${ns[1]}` : ns.length > 2 ? `${ns[0]} y ${ns.length - 1} más` : ns[0]}`;
+  const hotel = get(i.data.hotelId)?.data.nombre || 'un hotel borrado';
+  return tipo === TIPO_VISITA ? `Visita a ${hotel}` : `${tipo} en ${hotel}`;
+}
 
 // ── Interacciones, notas y tareas ───────────────────────────────────────────
 

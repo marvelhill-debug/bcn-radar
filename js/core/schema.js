@@ -42,8 +42,13 @@ export const TYPES = {
 //               (lo que cambias en el catálogo; lo demás sale de INDICADORES)
 //  importacion  archivo, fecha, tipo ('excel' | 'json'), resultado, dispositivo
 
-// Tipos de interacción (el primero es el que se propone por defecto al crear una).
-export const TIPOS_INTERACCION = ['Visita', 'Reunión', 'One-to-one', 'Llamada', 'Videollamada', 'Briefing', 'Otro'];
+// Tipos de interacción. Al crear una se propone «Individual»: las visitas se registran con su propio botón.
+export const TIPOS_INTERACCION = ['Individual', 'Briefing', 'Otro', 'Visita'];
+export const TIPO_POR_DEFECTO = 'Individual';
+// Tipos de antes (hasta la v0.8): lo ya grabado se ve con el tipo nuevo y el Excel los acepta. No se reescribe nada.
+export const TIPOS_ANTIGUOS = { 'One-to-one': 'Individual', Llamada: 'Individual', Videollamada: 'Individual', Reunión: 'Otro' };
+/** El tipo tal como se ve hoy (los antiguos, con su equivalente). */
+export const tipoInteraccion = (t) => TIPOS_ANTIGUOS[t] || t || '';
 
 // Radar de contacto (días sin visita en el selector de hotel; «Sin contacto reciente» en Personas).
 //  · Visita a un hotel: interacción de tipo «Visita» en ese hotel.

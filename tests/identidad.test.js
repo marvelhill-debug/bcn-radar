@@ -1,5 +1,5 @@
 // Pruebas de la identidad del hotel: foto con encuadre, logo de la marca, quién lo dirige, banner,
-// Ajustes → Marcas y que fotos y logos viajen al sincronizar (y salgan como imagen en un conflicto). Uso:
+// Ajustes → General → Marcas y que fotos y logos viajen al sincronizar (y salgan como imagen en un conflicto). Uso:
 //   python3 -m http.server 8765 --bind 127.0.0.1   (desde la carpeta del proyecto)
 //   node tests/identidad.test.js [carpeta-capturas]
 // Todos los datos son ficticios y las imágenes se dibujan en el propio navegador.
@@ -31,10 +31,11 @@ async function bienvenida(page, autor = 'Ana', disp = 'Ordenador') {
   await page.waitForSelector('#dlg-bienvenida', { state: 'detached' });
 }
 
-async function abrirAjustes(page) {
-  if (await page.locator('#dlg-ajustes[open]').count()) return;
-  await page.click('#pill');
-  await page.waitForSelector('#dlg-ajustes[open] [data-exportar]');
+/** Abre Ajustes (la píldora lleva a Sincronizar) y, si se pide, otra sección. */
+async function abrirAjustes(page, sec = 'sync') {
+  if (!(await page.locator('#dlg-ajustes[open]').count())) await page.click('#pill');
+  await page.waitForSelector('#dlg-ajustes[open] [data-exportar]', { state: 'attached' });
+  if ((await page.getAttribute(`#aj-tab-${sec}`, 'aria-selected')) !== 'true') await page.click(`#dlg-ajustes [data-aj-sec="${sec}"]`);
 }
 const cerrarAjustes = (page) => page.click('#dlg-ajustes > .dlg-head [data-close]');
 
@@ -216,8 +217,8 @@ const marcas = (page) => page.evaluate(async () => (await import('./js/core/stor
   ok((await pc.locator('#zona .sel-foto').count()) === 0 && (await pc.locator('#zona .sel-ico').count()) === 1, '«Todos»: el selector lleva el icono de rejilla');
   await shot(pc, 'identidad-inicio');
 
-  // ── Ajustes → Marcas ──────────────────────────────────────────────────────
-  await abrirAjustes(pc);
+  // ── Ajustes → General → Marcas ────────────────────────────────────────────
+  await abrirAjustes(pc, 'general');
   const filasMarca = () => pc.$$eval('#aj-marcas .marca-row', (xs) => xs.map((x) => `${x.dataset.marca}:${x.querySelector('.hint').textContent}:${x.querySelector('img') ? 'logo' : 'sin'}`));
   ok((await filasMarca()).join('|') === 'Alba Hotels:2 hoteles:logo|Marca Libre:1 hotel:sin', 'Marcas: las guardadas y las escritas en un hotel, con sus hoteles');
   await pc.fill('#aj-marca-nueva', 'Costa Suites');

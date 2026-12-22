@@ -120,9 +120,19 @@ function watchErrors(page, bag) {
   await page.waitForSelector('#dlg-elegir', { state: 'detached' });
   await shot(page, 'escritorio-claro-hoteles');
 
-  // Ajustes: autoguardado del nombre del dispositivo y tema
-  await page.click('#pill');
+  // Ajustes: la ruedecita abre Sincronizar; cuatro secciones; tu inicial abre General
+  await page.click('[data-action="ajustes"].rueda');
   await page.waitForSelector('#dlg-ajustes[open]');
+  ok((await page.textContent('#aj-title')) === 'Ajustes' && (await page.isVisible('#aj-sync')) && (await page.getAttribute('#aj-tab-sync', 'aria-selected')) === 'true', 'La ruedecita abre Ajustes en Sincronizar');
+  ok((await page.$$eval('#dlg-ajustes .aj-tab', (xs) => xs.map((x) => x.textContent))).join('|') === 'Sincronizar|Cargas masivas|General|Información de la aplicación', 'Cuatro secciones: Sincronizar, Cargas masivas, General e Información de la aplicación');
+  await page.click('#dlg-ajustes [data-aj-sec="info"]');
+  ok((await page.isVisible('#aj-storage')) && !(await page.isVisible('#aj-sync')) && (await page.isVisible('#dlg-ajustes .foot')), 'Cada sección enseña solo lo suyo (la versión, en Información de la aplicación)');
+  await page.click('#dlg-ajustes .dlg-head [data-close]');
+  await page.waitForSelector('#dlg-ajustes', { state: 'detached' });
+  await page.click('#me');
+  await page.waitForSelector('#dlg-ajustes[open]');
+  ok((await page.getAttribute('#aj-tab-general', 'aria-selected')) === 'true' && (await page.isVisible('#aj-disp')), 'Tu inicial abre General');
+  // Autoguardado del nombre del dispositivo y tema
   await page.fill('#aj-disp', 'PC de la oficina');
   await page.waitForFunction(() => document.querySelector('#aj-disp-st')?.textContent === 'Guardado');
   ok(true, 'Nombre del dispositivo guardado automáticamente');

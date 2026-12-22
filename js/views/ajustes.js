@@ -1,6 +1,9 @@
-// Panel «Datos y ajustes»: sincronización, carga desde Excel, autor, dispositivo, marcas, tema, almacenamiento
-// y «Empezar de cero».
-// No es una pestaña: se abre desde el indicador de estado o desde el botón de ajustes.
+// Panel «Ajustes», en cuatro secciones (pestañas arriba, en el móvil en dos filas de dos):
+//  · Sincronizar: exportar e importar entre dispositivos y los conflictos. Es la que se abre por defecto.
+//  · Cargas masivas: plantillas de Excel y subir archivos.
+//  · General: tu nombre, el del dispositivo, apariencia y marcas.
+//  · Información de la aplicación: copias de seguridad, almacenamiento, «Empezar de cero» y la versión.
+// No es una pestaña de la app: se abre con la ruedecita, con el indicador de sincronización o con tu inicial.
 
 import { getMeta, setMeta, subscribe, storageInfo, requestPersistence } from '../core/store.js';
 import { esc, icon, fmtBytes, dialog, bindAutosave, vivo, toast } from '../ui.js';
@@ -11,8 +14,19 @@ import { pintarSync, pintarCopias, clicSync } from './sincronizar.js';
 import { pintarMarcas, engancharMarcas } from './marcas.js';
 import { pintarCarga, engancharCarga } from './carga.js';
 
-/** `seccion: 'carga'` abre el panel directamente en «Carga desde Excel». */
-export function openAjustes({ seccion = null } = {}) {
+// Secciones de Ajustes, como pestañas arriba del panel. Se abre en Sincronizar salvo que se pida otra:
+// tu inicial abre General y «Cargarlos desde Excel», Cargas masivas.
+const SECCIONES = [
+  ['sync', 'Sincronizar'],
+  ['carga', 'Cargas masivas'],
+  ['general', 'General'],
+  ['info', 'Información de la aplicación'],
+];
+
+/** `seccion`: 'sync' (por defecto), 'carga', 'general' o 'info'. */
+export function openAjustes({ seccion = 'sync' } = {}) {
+  if (!SECCIONES.some(([k]) => k === seccion)) seccion = 'sync';
+  const panel = (k) => `class="aj-sec" role="tabpanel" id="aj-sec-${k}" aria-labelledby="aj-tab-${k}" ${k === seccion ? '' : 'hidden'}`;
   const author = getMeta('author') || '';
   const device = getMeta('device');
   const theme = getThemePref();
@@ -21,14 +35,24 @@ export function openAjustes({ seccion = null } = {}) {
     'dlg-ajustes',
     `
     <div class="dlg-head">
-      <h2 id="aj-title">Datos y ajustes</h2>
+      <h2 id="aj-title">Ajustes</h2>
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
-    <div class="dlg-body" aria-labelledby="aj-title">
+    <div class="aj-nav">
+      <div class="aj-tabs" role="tablist" aria-label="Secciones de ajustes">
+        ${SECCIONES.map(([k, l]) => `<button type="button" class="aj-tab" role="tab" id="aj-tab-${k}" data-aj-sec="${k}" aria-controls="aj-sec-${k}" aria-selected="${k === seccion}">${l}</button>`).join('')}
+      </div>
+    </div>
+    <div class="dlg-body aj-body" aria-labelledby="aj-title">
+     <div ${panel('sync')}>
       <section class="block" id="aj-sync"></section>
+     </div>
 
+     <div ${panel('carga')}>
       <section class="block" id="aj-carga"></section>
+     </div>
 
+     <div ${panel('general')}>
       <section class="block">
         <h3>Tú y este dispositivo</h3>
         <div class="field">
@@ -65,7 +89,9 @@ export function openAjustes({ seccion = null } = {}) {
             .join('')}
         </div>
       </section>
+     </div>
 
+     <div ${panel('info')}>
       <section class="block">
         <h3>Copias de seguridad</h3>
         <p class="hint">Se hace una automáticamente antes de cada importación que cambie datos. Se guardan las 10 últimas, en este dispositivo.</p>
@@ -84,6 +110,7 @@ export function openAjustes({ seccion = null } = {}) {
       </section>
 
       <p class="foot">BCN Radar ${esc(APP_VERSION)} · ${esc(APP_PHASE)}</p>
+     </div>
     </div>`,
   );
 
@@ -121,10 +148,26 @@ export function openAjustes({ seccion = null } = {}) {
     stopCarga();
   });
   d.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-aj-sec]');
+    if (tab) return verSeccion(d, tab.dataset.ajSec);
     if (e.target.closest('[data-cero]')) return openEmpezarDeCero();
     clicSync(e, { copiasEl });
   });
-  if (seccion === 'carga') requestAnimationFrame(() => cargaEl.scrollIntoView({ block: 'start' }));
+  // Flechas entre pestañas, como en cualquier lista de pestañas.
+  d.querySelector('.aj-nav').addEventListener('keydown', (e) => {
+    const ks = SECCIONES.map(([k]) => k);
+    const i = ks.indexOf(e.target.dataset?.ajSec);
+    if (i < 0 || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return;
+    const k = ks[(i + (e.key === 'ArrowRight' ? 1 : ks.length - 1)) % ks.length];
+    verSeccion(d, k);
+    d.querySelector(`[data-aj-sec="${k}"]`).focus();
+  });
+}
+
+function verSeccion(d, k) {
+  d.querySelectorAll('[data-aj-sec]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ajSec === k)));
+  d.querySelectorAll('.aj-sec').forEach((p) => (p.hidden = p.id !== `aj-sec-${k}`));
+  d.scrollTop = 0;
 }
 
 /** Pide escribir BORRAR antes de dejar el dispositivo sin datos (con copia de seguridad antes). */

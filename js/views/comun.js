@@ -1,7 +1,7 @@
 // Piezas compartidas por las vistas: avatares, filas de tareas, responsables y selector de hotel.
 
 import { get, save, getMeta } from '../core/store.js';
-import { hoteles, personasDe, nombreResponsable, hotelDeTarea, gruposPendientes, asignacionActual, asignacionesActuales } from '../core/consultas.js';
+import { hoteles, personasDe, nombreResponsable, hotelDeTarea, gruposPendientes, asignacionActual, asignacionesActuales, tituloInteraccion } from '../core/consultas.js';
 import { esc, icon, iniciales, fmtFecha, hoyISO, dialog, autosaveStatus, toast } from '../ui.js';
 import { botonBorrar, borrarTarea } from './borrar.js';
 
@@ -34,17 +34,30 @@ export function filaRadar({ persona: p, dias, fuera }, { conHotel = false } = {}
 const unicos = (xs) => [...new Map(xs.filter(Boolean).map((x) => [x.toLowerCase(), x])).values()];
 
 /**
+ * Un puesto escrito todo en MAYÚSCULAS se ve en minúsculas, con la primera en mayúscula: «HOUSEKEEPING
+ * MANAGER» → «Housekeeping manager». Las siglas sin vocales (RRHH, SSTT, HR, F&B) se quedan como están y
+ * lo que ya tiene minúsculas no se toca. Solo cambia cómo se ve: el dato guardado sigue igual.
+ */
+export function fmtPuesto(s) {
+  const t = (s || '').trim();
+  if (!/\p{Lu}/u.test(t) || /\p{Ll}/u.test(t)) return t;
+  const sigla = (w) => (w.match(/\p{L}/gu) || []).length > 1 && !/[AEIOUÁÉÍÓÚÜ]/u.test(w);
+  const x = t.split(/(\s+)/).map((w) => (sigla(w) ? w : w.toLocaleLowerCase('es'))).join('');
+  return x.charAt(0).toLocaleUpperCase('es') + x.slice(1);
+}
+
+/**
  * «Jefa de recepción · Recepción»: su puesto en ese hotel o, sin hotel, el de ahora. Con varios hoteles y
  * puestos distintos, los puestos separados por « / ».
  */
 export function puestoDe(personaId, hotelId = null, { departamento = true } = {}) {
-  const uno = (a) => [a.data.puesto, departamento ? a.data.departamento : ''].filter(Boolean).join(' · ');
+  const uno = (a) => [fmtPuesto(a.data.puesto), departamento ? fmtPuesto(a.data.departamento) : ''].filter(Boolean).join(' · ');
   if (hotelId) {
     const a = asignacionActual(personaId, hotelId);
     return a ? uno(a) : '';
   }
   const xs = asignacionesActuales(personaId);
-  return xs.length > 1 ? unicos(xs.map((a) => a.data.puesto)).join(' / ') : xs[0] ? uno(xs[0]) : '';
+  return xs.length > 1 ? unicos(xs.map((a) => fmtPuesto(a.data.puesto))).join(' / ') : xs[0] ? uno(xs[0]) : '';
 }
 
 /**
@@ -55,9 +68,9 @@ export function lineaPuestos(personaId) {
   const xs = asignacionesActuales(personaId);
   if (!xs.length) return 'Sin hotel';
   const hotel = (a) => get(a.data.hotelId)?.data.nombre || 'Hotel eliminado';
-  const puestos = unicos(xs.map((a) => a.data.puesto));
+  const puestos = unicos(xs.map((a) => fmtPuesto(a.data.puesto)));
   if (puestos.length <= 1) return [puestos[0], xs.map(hotel).join(', ')].filter(Boolean).join(' · ');
-  return xs.map((a) => [a.data.puesto, hotel(a)].filter(Boolean).join(' · ')).join(' / ');
+  return xs.map((a) => [fmtPuesto(a.data.puesto), hotel(a)].filter(Boolean).join(' · ')).join(' / ');
 }
 
 export function opcionesHotel(selId, { vacia = null } = {}) {
@@ -179,7 +192,7 @@ export function openTarea(id, { abrirInteraccion } = {}) {
           <input id="tr-fin" class="input" type="date" value="${esc(t.data.fechaFin || '')}">
         </div>
       </div>
-      <p class="meta-line">Registrada por ${esc(t.data.registradoPor || '—')} · ${esc(fmtFecha(t.createdAt.slice(0, 10)))}${int ? ` · de «${esc(int.data.titulo || int.data.tipo)}» (${esc(fmtFecha(int.data.fecha))})` : ''}</p>
+      <p class="meta-line">Registrada por ${esc(t.data.registradoPor || '—')} · ${esc(fmtFecha(t.createdAt.slice(0, 10)))}${int ? ` · de «${esc(tituloInteraccion(int))}» (${esc(fmtFecha(int.data.fecha))})` : ''}</p>
       <p class="error" id="tr-err" role="alert"></p>
       <div class="row-btns">
         <span class="saved" id="tr-st" aria-live="polite"></span>

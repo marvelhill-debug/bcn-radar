@@ -184,7 +184,7 @@ async function sinDesborde(page) {
     const per = (n) => s.list('persona').find((p) => p.data.nombre === n);
     const ind = (h, c, p) => s.list('indicador').find((r) => r.data.hotelId === h && r.data.indicador === c && r.data.periodo === p)?.data;
     const int1 = s.list('interaccion').find((i) => i.data.titulo === 'Ronda de otoño');
-    const int2 = s.list('interaccion').find((i) => i.data.tipo === 'One-to-one');
+    const int2 = s.list('interaccion').find((i) => i.data.registradoPor === 'Otra Persona');
     const tareas = s.list('tarea');
     const copias = await (await import('./js/core/sync.js')).listarCopias();
     return {
@@ -212,7 +212,8 @@ async function sinDesborde(page) {
   ok(datos.laura?.hotelId === 'hot_101' && datos.laura.puesto === 'Directora de hotel' && datos.laura.desde === '2025-01-01', 'Personas: hotel, puesto y «Desde» de una fecha de Excel');
   ok(!datos.nuria.actual && datos.nuria.todas[0]?.hasta === '2026-10-31' && datos.nuria.todas[0]?.desde === '', 'Personas: con fecha de salida queda en «Antes en este hotel», sin inventar «Desde»');
   ok(datos.int1.hora === '10:30' && datos.int1.fecha === '2026-11-20' && igual(datos.int1.personas, ['Laura Ejemplo', 'Marc Ejemplo']) && datos.int1.nota === 'Todo en orden.' && datos.int1.registradoPor === 'Ana', 'Interacción: fecha, hora, personas (sin mirar mayúsculas), nota y firmada por ti');
-  ok(datos.int2?.fecha === '2026-12-05' && datos.int2.registradoPor === 'Otra Persona', 'Interacción: fecha escrita como texto, tipo «one-to-one» y «Registrado por»');
+  ok(datos.int2?.fecha === '2026-12-05' && datos.int2.registradoPor === 'Otra Persona', 'Interacción: fecha escrita como texto y «Registrado por»');
+  ok(datos.int2?.tipo === 'Individual', `El tipo antiguo «one-to-one» se acepta y se guarda como «Individual» (${datos.int2?.tipo})`);
   const tPlan = datos.tareas.find((x) => x.d === 'Mandar el plan de turnos');
   const tVac = datos.tareas.find((x) => x.d === 'Revisar vacantes');
   ok(tPlan?.respId && tPlan.estado === 'pendiente' && tPlan.prev === '2026-12-15' && !tVac?.respId && tVac?.resp === 'Alguien de fuera' && tVac.estado === 'completada' && tVac.fin === '2026-11-30', 'Tareas: responsable enlazado si está en Personas, estado y fechas');

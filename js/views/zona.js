@@ -6,7 +6,8 @@
 //    foto, a cuánto está cada uno y sus días sin visita; desde cada uno se abre su ficha (lápiz). En el móvil
 //    sube desde abajo; en el ordenador se despliega debajo del botón. Al abrirla se actualiza la distancia
 //    (sin pedir permiso); si no se sabe dónde estás, ofrece mirarlo.
-//  · A la derecha: «Cómo llegar» con un hotel que tiene ubicación; con «Todos», la ubicación (elegir el
+//  · A la derecha: «Registrar visita» (en el ordenador, si hoy aún no la tiene; en el móvil está encima de
+//    «+ Interacción») y «Cómo llegar» con un hotel que tiene ubicación; con «Todos», la ubicación (elegir el
 //    hotel en el que estás).
 //  · Selector y pestañas se quedan fijos al bajar.
 //  · Sin ningún hotel todavía: el selector invita a añadir el primero y, encima de la pestaña, una tarjeta
@@ -22,6 +23,7 @@ import { hace } from './comun.js';
 import { fotoHotel } from './identidad.js';
 import { openNuevoHotel, openFichaHotel } from './hoteles.js';
 import { openAjustes } from './ajustes.js';
+import { registrarVisita, visitadoHoy } from './visita.js';
 import { importarDesdeArchivo } from './sincronizar.js';
 
 const tarde = (dias) => dias == null || dias > UMBRAL_VISITA;
@@ -60,6 +62,7 @@ function conHotel(h) {
         <span class="sel-meta">${tarde(dias) ? aviso : ''}${esc(meta.join(' · '))}</span>
       </span>
     </button>
+    ${visitadoHoy(h.id) ? '' : `<button class="sel-acc sel-visita only-desk" data-visita>${icon('pin', 20)}<span>Registrar visita</span></button>`}
     ${
       u
         ? `<a class="sel-acc" href="https://www.google.com/maps/dir/?api=1&destination=${u.lat},${u.lon}" target="_blank" rel="noopener" aria-label="Cómo llegar a ${esc(h.data.nombre)}" title="Cómo llegar">${icon('route', 20)}<span class="only-desk">Cómo llegar</span></a>`
@@ -213,6 +216,7 @@ export function clicZona(e) {
   const t = e.target;
   if (t.closest('[data-elegir]')) return openElegirHotel();
   if (t.closest('[data-zona-loc]')) return localizar({ pedir: true, forzar: true });
+  if (t.closest('[data-visita]')) return registrarVisita(hotelActual()?.id);
   if (t.closest('[data-hotel-nuevo]')) return openNuevoHotel();
   if (t.closest('[data-carga-excel]')) return openAjustes({ seccion: 'carga' });
   if (t.closest('[data-importar-datos]')) return importarDesdeArchivo();

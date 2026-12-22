@@ -1,4 +1,4 @@
-// «Carga desde Excel» (en Datos y ajustes): descargar plantillas, subir un Excel y la vista previa
+// «Carga desde Excel» (Ajustes → Cargas masivas): descargar plantillas, subir un Excel y la vista previa
 // de lo que entra y lo que no antes de aplicar nada.
 
 import { getMeta } from '../core/store.js';
@@ -33,7 +33,7 @@ function sumar(resultado = {}) {
   return t;
 }
 
-// ── Bloque de «Datos y ajustes» ─────────────────────────────────────────────
+// ── Bloque de Ajustes → Cargas masivas ──────────────────────────────────────
 
 export function pintarCarga(el) {
   const hechas = cargasHechas().slice(0, 5);
@@ -188,7 +188,7 @@ function vistaPrevia(libro, nombre, plan) {
             : `<p class="cg-total">Entra${plan.total.nuevos + plan.total.actualizados === 1 ? '' : 'n'} <strong>${esc(resumen({ ...plan.total, iguales: 0, rechazadas: 0 }))}</strong>${plan.total.rechazadas ? `; ${plural(plan.total.rechazadas, 'fila rechazada', 'filas rechazadas')}` : ''}.</p>`
       }
       ${plan.hojas.map(tarjetaHoja).join('')}
-      ${cambia ? '<p class="hint">Al aplicar se guarda antes una copia de seguridad de este dispositivo (Datos y ajustes → Copias de seguridad).</p>' : ''}
+      ${cambia ? '<p class="hint">Al aplicar se guarda antes una copia de seguridad de este dispositivo (Ajustes → Información de la aplicación → Copias de seguridad).</p>' : ''}
       <p class="error" id="cg-err" role="alert"></p>
       <div class="row-btns">
         ${cambia ? '<button class="btn primary" data-aplicar>Aplicar la carga</button><button class="btn ghost" data-close>Cancelar</button>' : '<button class="btn primary" data-close>Entendido</button>'}

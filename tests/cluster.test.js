@@ -170,8 +170,10 @@ const abiertos = async (page, pid) => (await puestos(page, pid)).filter((x) => x
   // Nueva interacción en Gamma: salen Carla y Pau, con su puesto de allí
   await page.click('.per-row.destacada [data-int-con]');
   await page.waitForSelector('#dlg-nueva-int[open]');
-  const pick = await page.$$eval('#dlg-nueva-int .pick-row > span:last-child', (xs) => xs.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
-  ok(pick.includes('Carla Vidal Cluster general manager') && pick.includes('Pau Rius Cluster HR manager · RR. HH.'), `Interacción en Gamma: las personas de Gamma, también las de cluster (${pick.join(', ')})`);
+  ok((await page.textContent('#ni-chips')).includes('Carla Vidal'), 'Interacción con Carla (dirección de Gamma): ya puesta');
+  await page.click('[data-ni-otra]');
+  const pick = await page.$$eval('#dlg-nueva-int .pick-row .pk', (xs) => xs.map((x) => `${x.querySelector('b').textContent} (${x.querySelector('small').textContent})`));
+  ok(pick.includes('Pau Rius (Cluster HR manager)') && !pick.some((x) => x.startsWith('Carla')), `Interacción en Gamma: las personas de Gamma, también las de cluster, con su puesto de allí (${pick.join(', ')})`);
   await page.keyboard.press('Escape');
   await page.waitForSelector('#dlg-nueva-int', { state: 'detached' });
 

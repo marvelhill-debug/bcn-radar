@@ -61,9 +61,10 @@ async function bienvenida(page, autor, disp) {
 }
 
 async function abrirAjustes(page) {
-  if (await page.locator('#dlg-ajustes[open]').count()) return;
-  await page.click('#pill');
-  await page.waitForSelector('#dlg-ajustes[open] [data-exportar]');
+  if (!(await page.locator('#dlg-ajustes[open]').count())) await page.click('#pill');
+  await page.waitForSelector('#dlg-ajustes[open] [data-exportar]', { state: 'attached' });
+  // La píldora abre Ajustes en Sincronizar; si veníamos de otra sección, se vuelve a ella.
+  if (!(await page.isVisible('#dlg-ajustes [data-exportar]'))) await page.click('#dlg-ajustes [data-aj-sec="sync"]');
 }
 const cerrarAjustes = (page) => page.click('#dlg-ajustes > .dlg-head [data-close]');
 
@@ -175,6 +176,7 @@ async function aplicar(page) {
   e = await estado(mov);
   ok(e.state === 'ok' && e.lastImportFrom === 'PC', 'Móvil 🟢, con la última importación «de PC»');
   ok((await mov.locator('#dlg-ajustes .copia-row').count()) === 1 && (await mov.textContent('#dlg-ajustes .copia-row')).includes('Antes de importar'), 'Copia de seguridad automática antes de importar');
+  ok((await mov.getAttribute('#aj-tab-sync', 'aria-selected')) === 'true', 'La píldora abre Ajustes en Sincronizar');
   await cerrarAjustes(mov);
   await mov.click('.tabs a[data-tab=interacciones]');
   if ((await mov.getAttribute('#zona', 'data-modo')) === 'hotel') {
@@ -271,8 +273,10 @@ async function aplicar(page) {
 
   // ── 4. Copias de seguridad: restaurar ───────────────────────────────────
   await abrirAjustes(pc);
-  await pc.waitForFunction(() => document.querySelectorAll('#dlg-ajustes .copia-row').length >= 2);
   await shot(pc, 'escritorio-ajustes-sincronizacion');
+  await pc.click('#dlg-ajustes [data-aj-sec="info"]');
+  await pc.waitForFunction(() => document.querySelectorAll('#dlg-ajustes .copia-row').length >= 2);
+  ok(await pc.isVisible('#dlg-ajustes .copia-row'), 'Las copias de seguridad están en «Información de la aplicación»');
   await pc.click('#dlg-ajustes .copia-row [data-copia-restaurar]');
   await pc.click('#dlg-confirmar [data-si]');
   await pc.waitForFunction(async () => (await import('./js/core/store.js')).get('per_marta')?.data.contexto === 'Quiere formación en idiomas');

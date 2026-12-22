@@ -6,11 +6,11 @@
 // asignación actual y abre otra, así nunca se pierde por dónde ha pasado.
 
 import { get, save, subscribe } from '../core/store.js';
-import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abiertasEn, hotelesDe, interaccionesDe, tareasDeResponsable, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn } from '../core/consultas.js';
-import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION } from '../core/schema.js';
+import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abiertasEn, hotelesDe, interaccionesDe, tareasDeResponsable, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn, tituloInteraccion } from '../core/consultas.js';
+import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, tipoInteraccion } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural } from '../ui.js';
-import { avatar, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace } from './comun.js';
+import { avatar, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace, fmtPuesto } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 import { botonBorrar, borrarPersona } from './borrar.js';
 
@@ -147,7 +147,7 @@ function filaDireccion(p, hotelId) {
 
 function filaAntes({ persona: p, asg }) {
   const ahora = hotelesDe(p.id).map((h) => get(h)?.data.nombre).filter(Boolean);
-  const linea = [asg.data.puesto, `hasta ${fmtFecha(asg.data.hasta)}`, ahora.length ? `ahora en ${ahora.join(', ')}` : 'ya no está en ningún hotel'];
+  const linea = [fmtPuesto(asg.data.puesto), `hasta ${fmtFecha(asg.data.hasta)}`, ahora.length ? `ahora en ${ahora.join(', ')}` : 'ya no está en ningún hotel'];
   return `<button class="per-row" data-per="${esc(p.id)}">
     ${avatar(p.data.nombre)}
     <span class="per-main"><span class="nm">${esc(p.data.nombre)}</span><span class="m">${esc(linea.filter(Boolean).join(' · '))}</span></span>
@@ -346,7 +346,7 @@ function pintarFichaViva(el, id) {
               .map(
                 (a) => `<div class="puesto">
                   <strong>${esc(get(a.data.hotelId)?.data.nombre || 'Hotel eliminado')}</strong>
-                  <span>${esc([a.data.puesto, a.data.departamento].filter(Boolean).join(' · ') || 'Sin puesto')}</span>
+                  <span>${esc([fmtPuesto(a.data.puesto), fmtPuesto(a.data.departamento)].filter(Boolean).join(' · ') || 'Sin puesto')}</span>
                   <span class="m">${esc(periodo(a))}</span>
                   <span class="row-btns">
                     <button class="btn ghost sm" data-cambiar="${esc(a.id)}">${icon('swap', 16)}${varios ? 'Cambiar' : 'Cambiar de hotel o puesto'}</button>
@@ -364,7 +364,7 @@ function pintarFichaViva(el, id) {
       ${
         historial.length
           ? `<div class="historial"><h4>Antes</h4>${historial
-              .map((a) => `<div class="hist-row"><span>${esc(get(a.data.hotelId)?.data.nombre || 'Hotel eliminado')} · ${esc([a.data.puesto, a.data.departamento].filter(Boolean).join(' · ') || 'Sin puesto')}</span><span class="m">${esc(periodo(a))}</span></div>`)
+              .map((a) => `<div class="hist-row"><span>${esc(get(a.data.hotelId)?.data.nombre || 'Hotel eliminado')} · ${esc([fmtPuesto(a.data.puesto), fmtPuesto(a.data.departamento)].filter(Boolean).join(' · ') || 'Sin puesto')}</span><span class="m">${esc(periodo(a))}</span></div>`)
               .join('')}</div>`
           : ''
       }
@@ -376,7 +376,7 @@ function pintarFichaViva(el, id) {
         ints.length
           ? ints
               .slice(0, 8)
-              .map((i) => `<button class="mini-int" data-int="${esc(i.id)}"><span>${esc(fmtFecha(i.data.fecha))} · ${esc(i.data.tipo || '')}</span><strong>${esc(i.data.titulo || get(i.data.hotelId)?.data.nombre || '')}</strong></button>`)
+              .map((i) => `<button class="mini-int" data-int="${esc(i.id)}"><span>${esc(fmtFecha(i.data.fecha))} · ${esc(tipoInteraccion(i.data.tipo))}</span><strong>${esc(tituloInteraccion(i))}</strong></button>`)
               .join('')
           : '<p class="hint">Todavía sin interacciones.</p>'
       }

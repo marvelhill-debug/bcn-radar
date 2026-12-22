@@ -226,8 +226,11 @@ const legible = (page) =>
   await page.click('#dlg-per [data-close]');
   await page.click('.per-row.destacada [data-int-con]');
   await page.waitForSelector('#dlg-nueva-int[open]');
-  const marcadas = await page.$$eval('#dlg-nueva-int .pick-row input:checked', (xs) => xs.map((x) => x.value));
+  const marcadas = await page.$$eval('#ni-chips [data-ni-quitar]', (xs) => xs.map((x) => x.dataset.niQuitar));
   ok(marcadas.join('|') === 'per_p1', '«Interacción» de la dirección abre una nueva con Marta ya marcada');
+  ok(!(await page.isVisible('#ni-buscador')) && (await page.isVisible('[data-ni-otra]')), 'Con Marta puesta, la lista queda plegada tras «Añadir a alguien más»');
+  await page.waitForFunction(() => document.activeElement?.id === 'ni-nota');
+  ok(true, 'Y el cursor, en la nota');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#dlg-nueva-int', { state: 'detached' });
 
