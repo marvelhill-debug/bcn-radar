@@ -229,6 +229,7 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   await page.click('#ni-personas input[value="per_nil"]');
   await page.waitForSelector('#ni-termo:not([hidden])');
   ok(true, 'Con una persona: sale');
+  ok(await q(page, () => !!(document.querySelector('#dlg-nueva-int #ni-termo').compareDocumentPosition(document.querySelector('#dlg-nueva-int .ni-quien')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'Encima de «Con quién» (sin tener que bajar por la lista)');
   const labels = await page.$$eval('#ni-termo label', (xs) => xs.map((x) => x.innerText.trim()));
   ok(labels.join('|') === 'Bien|Regular|Me preocupa', `Tres opciones, sin ninguna marcada (${labels.join(', ')})`);
   ok((await page.locator('#ni-termo input:checked').count()) === 0, 'Nada marcado de entrada');
@@ -279,6 +280,7 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   await page.click('#view [data-int-edit]');
   await page.waitForSelector('#dlg-editar-int[open]');
   ok((await page.isVisible('#dlg-editar-int #ni-termo')) && (await page.isChecked('#dlg-editar-int #ni-termo input[value="regular"]')), 'Al editar, sale con lo marcado');
+  ok(await q(page, () => !!(document.querySelector('#dlg-editar-int #ni-termo').compareDocumentPosition(document.querySelector('#dlg-editar-int .ni-quien')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'Al editar, también encima de «Con quién»');
   await page.click('#dlg-editar-int #ni-termo label.t-preocupa');
   await hasta(page, async (id) => (await import('./js/core/store.js')).get(id).data.termometro === 'preocupa', nueva.id);
   ok(true, 'Y se cambia (se guarda solo)');

@@ -813,8 +813,8 @@ export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = nu
       </div>
       <div class="ni-mas" id="ni-mas" hidden>${camposCuando(v)}</div>
       ${camposTipo(v.tipo)}
-      ${camposPersonas()}
       ${camposTermometro()}
+      ${camposPersonas()}
       <div class="field">
         <label for="ni-nota">Nota <span class="opt">(opcional)</span></label>
         <textarea id="ni-nota" class="input area ni-nota" rows="3" placeholder="Lo que habéis hablado…"></textarea>
@@ -919,8 +919,8 @@ function openEditarInteraccion(id) {
         <label for="ni-titulo">Asunto <span class="opt">(opcional)</span></label>
         <input id="ni-titulo" class="input" value="${esc(i.data.titulo || '')}" placeholder="${esc(tituloInteraccion({ data: { ...i.data, titulo: '' } }))}" autocomplete="off">
       </div>
-      ${camposPersonas()}
       ${camposTermometro(i.data.termometro)}
+      ${camposPersonas()}
       <p class="error" id="ni-err" role="alert"></p>
       <span class="saved" id="ni-st" aria-live="polite"></span>
     </div>`,
