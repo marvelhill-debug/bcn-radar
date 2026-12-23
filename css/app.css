@@ -1217,6 +1217,11 @@ a.btn { text-decoration: none; }
 .rep-tabla thead th { color: var(--muted); font-size: calc(12px * var(--letra)); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
 .rep-tabla tbody th { font-weight: 600; white-space: normal; }
 .rep-tabla.num td, .rep-tabla.num thead th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 599.98px) {
+  .rep-tabla { font-size: calc(13px * var(--letra)); }
+  .rep-tabla th, .rep-tabla td { padding: 6px 4px; }
+  .rep-tabla thead th { white-space: normal; font-size: calc(11px * var(--letra)); vertical-align: bottom; }
+}
 .rep-tabla td.bien { color: var(--olive-text); font-weight: 600; }
 .rep-tabla td.mal { color: var(--accent-text); font-weight: 600; }
 .rep-pie { padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: calc(12px * var(--letra)); }

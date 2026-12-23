@@ -522,6 +522,13 @@ const cifra = (page, l) =>
   ok(sh.title.startsWith('Actividad semanal · Semana del') && sh.text.startsWith('ACTIVIDAD SEMANAL'), 'Compartir manda el reporte en texto (a WhatsApp, correo…)');
   const sinDesborde = await q(mp, () => document.querySelector('#dlg-reportes .dlg-body').scrollWidth <= document.querySelector('#dlg-reportes .dlg-body').clientWidth + 1);
   ok(sinDesborde, 'Nada se sale de lado en el móvil');
+  await tipo(mp, 'hotel');
+  await mp.click('[data-rep-mover="-1"]');
+  await mp.click('[data-rep-mover="-1"]');
+  await hasta(mp, () => document.querySelector('#rep-doc [data-sec="indicadores"] table'));
+  const tablaM = await q(mp, () => [...document.querySelectorAll('#rep-doc .rep-tabla-w')].map((x) => x.scrollWidth - x.clientWidth));
+  ok(tablaM.length && tablaM.every((d) => d <= 1), `La tabla de indicadores (cinco columnas) cabe sin desplazarse de lado (${tablaM})`);
+  await tipo(mp, 'semanal');
   await mp.click('#dlg-reportes .dlg-head [data-close]');
 
   // Atajo del icono
