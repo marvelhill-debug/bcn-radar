@@ -2,14 +2,14 @@
 //  · Sincronizar: exportar e importar entre dispositivos y los conflictos. Es la que se abre por defecto.
 //  · Cargas masivas: plantillas de Excel y subir archivos.
 //  · General: tu nombre, el del dispositivo y marcas.
-//  · Apariencia: el tema (automático, claro u oscuro).
+//  · Apariencia: tema, tamaño de letra, densidad, fotos de los hoteles, color y animaciones (de este dispositivo).
 //  · Datos: copias de seguridad, almacenamiento, «Empezar de cero» y la versión.
 // No es una pestaña de la app: se abre con la ruedecita, con el indicador de sincronización o con tu inicial.
 
 import { getMeta, setMeta, subscribe, storageInfo, requestPersistence } from '../core/store.js';
 import { esc, icon, fmtBytes, dialog, bindAutosave, vivo, toast } from '../ui.js';
 import { empezarDeCero } from '../core/sync.js';
-import { getThemePref, setThemePref } from '../theme.js';
+import { getThemePref, setThemePref, APARIENCIA, getApariencia, setApariencia, resetApariencia } from '../theme.js';
 import { APP_VERSION, APP_PHASE } from '../core/version.js';
 import { pintarSync, pintarCopias, clicSync } from './sincronizar.js';
 import { pintarMarcas, engancharMarcas } from './marcas.js';
@@ -31,7 +31,6 @@ export function openAjustes({ seccion = 'sync' } = {}) {
   const panel = (k) => `class="aj-sec" role="tabpanel" id="aj-sec-${k}" aria-labelledby="aj-tab-${k}" ${k === seccion ? '' : 'hidden'}`;
   const author = getMeta('author') || '';
   const device = getMeta('device');
-  const theme = getThemePref();
 
   const d = dialog(
     'dlg-ajustes',
@@ -79,22 +78,7 @@ export function openAjustes({ seccion = 'sync' } = {}) {
      </div>
 
      <div ${panel('apariencia')}>
-      <section class="block">
-        <h3 id="aj-tema">Tema</h3>
-        <div class="seg" role="radiogroup" aria-labelledby="aj-tema">
-          ${[
-            ['auto', 'Automático'],
-            ['light', 'Claro'],
-            ['dark', 'Oscuro'],
-          ]
-            .map(
-              ([v, l]) =>
-                `<label><input type="radio" name="tema" value="${v}" ${theme === v ? 'checked' : ''}><span>${l}</span></label>`,
-            )
-            .join('')}
-        </div>
-        <small class="hint">Automático sigue al teléfono o al ordenador: claro de día y oscuro de noche, si lo tienes así.</small>
-      </section>
+      <section class="block aj-apariencia" id="aj-apariencia"></section>
      </div>
 
      <div ${panel('info')}>
@@ -124,9 +108,21 @@ export function openAjustes({ seccion = 'sync' } = {}) {
   bindAutosave(d.querySelector('#aj-disp'), d.querySelector('#aj-disp-st'), (v) =>
     setMeta('device', { ...getMeta('device'), name: v || 'Sin nombre' }),
   );
-  d.querySelectorAll('input[name="tema"]').forEach((r) =>
-    r.addEventListener('change', () => setThemePref(r.value)),
-  );
+  const apEl = d.querySelector('#aj-apariencia');
+  pintarApariencia(apEl);
+  apEl.addEventListener('change', (e) => {
+    const k = e.target.dataset.ap;
+    if (!k) return;
+    if (k === 'tema') setThemePref(e.target.value);
+    else setApariencia(k, e.target.value);
+  });
+  apEl.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-ap-reset]')) return;
+    resetApariencia();
+    pintarApariencia(apEl);
+    apEl.querySelector('input[data-ap]:checked')?.focus();
+    toast('Apariencia de serie');
+  });
   renderStorage(d.querySelector('#aj-storage'));
 
   // Sincronización y copias, siempre al día mientras el panel está abierto.
@@ -168,6 +164,39 @@ export function openAjustes({ seccion = 'sync' } = {}) {
     verSeccion(d, k);
     d.querySelector(`[data-aj-sec="${k}"]`).focus();
   });
+}
+
+// ── Apariencia ──────────────────────────────────────────────────────────────
+// Cada ajuste, una fila de opciones; se aplica al momento en toda la app (también detrás del panel).
+
+const OPCIONES_AP = [
+  ['tema', 'Tema', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']], 'Automático sigue al teléfono o al ordenador: claro de día y oscuro de noche, si lo tienes así.'],
+  ['letra', 'Tamaño de letra', APARIENCIA.letra, ''],
+  ['densidad', 'Densidad', APARIENCIA.densidad, 'Cómoda: las listas con más aire entre filas.'],
+  ['fotos', 'Fotos de los hoteles', APARIENCIA.fotos, 'En el selector de hotel y en la lista de hoteles.'],
+  ['color', 'Color', APARIENCIA.color, 'El de la barra de arriba, los botones principales y lo marcado.'],
+  ['animaciones', 'Animaciones', APARIENCIA.animaciones, 'Sin animaciones, las pantallas cambian de golpe (también al deslizar entre pestañas).'],
+];
+
+function pintarApariencia(el) {
+  const actual = { tema: getThemePref(), ...getApariencia() };
+  el.innerHTML = `
+    ${OPCIONES_AP.map(
+      ([k, titulo, ops, ayuda]) => `<div class="aj-op">
+        <span class="lbl" id="aj-ap-${k}">${titulo}</span>
+        <div class="seg${k === 'color' ? ' seg-color' : ''}" role="radiogroup" aria-labelledby="aj-ap-${k}">
+          ${ops
+            .map(
+              ([v, l]) =>
+                `<label><input type="radio" name="ap-${k}" value="${v}" data-ap="${k}" ${actual[k] === v ? 'checked' : ''}><span>${k === 'color' ? `<i class="muestra c-${v}" aria-hidden="true"></i>` : ''}${l}</span></label>`,
+            )
+            .join('')}
+        </div>
+        ${ayuda ? `<small class="hint">${ayuda}</small>` : ''}
+      </div>`,
+    ).join('')}
+    <p class="hint">Es de este dispositivo: no viaja al sincronizar (en el móvil puedes querer la letra más grande que en el PC).</p>
+    <button type="button" class="link-btn" data-ap-reset>${icon('refresh', 16)}Volver a lo de serie</button>`;
 }
 
 function verSeccion(d, k) {

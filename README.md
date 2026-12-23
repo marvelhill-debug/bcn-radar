@@ -156,8 +156,22 @@ La **ruedecita** de arriba abre **Ajustes**, con cinco secciones (en el móvil, 
 | **Sincronizar** (la de serie) | Exportar, importar, conflictos | El indicador 🟢🟠🔴 de arriba |
 | **Cargas masivas** | Plantillas y subir Excel, últimas cargas | «Cargarlos desde Excel» |
 | **General** | Tu nombre, este dispositivo y marcas | Tu inicial, arriba |
-| **Apariencia** | Tema: automático, claro u oscuro | |
+| **Apariencia** | Tema, tamaño de letra, densidad, fotos de los hoteles, color y animaciones | |
 | **Datos** | Copias de seguridad, almacenamiento, empezar de cero y versión | |
+
+### Apariencia
+
+Todo se aplica al momento y es **de este dispositivo** (no viaja al sincronizar: en el móvil puedes querer la letra
+más grande que en el PC). **Volver a lo de serie** lo deja todo como venía.
+
+| Ajuste | Opciones (la primera, de serie) | Qué cambia |
+|---|---|---|
+| **Tema** | Automático · Claro · Oscuro | Automático sigue al teléfono o al ordenador |
+| **Tamaño de letra** | Normal · Grande · Muy grande | Todo el texto, un 12 % o un 25 % más grande (la barra de arriba se queda igual, para que quepa) |
+| **Densidad** | Compacta · Cómoda | Más aire en las listas (personas, interacciones, tareas, hoteles) |
+| **Fotos de los hoteles** | Con foto · Solo el nombre | Sin fotos en el selector de hotel ni en la lista de hoteles |
+| **Color** | Teja · Oliva · Azul · Granate | La barra de arriba, los botones principales y lo marcado. Contraste comprobado en claro y oscuro |
+| **Animaciones** | Sí · No | Sin animaciones, las pantallas cambian de golpe (también al deslizar entre pestañas) |
 
 ## Personas en varios hoteles (cluster)
 
@@ -396,6 +410,7 @@ node tests/borrar.test.js
 node tests/cluster.test.js
 node tests/visita.test.js
 node tests/ficha.test.js
+node tests/apariencia.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -440,6 +455,10 @@ solos al repintar, el lápiz, alguien sin interacciones y alguien sin hotel), la
 (atajos de fecha, varias, plegar, ✕, Intro, la vacía que no se guarda y el aviso con «Ver») y, en el móvil,
 deslizar entre pestañas (siguiente, anterior, los extremos, el arrastre vertical, el corto y lento, el borde de la
 pantalla, el golpe rápido y con una ficha abierta).
+La de apariencia cambia cada ajuste y mide su efecto (tamaño del texto, aire de las filas, fotos, colores de la
+barra y lo marcado, animaciones), comprueba que se guarda solo en el dispositivo y se aplica antes de que arranque
+la app (sin parpadeo), que un valor raro o roto no rompe nada, «Volver a lo de serie», el contraste de los cuatro
+colores en claro y oscuro, y el móvil con la letra muy grande sin desbordar.
 
 ## Plan
 
@@ -456,6 +475,7 @@ pantalla, el golpe rápido y con una ficha abierta).
 | **3.2 · Varios hoteles por persona** ✅ | Cluster managers y departamentos en dos hoteles: ficha, listas, dirección de cluster, borrar y Excel |
 | **3.3 · Visitas e interacción rápida** ✅ | Registrar la visita (aviso al llegar y botón), una sola pantalla para la interacción, cuatro tipos, puesto en la lista, Ajustes por secciones |
 | **3.4 · Ficha de persona y tareas al momento** ✅ | Ficha nueva (perfil, estado del contacto, para recordar, línea de tiempo), tareas en la pantalla de nueva interacción y sin responsable, deslizar entre pestañas, Apariencia y Datos en Ajustes |
+| **3.5 · Apariencia** ✅ | Tamaño de letra, densidad, fotos de los hoteles, color de acento y animaciones, por dispositivo |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

@@ -13,11 +13,17 @@
 <link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 <script>
-  // Tema antes del primer pintado, para evitar el parpadeo claro/oscuro.
+  // Apariencia antes del primer pintado (tema, letra, densidad, fotos, color y animaciones), sin parpadeo.
+  // Lo mismo que hace js/theme.js, que lo vuelve a aplicar (y lo valida) al arrancar.
   (function () {
     try {
+      var r = document.documentElement;
       var t = localStorage.getItem('bcn-theme');
-      if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      if (t === 'light' || t === 'dark') r.dataset.theme = t;
+      var ap = JSON.parse(localStorage.getItem('bcn-apariencia') || '{}') || {};
+      ['letra', 'densidad', 'fotos', 'color', 'animaciones'].forEach(function (k) {
+        if (typeof ap[k] === 'string' && /^[a-z-]{1,12}$/.test(ap[k])) r.dataset[k] = ap[k];
+      });
     } catch (e) {}
   })();
 </script>

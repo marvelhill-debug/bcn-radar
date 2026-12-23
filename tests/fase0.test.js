@@ -126,9 +126,9 @@ function watchErrors(page, bag) {
   ok((await page.textContent('#aj-title')) === 'Ajustes' && (await page.isVisible('#aj-sync')) && (await page.getAttribute('#aj-tab-sync', 'aria-selected')) === 'true', 'La ruedecita abre Ajustes en Sincronizar');
   ok((await page.$$eval('#dlg-ajustes .aj-tab', (xs) => xs.map((x) => x.textContent))).join('|') === 'Sincronizar|Cargas masivas|General|Apariencia|Datos', 'Cinco secciones: Sincronizar, Cargas masivas, General, Apariencia y Datos');
   await page.click('#dlg-ajustes [data-aj-sec="apariencia"]');
-  ok((await page.isVisible('#dlg-ajustes input[name=tema][value=auto]')) && !(await page.isVisible('#aj-marcas')), 'Apariencia, aparte: el tema (automático, claro u oscuro)');
+  ok((await page.isVisible('#dlg-ajustes input[name=ap-tema][value=auto]')) && !(await page.isVisible('#aj-marcas')), 'Apariencia, aparte: el tema (automático, claro u oscuro)');
   await page.click('#dlg-ajustes [data-aj-sec="general"]');
-  ok((await page.isVisible('#aj-marcas')) && !(await page.isVisible('#dlg-ajustes input[name=tema][value=auto]')), 'General ya no lleva el tema');
+  ok((await page.isVisible('#aj-marcas')) && !(await page.isVisible('#dlg-ajustes input[name=ap-tema][value=auto]')), 'General ya no lleva el tema');
   await page.click('#dlg-ajustes [data-aj-sec="info"]');
   ok((await page.isVisible('#aj-storage')) && !(await page.isVisible('#aj-sync')) && (await page.isVisible('#dlg-ajustes .foot')), 'Cada sección enseña solo lo suyo (la versión, en Datos)');
   await page.click('#dlg-ajustes .dlg-head [data-close]');

@@ -14,6 +14,7 @@ import { hotelActual, elegirHotel } from '../contexto.js';
 import { esc, icon, dialog, plural } from '../ui.js';
 import { grafico, pintarGraficos } from './grafico.js';
 import { openAjustes } from './ajustes.js';
+import { menosMovimiento } from '../theme.js';
 
 const EXPLICA = {
   suma: 'En el acumulado se suman los meses.',
@@ -233,7 +234,7 @@ function irAlIndicador(el, code) {
   const card = el.querySelector(`.ind-card[data-ind="${CSS.escape(code)}"]`);
   if (!card) return;
   card.classList.remove('destello');
-  card.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  card.scrollIntoView({ block: 'start', behavior: menosMovimiento() ? 'auto' : 'smooth' });
   requestAnimationFrame(() => card.classList.add('destello'));
 }
 

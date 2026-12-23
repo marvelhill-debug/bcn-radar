@@ -4,12 +4,15 @@
 // en algo que se desplaza de lado o en lo marcado con data-no-deslizar (el gráfico), ni con un diálogo abierto.
 // Si el dedo va más de arriba abajo que de lado, es desplazar la página y se deja en paz.
 
+import { menosMovimiento } from './theme.js';
+
 const BORDE = 24; // px desde el borde de la pantalla reservados al gesto del sistema
 const MINIMO = 64; // px de recorrido lateral para cambiar de pestaña
 const RAPIDO = 0.45; // px/ms: un golpe rápido cuenta aunque sea más corto
 const CAMPOS = 'input, textarea, select, [contenteditable], [data-no-deslizar]';
 
-const reducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Sin animaciones (por el ajuste de la app o del sistema), el gesto cambia de pestaña igual, pero sin moverse.
+const reducido = menosMovimiento;
 
 function seDesplazaDeLado(el, hasta) {
   for (let n = el; n && n !== hasta; n = n.parentElement) {
