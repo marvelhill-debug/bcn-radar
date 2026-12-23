@@ -11,7 +11,7 @@ import { esc, icon, fmtBytes, dialog, bindAutosave, vivo, toast, fmtFecha, plura
 import { fechasDeCarga } from '../core/consultas.js';
 import { empezarDeCero } from '../core/sync.js';
 import { getThemePref, setThemePref, APARIENCIA, getApariencia, setApariencia, resetApariencia } from '../theme.js';
-import { APP_VERSION, APP_PHASE, VERSION_CORTA } from '../core/version.js';
+import { APP_VERSION, APP_PHASE, VERSION_MAYOR } from '../core/version.js';
 import { VERSIONES, DIAS } from '../core/historia.js';
 import { anioPorDefecto } from '../core/anio.js';
 import { openEstreno, openAnio, openHistoria, darPorVisto } from './estreno.js';
@@ -110,8 +110,8 @@ export function openAjustes({ seccion = 'sync' } = {}) {
       <section class="block aj-acerca">
         <h3>Acerca de BCN Radar</h3>
         <div class="sello-fila">
-          <span class="sello" aria-hidden="true"><b>${esc(VERSION_CORTA)}</b></span>
-          <p class="foot"><button type="button" class="aj-version" data-aj-version>BCN Radar ${esc(APP_VERSION)}</button><small>${esc(APP_PHASE)} · ${VERSIONES} versiones en ${DIAS} días</small></p>
+          <span class="sello" aria-hidden="true"><b>${esc(VERSION_MAYOR)}</b></span>
+          <p class="foot"><button type="button" class="aj-version" data-aj-version>BCN Radar ${esc(APP_VERSION)}</button><small>${esc(APP_PHASE)} · de la 0.1 a la 1.0, ${VERSIONES} versiones en ${DIAS} días</small></p>
         </div>
         <div class="row-btns">
           <button class="btn ghost sm" type="button" data-aj-historia>${icon('list', 18)}Cómo hemos llegado aquí</button>

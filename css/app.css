@@ -1121,7 +1121,72 @@ form.dlg-body .ni-pie .btn.primary { width: 100%; }
 .cat-row .input { background: var(--surface); }
 .cat-row .input.area { min-height: 0; padding: 6px 10px; font-size: calc(14px * var(--letra)); line-height: 1.4; resize: none; overflow: hidden; }
 .cat-row:has([data-cat-visible]:not(:checked)) :is(.cat-campos, .cat-def) { opacity: .5; }
-.aviso-bcn { margin: -4px 0 12px; }
+/* Falta el total BCN del mes: un aviso con su botón */
+.aviso-bcn { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--mustard) 16%, var(--surface)); }
+.aviso-bcn > svg { flex: none; color: var(--mustard); }
+.aviso-bcn p { flex: 1; margin: 0; font-size: calc(13.5px * var(--letra)); line-height: 1.4; }
+.aviso-bcn .btn { flex: none; }
+
+/* Tarjeta de «Todos»: el total en grande, su evolución y cada hotel en una barra */
+.ih { gap: 10px; }
+.ih-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 't e' 'c c'; align-items: end; gap: 6px 16px; }
+.ih-total { grid-area: t; display: grid; }
+.ih-total .lbl { font-size: calc(12px * var(--letra)); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.ih-total strong { font-family: var(--font-head); font-size: calc(32px * var(--letra)); font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ih-total strong.sin { font-size: calc(17px * var(--letra)); font-weight: 500; line-height: 1.6; color: var(--muted); }
+.ih-chips { grid-area: c; display: flex; flex-wrap: wrap; gap: 6px; }
+.ih-hero:not(:has(.ie)) .ih-chips { grid-area: e; padding-bottom: 4px; } /* sin evolución: los chips, al lado del total */
+.ih-chip-w > .dl, .ih-chip { padding: 3px 9px; border-radius: 999px; background: var(--bg); }
+.ih-chip.bien { background: color-mix(in srgb, var(--st-ok) 16%, var(--surface)); }
+.ih-chip.mal { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.ih-chip.nada { color: var(--muted); }
+/* La evolución: línea con bolitas, compacta, al lado del total */
+.ie { grid-area: e; display: grid; gap: 3px; justify-self: end; width: min(100%, 220px); }
+.ie-l { position: relative; height: 40px; margin: 0 5px; }
+.ie-l svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ie-l polyline { fill: none; stroke: var(--serie); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.ie-l .ie-obj { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .6; vector-effect: non-scaling-stroke; }
+.ie-l i { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--serie); box-shadow: 0 0 0 2px var(--surface); }
+.ie-l i.cumple { background: var(--st-ok); }
+.ie-l i.no-cumple { background: var(--accent); }
+.ie-l i.ult { width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; }
+.ie-m { display: flex; justify-content: space-between; font-size: calc(12px * var(--letra)); line-height: 1.2; color: var(--muted); }
+.ih-hoteles { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ih-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ih-cab h3 { font-size: calc(12px * var(--letra)); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.ih-cumplen { font-size: calc(13px * var(--letra)); font-weight: 600; color: var(--muted); }
+.ih-cumplen.todos { color: var(--bien-txt); }
+.ih-cumplen.ninguno { color: var(--mal-txt); }
+/* Cada hotel en una línea; las columnas de todas las líneas, alineadas */
+.ih-filas { display: grid; grid-template-columns: minmax(0, 38%) minmax(48px, 1fr) max-content max-content; column-gap: 10px; margin: 0 -6px; }
+.ih-fila {
+  display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center;
+  min-height: 28px; padding: 2px 6px; border: 0; border-radius: 8px; background: none; color: var(--ink); text-align: left; font: inherit; cursor: pointer;
+}
+@supports not (grid-template-columns: subgrid) { .ih-fila { grid-template-columns: minmax(0, 38%) minmax(48px, 1fr) 4.5em 5em; column-gap: 10px; } }
+.ih-fila:hover { background: var(--bg); }
+.ih-n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: calc(14px * var(--letra)); line-height: 1.25; } /* los nombres largos, en dos líneas: no se confunden */
+.ih-v { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; font-weight: 600; font-variant-numeric: tabular-nums; font-size: calc(14px * var(--letra)); }
+.ih-fila.cumple .ih-v svg { color: var(--bien-txt); }
+.ih-fila.no-cumple .ih-v svg { color: var(--mal-txt); }
+.ih-fila > .dl { justify-content: flex-end; }
+.ih-pista { position: relative; height: 8px; border-radius: 4px; background: var(--bg); }
+.ih-bar { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--serie); }
+.ih-fila.cumple .ih-bar { background: var(--st-ok); }
+.ih-fila.no-cumple .ih-bar { background: var(--accent); }
+.ih-m { position: absolute; top: -4px; bottom: -4px; width: 0; margin-left: -1px; }
+.ih-m.obj { border-left: 2px dashed var(--ink); }
+.ih-m.bcn { border-left: 2px solid var(--serie-ctx); }
+.ih-ley { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: calc(13px * var(--letra)); color: var(--muted); }
+.ih-ley span { display: inline-flex; align-items: center; gap: 6px; }
+.ih-ley .ih-m { position: static; display: inline-block; height: 12px; margin: 0; }
+.ih-sin { margin: 0; font-size: calc(13px * var(--letra)); color: var(--muted); }
+
+/* Lo que no tiene datos en el mes: una línea al final, no una tarjeta llena de guiones */
+.ind-vacios { display: grid; gap: 8px; margin-top: 12px; padding: 10px 2px; }
+.ind-vacios h2 { font-size: calc(13px * var(--letra)); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.ind-vacios p { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.ind-vacios .chip { background: var(--surface); color: var(--muted); }
 
 /* Cabecera de la barrita en el móvil: título y «Ver detalle» arriba; estado y mes/acumulado debajo */
 @media (max-width: 599.98px) {

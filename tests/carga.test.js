@@ -316,7 +316,7 @@ async function sinDesborde(page) {
   await ir(page, '#indicadores');
   await page.waitForSelector('#view .ind-card');
   ok((await page.locator('#view .ind-card[data-ind="horas_formacion"]').count()) === 1, 'La pestaña Indicadores enseña el indicador propio');
-  ok((await page.locator('#view .ind-card[data-ind="coste_social"] .ind-tabla tbody').innerText()).includes('412 k€'), 'Coste social de Beta: 412 k€');
+  ok((await page.locator('#view .ind-card[data-ind="coste_social"] .ih-filas').innerText()).includes('412 k€'), 'Coste social de Beta: 412 k€');
   await shot(page, 'carga-4-indicadores');
 
   // ── Columnas de la 0.14: género, «Para recordar», «¿Cómo lo ves?» y visitas ─

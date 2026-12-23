@@ -77,7 +77,10 @@ const vista = (page, v) => page.evaluate(async (v) => (await import('./js/core/i
 const texto = (page, sel) => page.locator(sel).first().innerText();
 const card = (code) => `#view .ind-card[data-ind="${code}"]`;
 const tesela = (code) => `.ind-barra .kpi-t[data-ind-ir="${code}"]`;
-const fila = (code, hotel) => `${card(code)} tbody tr:has(button:text-is("${hotel}"))`;
+const IDS = { 'Hotel Alfa': 'hot_11', 'Hotel Beta': 'hot_22' };
+const fila = (code, hotel) => `${card(code)} .ih-fila[data-hotel="${IDS[hotel]}"]`;
+const leer = (page, sel) => page.locator(sel).first().getAttribute('aria-label');
+const tc = (page, sel) => page.locator(sel).first().textContent();
 const limpio = (t) => t.replace(/\s+/g, ' ').trim();
 
 /** Espera a que `fn` (asíncrona, en la página) devuelva algo cierto. waitForFunction no espera a las promesas. */
@@ -114,61 +117,57 @@ async function hasta(page, fn) {
   await sembrar(page);
   await page.waitForSelector(card('rot_voluntaria'));
 
-  // ── «Todos»: total BCN, objetivo y tabla de hoteles ──────────────────────
-  ok((await page.locator('#view .ind-card').count()) === 10, 'Visibles: 10 tarjetas');
+  // ── «Todos»: total BCN, objetivo, evolución en barritas y cada hotel en una barra ──────
+  ok((await page.locator('#view .ind-card').count()) === 6, 'Visibles: 6 tarjetas (las que tienen datos en el mes)');
+  const vacios = await page.locator('#view .ind-vacios .chip').allInnerTexts();
+  ok(vacios.length === 4 && vacios.includes('Rotación involuntaria') && limpio(await tc(page, '#view .ind-vacios h2')) === 'Sin datos en nov 2026', `Las otras 4, sin datos, en una línea al final: ${vacios.join(', ')}`);
   ok((await texto(page, '#view .ind-filtros')).includes('Cierre de mes'), 'Noviembre: cierre de mes');
-  const rot = limpio(await texto(page, `${card('rot_voluntaria')} .ind-kpis`));
-  ok(rot.includes('Total BCN 1,4 %') && rot.includes('+0,1 pp vs oct'), `Total BCN cargado (no la media) y su variación: «${rot}»`);
-  ok(rot.includes('Objetivo 1,5 %') && rot.includes('−0,1 pp el total'), 'Objetivo y el total frente a él');
-  ok((await page.locator(`${card('rot_voluntaria')} .ind-kpis .kpi:first-child .dl.mal`).count()) === 1, 'Rotación que sube: en rojo');
-  const alfa = limpio(await texto(page, fila('rot_voluntaria', 'Hotel Alfa')));
-  ok(alfa.includes('1,5 %') && alfa.includes('+0,3 pp') && alfa.includes('±0,0 pp'), `Fila de Alfa: valor, vs oct y vs objetivo «${alfa}»`);
-  ok((await page.locator(`${fila('rot_voluntaria', 'Hotel Alfa')} td:nth-child(3) .dl.mal`).count()) === 1, 'Alfa sube la rotación: en rojo');
-  ok((await page.locator(`${fila('rot_voluntaria', 'Hotel Alfa')} td:nth-child(4) .dl.bien`).count()) === 1, 'Alfa justo en el objetivo: cumple');
-  ok((await page.locator(`${fila('rot_voluntaria', 'Hotel Beta')} td:nth-child(4) .dl.mal`).count()) === 1, 'Beta por encima del objetivo: no cumple');
-  const orden = await page.locator(`${card('rot_voluntaria')} .ind-tabla tbody th`).allInnerTexts();
+  const rot = limpio(await tc(page, `${card('rot_voluntaria')} .ih-hero`));
+  ok(rot.startsWith('Total BCN 1,4 %') && rot.includes('+0,1 ppvs oct'), `Total BCN cargado (no la media) y su variación: «${rot}»`);
+  ok(rot.includes('Objetivo 1,5 %') && rot.includes('el total lo cumple; −0,1 pp') && (await page.locator(`${card('rot_voluntaria')} .ih-chip.bien`).count()) === 1, 'Objetivo, y el total lo cumple');
+  ok((await page.locator(`${card('rot_voluntaria')} .ih-chip-w .dl.mal`).count()) === 1, 'Rotación que sube: en rojo');
+  const evo = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} .ie-l i`)].map((e) => `${e.className}|${e.title}|${parseFloat(e.style.left)}`), card('rot_voluntaria'));
+  ok(evo.join(' · ') === 'cumple|oct 2026: 1,3 % · cumple el objetivo|90.91 · ult cumple|nov 2026: 1,4 % · cumple el objetivo|100', `Evolución en línea con bolitas: oct y nov, la última (el mes elegido) destacada y cada una dice si cumplió el objetivo (${evo.join(' · ')})`);
+  ok((await page.locator(`${card('rot_voluntaria')} .ie-l polyline`).count()) === 1 && (await page.locator(`${card('rot_voluntaria')} .ie-obj`).count()) === 1, 'Con su línea y la raya del objetivo');
+  ok((await page.getAttribute(`${card('rot_voluntaria')} .ie`, 'aria-label')) === 'Evolución del total BCN: oct 2026 1,3 %, nov 2026 1,4 %; objetivo 1,5 %', 'Y su lectura para lectores de pantalla');
+  const alfa = await leer(page, fila('rot_voluntaria', 'Hotel Alfa'));
+  ok(alfa === 'Hotel Alfa: 1,5 %, +0,3 pp vs oct, cumple el objetivo (±0,0 pp)', `Fila de Alfa: valor, vs oct y vs objetivo «${alfa}»`);
+  ok(limpio(await texto(page, fila('rot_voluntaria', 'Hotel Alfa'))) === 'Hotel Alfa 1,5 % +0,3 pp', 'En una línea: nombre, barra, valor y variación');
+  ok((await page.locator(`${fila('rot_voluntaria', 'Hotel Alfa')} > .dl.mal`).count()) === 1, 'Alfa sube la rotación: en rojo');
+  ok((await page.locator(`${fila('rot_voluntaria', 'Hotel Alfa')}.cumple`).count()) === 1, 'Alfa justo en el objetivo: cumple (barra verde)');
+  ok((await page.locator(`${fila('rot_voluntaria', 'Hotel Beta')}.no-cumple`).count()) === 1, 'Beta por encima del objetivo: no cumple (barra terracota)');
+  ok(limpio(await tc(page, `${card('rot_voluntaria')} .ih-cumplen`)) === '1 de 2 en objetivo', '«1 de 2 en objetivo»');
+  const barras = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} .ih-fila`)].map((f) => ({ w: parseFloat(f.querySelector('.ih-bar').style.width), obj: parseFloat(f.querySelector('.ih-m.obj').style.left), bcn: parseFloat(f.querySelector('.ih-m.bcn').style.left) })), card('rot_voluntaria'));
+  ok(barras[1].w > barras[0].w && barras[0].obj === barras[1].obj && barras[0].bcn < barras[0].obj, 'Barras en la misma escala (desde cero), con el objetivo y el total como marcas');
+  const orden = await page.locator(`${card('rot_voluntaria')} .ih-fila .ih-n`).allInnerTexts();
   ok(orden.join('|') === 'Hotel Alfa|Hotel Beta', 'Hoteles en orden fijo: foco primero, luego por nombre');
-  const vac = limpio(await texto(page, `${card('vacantes')} .ind-kpis`));
-  ok(vac.includes('Total BCN 20') && vac.includes('Objetivo 5') && vac.includes('por hotel'), `Vacantes: el total es una suma y no se compara con el objetivo por hotel «${vac}»`);
-  ok((await page.locator(`${card('vacantes')} .g-linea.objetivo`).count()) === 0, 'Vacantes con «Todos»: sin línea de objetivo en el gráfico (es por hotel)');
-  ok((await texto(page, `${card('desviacion')} .ind-kpis`)).includes('—'), 'Desviación sin datos del total: guion');
+  const vac = limpio(await tc(page, `${card('vacantes')} .ih-hero`));
+  ok(vac.includes('20') && vac.includes('Objetivo 5 por hotel'), `Vacantes: el total es una suma y no se compara con el objetivo por hotel «${vac}»`);
+  ok((await page.locator(`${card('vacantes')} .ie-obj`).count()) === 0 && (await page.locator(`${card('vacantes')} .ih-m.bcn`).count()) === 0, 'Vacantes con «Todos»: sin raya de objetivo en la evolución ni marca del total en las barras (es una suma)');
+  ok((await page.locator(`${card('vacantes')} .ih-fila .ih-m.obj`).count()) === 2, 'Pero sí el objetivo por hotel en cada barra');
+  ok(limpio(await tc(page, `${card('desviacion')} .ih-hero`)).includes('sin cargar') && (await page.locator(`${card('desviacion')} .ie`).count()) === 0, 'Desviación sin datos del total: «sin cargar» y sin evolución vacía');
+  ok(limpio(await tc(page, `${card('enps')} .ih-sin`)) === 'Sin dato en nov: Hotel Beta', 'Un hotel sin dato del mes: en una línea');
   await shot(page, 'indicadores-todos');
 
   // Visibles / Todos
   await page.check('#view input[data-ind-ver][value="todos"]');
-  await page.waitForFunction(() => document.querySelectorAll('#view .ind-card').length === 11);
+  await page.waitForFunction(() => document.querySelectorAll('#view .ind-card').length === 7);
   ok(await page.locator(card('presupuesto')).isVisible(), '«Todos» enseña también el presupuesto');
   await page.check('#view input[data-ind-ver][value="visibles"]');
-  await page.waitForFunction(() => document.querySelectorAll('#view .ind-card').length === 10);
-
-  // Gráfico: bolitas, etiqueta flotante con ratón y con teclado
-  const g = page.locator(`${card('rot_voluntaria')} .graf`);
-  ok((await g.locator('svg .g-bola').count()) === 2, 'Gráfico del total BCN: una bolita por mes con dato (oct y nov)');
-  await g.focus();
-  await page.waitForTimeout(50);
-  ok((await g.locator('.g-tip').innerText()).startsWith('nov 2026'), 'Con el teclado: el gráfico enseña el último mes');
-  await page.keyboard.press('ArrowLeft');
-  ok((await g.locator('.g-tip').innerText()).startsWith('oct 2026'), 'Flecha izquierda: el mes anterior');
-  const tip = limpio(await g.locator('.g-tip').innerText());
-  ok(tip.includes('Total BCN 1,3 %') && tip.includes('Objetivo 1,5 %'), `La etiqueta lleva el total y el objetivo «${tip}»`);
-  ok((await page.locator(`${card('rot_voluntaria')} table.sr, ${card('rot_voluntaria')} .sr table`).count()) === 1, 'Cada gráfico lleva su tabla para lectores de pantalla');
-  await page.mouse.move(0, 0);
-  await g.blur();
-  const bb = await g.boundingBox();
-  await page.mouse.move(bb.x + bb.width * 0.5, bb.y + bb.height * 0.5);
-  ok(await g.locator('.g-tip').isVisible(), 'Con el ratón: aparece la etiqueta');
+  await page.waitForFunction(() => document.querySelectorAll('#view .ind-card').length === 6);
 
   // ── Acumulado ──────────────────────────────────────────────────────────────
   await page.check('#view input[data-ind-modo][value="acum"]');
   await page.waitForFunction(() => document.querySelector('#view .sub')?.textContent.includes('acumulado'));
-  const alfaAcum = limpio(await texto(page, fila('rot_voluntaria', 'Hotel Alfa')));
+  const alfaAcum = await leer(page, fila('rot_voluntaria', 'Hotel Alfa'));
   ok(alfaAcum.includes('3,7 %'), `Acumulado de rotación: se suman los meses (1 + 1,2 + 1,5) «${alfaAcum}»`);
-  ok(alfaAcum.includes('−12,8 pp'), 'Objetivo acumulado de lo que se suma: mensual × meses (1,5 × 11 = 16,5)');
-  ok((await page.locator(`${fila('rot_voluntaria', 'Hotel Alfa')} td:nth-child(3) .dl.neutro`).count()) === 1, 'En acumulado, lo que suma el mes no se juzga');
-  ok(limpio(await texto(page, fila('absentismo', 'Hotel Alfa'))).includes('5,0 %'), 'Absentismo acumulado: media de los meses (4, 5, 6)');
-  ok(limpio(await texto(page, fila('vacantes', 'Hotel Alfa'))).startsWith('Hotel Alfa 2'), 'Vacantes acumuladas: dato de cierre (el de noviembre)');
-  ok(limpio(await texto(page, fila('desviacion', 'Hotel Alfa'))).includes('5,3 %'), 'Desviación acumulada: recalculada con coste y presupuesto (300.000 vs 285.000)');
-  ok((await page.locator(`${card('rot_voluntaria')} .graf svg .g-bola`).count()) === 2, 'Gráfico acumulado: de enero al mes elegido');
+  ok(alfaAcum.includes('cumple el objetivo (−12,8 pp)'), 'Objetivo acumulado de lo que se suma: mensual × meses (1,5 × 11 = 16,5)');
+  ok((await page.locator(`${fila('rot_voluntaria', 'Hotel Alfa')} > .dl.neutro`).count()) === 1, 'En acumulado, lo que suma el mes no se juzga');
+  ok((await leer(page, fila('absentismo', 'Hotel Alfa'))).startsWith('Hotel Alfa: 5,0 %'), 'Absentismo acumulado: media de los meses (4, 5, 6)');
+  ok((await leer(page, fila('vacantes', 'Hotel Alfa'))).startsWith('Hotel Alfa: 2,'), 'Vacantes acumuladas: dato de cierre (el de noviembre)');
+  ok((await leer(page, fila('desviacion', 'Hotel Alfa'))).startsWith('Hotel Alfa: 5,3 %'), 'Desviación acumulada: recalculada con coste y presupuesto (300.000 vs 285.000)');
+  const evoAcum = limpio(await tc(page, `${card('rot_voluntaria')} .ie-m`));
+  ok(evoAcum === 'enenov' && (await page.locator(`${card('rot_voluntaria')} .ie-l i`).count()) === 2, `Evolución acumulada: de enero al mes elegido (${evoAcum})`);
   await shot(page, 'indicadores-acumulado');
 
   // ── Mes provisional y total que falta ────────────────────────────────────
@@ -182,9 +181,9 @@ async function hasta(page, fn) {
   await page.waitForFunction(() => document.querySelector('.mes-step strong')?.textContent === 'nov 2026');
 
   // ── Un hotel: solo ese hotel ─────────────────────────────────────────────
-  await page.click(`${fila('rot_voluntaria', 'Hotel Alfa')} button`);
+  await page.click(fila('rot_voluntaria', 'Hotel Alfa'));
   await page.waitForSelector('#view .g-leyenda');
-  ok((await page.locator('#view .ind-tabla').count()) === 0, 'Con un hotel no sale la tabla de los demás');
+  ok((await page.locator('#view .ih-filas').count()) === 0, 'Con un hotel no salen los demás');
   const uno = limpio(await texto(page, `${card('rot_voluntaria')} .ind-uno`));
   ok(uno.includes('1,5 %') && uno.includes('+0,3 pp vs oct') && uno.includes('+0,1 pp vs BCN') && uno.includes('±0,0 pp vs obj.'), `Hotel: mes anterior, total BCN y objetivo «${uno}»`);
   ok(!(await texto(page, `${card('vacantes')} .ind-uno`)).includes('BCN'), 'Vacantes de un hotel: no se comparan con el total (es una suma)');
@@ -192,6 +191,24 @@ async function hasta(page, fn) {
   ok((await page.locator(`${card('vacantes')} .g-linea.contexto`).count()) === 0, 'Gráfico de vacantes del hotel: sin el total');
   ok((await texto(page, '#view .g-leyenda')).includes('Total BCN'), 'La leyenda dice «Total BCN»');
   await shot(page, 'indicadores-hotel');
+
+  // Gráfico del hotel: bolitas, etiqueta flotante con ratón y con teclado
+  const g = page.locator(`${card('rot_voluntaria')} .graf`);
+  ok((await g.locator('svg .g-bola').count()) === 3, 'Gráfico del hotel: una bolita por mes con dato (sep, oct y nov)');
+  await g.focus();
+  await page.waitForTimeout(50);
+  ok((await g.locator('.g-tip').innerText()).startsWith('nov 2026'), 'Con el teclado: el gráfico enseña el último mes');
+  await page.keyboard.press('ArrowLeft');
+  ok((await g.locator('.g-tip').innerText()).startsWith('oct 2026'), 'Flecha izquierda: el mes anterior');
+  const tip = limpio(await g.locator('.g-tip').innerText());
+  ok(tip.includes('Hotel Alfa 1,2 %') && tip.includes('Total BCN 1,3 %') && tip.includes('Objetivo 1,5 %'), `La etiqueta lleva el hotel, el total y el objetivo «${tip}»`);
+  ok((await page.locator(`${card('rot_voluntaria')} table.sr, ${card('rot_voluntaria')} .sr table`).count()) === 1, 'Cada gráfico lleva su tabla para lectores de pantalla');
+  await page.mouse.move(0, 0);
+  await g.blur();
+  const bb = await g.boundingBox();
+  await page.mouse.move(bb.x + bb.width * 0.5, bb.y + bb.height * 0.5);
+  ok(await g.locator('.g-tip').isVisible(), 'Con el ratón: aparece la etiqueta');
+  ok((await page.locator('#view .ind-card').count()) === 6 && (await page.locator('#view .ind-vacios .chip').count()) === 4, 'Con un hotel, lo que no tiene ningún dato suyo también va en la línea del final');
 
   // ── Barrita arriba de la pestaña (solo con un hotel) ─────────────────────
   await page.waitForSelector('#view .ind-barra .kpi-t');
@@ -216,7 +233,7 @@ async function hasta(page, fn) {
   await page.waitForSelector(`${card('absentismo')}.destello`);
   ok(page.url().endsWith('#indicadores'), 'Tocar una tesela lleva a ese indicador');
   await elegir(page, null);
-  await page.waitForSelector('#view .ind-tabla');
+  await page.waitForSelector('#view .ih-filas');
   ok((await page.locator('#view .ind-barra').count()) === 0, 'Con «Todos» no hay barrita');
   await elegir(page, 'hot_11');
   await page.waitForSelector('#view .ind-barra');
@@ -257,7 +274,7 @@ async function hasta(page, fn) {
   });
   ok(cat.vac === 3.5 && cat.rot === null && cat.def === 'Mi definición.' && cat.mejor === 'sube', `Catálogo guardado ${JSON.stringify(cat)}`);
   ok(cat.registros === 5, 'Los cambios del catálogo son registros (uno por indicador tocado) que viajan al sincronizar');
-  await page.waitForFunction(() => document.querySelectorAll('#view .ind-card').length === 9);
+  await page.waitForFunction(() => document.querySelectorAll('#view .ind-card').length === 5);
   ok((await page.locator('#view input[data-ind-ver][value="visibles"] + span').innerText()) === 'Visibles · 9', 'El contador de visibles se actualiza');
   ok(!(await texto(page, `${card('rot_voluntaria')} .ind-uno`)).includes('obj.'), 'Sin objetivo: no hay comparación con él');
   await vista(page, { modo: 'acum' });
@@ -288,7 +305,7 @@ async function hasta(page, fn) {
       return `${document.documentElement.scrollWidth} > ${W}: ${fuera.slice(0, 5).map((e) => `${e.tagName}.${e.className?.baseVal ?? e.className}`).join(' ')}`;
     });
   await ir(m, '#indicadores');
-  await m.waitForSelector('#view .ind-card .graf svg');
+  await m.waitForSelector('#view .ind-card .ih-filas');
   ok((await sinDesborde()) === true, 'Móvil, «Todos»: sin desbordar a lo ancho');
   await elegir(m, 'hot_11');
   await m.waitForSelector('#view .g-leyenda');

@@ -288,7 +288,7 @@ async function sembrar(page) {
   await page.click('#dlg-ajustes [data-aj-sec="info"]');
   await page.waitForSelector('#dlg-ajustes .aj-acerca', { state: 'visible' });
   const ac = limpio(await page.textContent('#dlg-ajustes .aj-acerca'));
-  ok(ac.includes('Acerca de BCN Radar') && ac.includes('BCN Radar 1.0.0') && ac.includes('Primera versión estable') && ac.includes('35 versiones en 5 días'), `Acerca de: ${ac}`);
+  ok(ac.includes('Acerca de BCN Radar') && /BCN Radar 1\.\d+\.\d+/.test(ac) && ac.includes('Versión estable') && ac.includes('de la 0.1 a la 1.0, 35 versiones en 5 días'), `Acerca de: ${ac}`);
   ok(limpio(await page.textContent('#dlg-ajustes .sello')) === '1.0', 'El sello «1.0»');
   await page.click('#dlg-ajustes [data-aj-historia]');
   await page.waitForSelector('#dlg-historia[open]');
@@ -314,7 +314,7 @@ async function sembrar(page) {
   await q(page, async () => (await import('./js/views/reportes.js')).openReportes({ tipo: 'semanal' }));
   await page.waitForSelector('#rep-doc h1');
   ok(limpio(await page.textContent('#dlg-reportes [data-rep-anio]')) === 'Tu 2026', 'En Reportes, el botón «Tu 2026»');
-  ok(limpio(await page.textContent('#rep-doc .rep-pie')).startsWith('BCN Radar 1.0 · 20 dic'), `El pie de los reportes lleva el sello: ${limpio(await page.textContent('#rep-doc .rep-pie'))}`);
+  ok(limpio(await page.textContent('#rep-doc .rep-pie')).match(/^BCN Radar 1\.\d+ · 20 dic/), `El pie de los reportes lleva el sello: ${limpio(await page.textContent('#rep-doc .rep-pie'))}`);
   await page.click('#dlg-reportes [data-rep-anio]');
   await page.waitForSelector('#dlg-anio[open]');
   ok(true, 'Y abre tu año');

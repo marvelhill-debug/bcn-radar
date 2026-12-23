@@ -13,14 +13,14 @@ import { hoteles } from '../core/consultas.js';
 import { esCentro } from '../core/schema.js';
 import { resumenAnio, aniosConDatos, anioPorDefecto, intsDelAnio, MIN_PARA_ABRIRSE, MESES_C, DIAS_C } from '../core/anio.js';
 import { HISTORIA, VERSIONES, DIAS } from '../core/historia.js';
-import { VERSION_CORTA } from '../core/version.js';
+import { VERSION_CORTA, VERSION_MAYOR } from '../core/version.js';
 import { crearCopia } from '../core/sync.js';
 import { exportar } from './sincronizar.js';
 import { menosMovimiento } from '../theme.js';
 import { esc, icon, logo, dialog, toast, hoyISO, fmtFecha, fmtFechaLarga, plural, parseISODate } from '../ui.js';
 
 /** Lo que se estrena: cuando cambie el número grande, habrá otro estreno. */
-const ESTRENO = VERSION_CORTA;
+const ESTRENO = VERSION_MAYOR;
 /** Segundos que tarda el barrido del radar en dar la primera vuelta. */
 const VUELTA = 2.6;
 

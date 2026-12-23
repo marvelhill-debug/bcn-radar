@@ -4,8 +4,9 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **1.0 · primera versión estable** (v1.0.0). Ya no está en construcción: los datos y la sincronización
-> no cambiarán de forma que rompa lo que tienes. Las novedades llegan como 1.1, 1.2…; los arreglos, como 1.0.1.
+> Estado: **versión estable** (v1.1.0: los indicadores, compactos y en barras). Desde la 1.0 ya no está en
+> construcción: los datos y la sincronización no cambiarán de forma que rompa lo que tienes. Las novedades llegan
+> como 1.1, 1.2…; los arreglos, como 1.1.1.
 > Ver «La 1.0» y el plan más abajo.
 
 ## Probarla en local
@@ -372,9 +373,18 @@ no se calcula: se carga como un hotel más, con el código **BCN**.
   comparaciones: **vs mes anterior**, **vs total BCN** y **vs objetivo** (✓ cumple / ✗ no cumple). Verde es bueno y
   rojo malo según el indicador sea mejor si baja o si sube; siempre con flecha o ✓/✗, nunca solo color. Tocar una
   tesela baja hasta ese indicador.
-- **Pestaña Indicadores con «Todos» los hoteles:** por indicador, el total BCN, el objetivo, un gráfico de líneas
-  con bolitas de los últimos 12 meses (el objetivo en discontinua) y la tabla de hoteles (foco primero, luego por
-  nombre) con su valor, vs mes anterior y vs objetivo. Tocar un hotel lo elige.
+- **Pestaña Indicadores con «Todos» los hoteles:** una tarjeta compacta por indicador:
+  - arriba, el **total BCN** en grande con sus chips (**vs mes anterior** y **objetivo**: ✓ lo cumple / ✗ no) y, al
+    lado, su **evolución de 12 meses en una línea con bolitas** (verde si ese mes cumplió el objetivo, terracota si
+    no; el objetivo, en discontinua; la última bolita, el mes elegido). Sin total BCN cargado: «sin cargar» y sin
+    línea vacía;
+  - debajo, **por hotel, una línea cada uno** (foco primero, luego por nombre): nombre (los largos, en dos líneas),
+    una **barra** sobre la misma escala que los demás (desde cero), su valor y la variación vs mes anterior. La barra
+    es **verde si cumple el objetivo y terracota si no**; el objetivo (discontinua) y el total BCN (gris) van como
+    marcas. Arriba, «**3 de 4 en objetivo**». Tocar un hotel lo elige;
+  - los hoteles sin dato del mes, en una línea («Sin dato en nov: …»; el centro de operaciones sin dato no se nombra).
+- **Lo que no tiene ningún dato en el mes** (ni de un hotel ni el total) no ocupa una tarjeta llena de guiones: va
+  al final, en «Sin datos en nov 2026», como etiquetas. Si falta el total BCN del mes, un aviso arriba con «Cargar».
 - **Con un hotel elegido:** solo ese hotel, y en el gráfico el hotel, el total BCN en gris y el objetivo.
 - **Mes / Acumulado** (del año): en el acumulado el gráfico va de enero al mes elegido. **Visibles / Todos**:
   los visibles son los que marcas en el catálogo (también los de la barrita).
@@ -685,6 +695,7 @@ de pascua, el pie de los reportes, sin animaciones y el móvil sin salirse ni ha
 | **3.11 · Ánimo y género en gráficos** ✅ | Índice de ánimo, semáforo por hotel, el equipo en bolitas, mapa de calor; pirámides y barras de género; «Lo que dicen los datos» con reglas fijas; copiar el ánimo con bolitas |
 | **3.12 · A hoy, semanal y mensual en gráficos** ✅ | Tablero de hoteles, personas con su bolita, pista de 90 días, tira de aniversarios, vencidas por antigüedad, tarjetas de indicadores, el año en barras; los 7 días y los hoteles tocados, por hotel con bolitas, agenda día a día; titular del mes, barritas de 6 meses, calendario, cobertura en barras; «Lo que dicen los datos» de la semana y del mes |
 | **1.0 · Primera versión estable** ✅ | El estreno (radar con tus hoteles y confeti), tu año en BCN Radar con su tarjeta para compartir y la copia de seguridad, «Cómo hemos llegado aquí», el sello 1.0 y su huevo de pascua |
+| **1.1 · Indicadores compactos** ✅ | Con «Todos»: el total BCN con su línea de 12 meses al lado, cada hotel en una línea con su barra (verde si cumple el objetivo, terracota si no), «x de y en objetivo» y lo que no tiene datos del mes en una línea al final |
 | 1.x · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

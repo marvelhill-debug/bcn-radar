@@ -10,6 +10,7 @@
 
 import * as I from '../core/indicadores.js';
 import { hoteles } from '../core/consultas.js';
+import { esCentro } from '../core/schema.js';
 import { hotelActual, elegirHotel } from '../contexto.js';
 import { esc, icon, dialog, plural } from '../ui.js';
 import { grafico, pintarGraficos } from './grafico.js';
@@ -132,6 +133,11 @@ export function renderIndicadores(el) {
     </div>`;
 
   const nH = hoteles().length;
+  // Lo que no tiene ningún dato en el mes (ni de un hotel ni el total) no ocupa una tarjeta: va en una línea al final.
+  const vacio = (i) =>
+    h ? I.series(h.id, i.code, p).valor.every((v) => v == null) : I.comparar(null, i.code, p).v == null && hoteles().every((x) => I.comparar(x.id, i.code, p).v == null);
+  const vacios = inds.filter(vacio);
+  const llenos = inds.filter((i) => !vacios.includes(i));
   el.innerHTML = `
     <div class="view-head"><h1>Indicadores</h1>
       <span class="sub">${h ? esc(h.data.nombre) : `Total BCN · ${plural(nH, 'hotel', 'hoteles')}`} · ${
@@ -139,21 +145,34 @@ export function renderIndicadores(el) {
       }</span></div>
     ${filtros}
     ${h ? barraIndicadores(h, p) : ''}
-    ${sinBcn ? '<p class="hint aviso-bcn">Falta el total de Barcelona de este mes. Se carga en el Excel como un hotel más, con el código BCN.</p>' : ''}
+    ${
+      sinBcn
+        ? `<div class="aviso-bcn" role="note">${icon('info', 20)}<p><b>Falta el total BCN de ${esc(I.nombrePeriodo(p))}.</b> Sin él no hay total ni evolución de Barcelona. Se carga en el Excel como un hotel más, con el código BCN.</p><button class="btn ghost sm" type="button" data-carga-excel>${icon('upload', 18)}Cargar</button></div>`
+        : ''
+    }
     ${
       h
         ? `<div class="g-leyenda" aria-hidden="true"><span><i class="g-mu principal"></i>${esc(h.data.nombre)}</span><span><i class="g-mu contexto"></i>Total BCN</span><span><i class="g-mu objetivo"></i>Objetivo</span></div>`
         : ''
     }
     <div class="ind-grid${h ? ' uno' : ''}">
-      ${inds.map((i) => (h ? tarjetaHotel(i, h, p) : tarjetaTodos(i, p))).join('')}
+      ${llenos.map((i) => (h ? tarjetaHotel(i, h, p) : tarjetaTodos(i, p))).join('')}
     </div>
+    ${
+      vacios.length
+        ? `<section class="ind-vacios" aria-label="Indicadores sin datos">
+            <h2>Sin datos en ${esc(I.nombrePeriodo(p))}${h ? ` en ${esc(h.data.nombre)}` : ''}</h2>
+            <p>${vacios.map((i) => `<span class="chip" data-ind-vacio="${esc(i.code)}">${esc(i.nombre)}</span>`).join('')}</p>
+          </section>`
+        : ''
+    }
     ${inds.length ? '' : '<p class="hint">No hay ningún indicador visible. Márcalos en el catálogo o elige «Todos».</p>'}`;
 
   pintarGraficos(el);
 
   el.onclick = (e) => {
     if (e.target.closest('[data-catalogo]')) return openCatalogo();
+    if (e.target.closest('[data-carga-excel]')) return openAjustes({ seccion: 'carga' });
     const ir = e.target.closest('[data-ind-ir]');
     if (ir) return irAlIndicador(el, ir.dataset.indIr);
     const mes = e.target.closest('[data-mes]');
@@ -174,41 +193,142 @@ export function renderIndicadores(el) {
   };
 }
 
-/** Con «Todos»: total de Barcelona, objetivo, gráfico y la tabla de hoteles. */
+/**
+ * La evolución del total BCN, compacta: una línea con bolitas (la última, el mes elegido, más grande) y el objetivo
+ * como raya. Cada bolita, verde si ese mes cumplió el objetivo y terracota si no. Sin dato, la línea se corta.
+ */
+function evolucion(i, p) {
+  const s = I.series(null, i.code, p);
+  const vs = s.valor;
+  if (!vs.some((v) => v != null)) return '';
+  const o = [...s.objetivo].reverse().find((v) => v != null) ?? null;
+  const dom = [...vs, o].filter((v) => v != null);
+  let lo = Math.min(...dom);
+  let hi = Math.max(...dom);
+  if (hi === lo) [lo, hi] = [lo - 1, hi + 1];
+  const pad = (hi - lo) * 0.12;
+  const y = (v) => 100 - ((v - lo + pad) / (hi - lo + 2 * pad)) * 100;
+  const N = vs.length;
+  const x = (k) => (N === 1 ? 50 : (k / (N - 1)) * 100);
+  const fin = N - 1;
+  // Tramos seguidos con dato (un mes sin dato corta la línea)
+  const tramos = [];
+  vs.forEach((v, k) => {
+    if (v == null) return;
+    const t = tramos.at(-1);
+    if (t && t.at(-1)[0] === k - 1) t.push([k, v]);
+    else tramos.push([[k, v]]);
+  });
+  const lineas = tramos
+    .filter((t) => t.length > 1)
+    .map((t) => `<polyline points="${t.map(([k, v]) => `${x(k).toFixed(2)},${y(v).toFixed(2)}`).join(' ')}"/>`)
+    .join('');
+  const bolas = vs
+    .map((v, k) => {
+      if (v == null) return '';
+      const ok = !i.mejor || s.objetivo[k] == null ? '' : I.juicio(i.code, v - s.objetivo[k]) === 'mal' ? 'no-cumple' : 'cumple';
+      const t = `${I.nombrePeriodo(s.periodos[k])}: ${I.fmt(i.code, v)}${ok === 'cumple' ? ' · cumple el objetivo' : ok === 'no-cumple' ? ' · no cumple el objetivo' : ''}`;
+      return `<i class="${[k === fin ? 'ult' : '', ok].filter(Boolean).join(' ')}" style="left:${x(k).toFixed(2)}%;top:${y(v).toFixed(2)}%" title="${esc(t)}"></i>`;
+    })
+    .join('');
+  const con = vs.map((v, k) => [v, k]).filter(([v]) => v != null);
+  const leer = `Evolución del total BCN: ${con.map(([v, k]) => `${I.nombrePeriodo(s.periodos[k])} ${I.fmt(i.code, v)}`).join(', ')}${o != null ? `; objetivo ${I.fmt(i.code, o)}` : ''}`;
+  return `<div class="ie" role="img" aria-label="${esc(leer)}">
+    <div class="ie-l">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${o != null ? `<line class="ie-obj" x1="0" x2="100" y1="${y(o).toFixed(2)}" y2="${y(o).toFixed(2)}"/>` : ''}${lineas}</svg>
+      ${bolas}
+    </div>
+    <div class="ie-m" aria-hidden="true"><span>${esc(I.nombreMes(s.periodos[0]))}</span><span>${esc(I.nombreMes(s.periodos[fin]))}</span></div>
+  </div>`;
+}
+
+/** Escala común de las barras de una tarjeta: del menor al mayor valor (con el cero, el objetivo y el total dentro). */
+function escalaBarras(xs) {
+  const vs = xs.filter((v) => v != null);
+  const lo = Math.min(0, ...vs);
+  const hi = Math.max(0, ...vs);
+  const r = hi - lo || 1;
+  return (v) => ((v - lo) / (r * 1.04)) * 100;
+}
+
+/**
+ * Con «Todos»: el total de Barcelona en grande (con el mes anterior y el objetivo) y su evolución en barritas, y
+ * cada hotel en una línea con su barra sobre la misma escala: verde si cumple el objetivo, terracota si no; con el
+ * objetivo y el total como marcas.
+ */
 function tarjetaTodos(i, p) {
   const c = I.comparar(null, i.code, p);
   const obj = I.objetivo(i.code, p);
-  const filas = hoteles()
-    .map((h) => {
-      const x = I.comparar(h.id, i.code, p);
-      return `<tr>
-        <th scope="row"><button class="link-in" data-hotel="${esc(h.id)}" title="Ver ${esc(h.data.nombre)}">${esc(h.data.nombre)}</button></th>
-        <td class="num">${esc(I.fmt(i.code, x.v))}</td>
-        <td>${delta(i.code, x.dMes, x.jMes, '', { corto: true })}</td>
-        <td>${obj == null ? '' : delta(i.code, x.dObj, x.jObj, '', { objetivo: true, corto: true })}</td>
-      </tr>`;
-    })
-    .join('');
-  // El objetivo es por hotel: si el indicador es una suma, el total BCN no se compara con él.
-  const kpiObj =
+  const compara = I.comparaConBcn(i);
+  const filas = hoteles().map((h) => ({ h, x: I.comparar(h.id, i.code, p) }));
+  const con = filas.filter((f) => f.x.v != null);
+  // El centro de operaciones sin dato no se nombra (no siempre carga indicadores); un hotel sin dato, sí.
+  const sin = filas.filter((f) => f.x.v == null && !esCentro(f.h));
+  const bcnLinea = compara && c.v != null ? c.v : null;
+  const x = escalaBarras([...con.map((f) => f.x.v), obj, bcnLinea]);
+  const cero = x(0);
+  const conObj = con.filter((f) => f.x.objetivo != null && f.x.jObj);
+  const cumplen = conObj.filter((f) => f.x.jObj === 'bien').length;
+
+  const chipObj =
     obj == null
-      ? '<strong class="sin">—</strong><span class="dl nada">sin objetivo</span>'
-      : `<strong>${esc(I.fmt(i.code, obj))}</strong>${
-          c.objetivo == null ? '<span class="dl nada">por hotel</span>' : delta(i.code, c.dObj, c.jObj, 'el total', { objetivo: true })
-        }`;
-  return `<article class="card ind-card" data-ind="${esc(i.code)}">
+      ? ''
+      : c.objetivo == null
+        ? `<span class="dl nada ih-chip">Objetivo ${esc(I.fmt(i.code, obj))} por hotel</span>`
+        : `<span class="dl ih-chip ${c.jObj || 'neutro'}"${c.jObj ? ` title="${c.jObj === 'bien' ? 'El total cumple el objetivo' : 'El total no cumple el objetivo'}"` : ''}>${
+            c.jObj === 'bien' ? icon('check', 14) : c.jObj === 'mal' ? icon('close', 14) : ''
+          }Objetivo ${esc(I.fmt(i.code, obj))}<span class="sr"> (${c.jObj === 'bien' ? 'el total lo cumple' : c.jObj === 'mal' ? 'el total no lo cumple' : ''}; ${esc(I.fmtDelta(i.code, c.dObj))})</span></span>`;
+
+  const fila = ({ h, x: v }) => {
+    const estado = v.objetivo == null || !v.jObj ? 'neutro' : v.jObj === 'bien' ? 'cumple' : 'no-cumple';
+    const a = Math.min(cero, x(v.v));
+    const w = Math.abs(x(v.v) - cero);
+    const leer = [
+      `${h.data.nombre}: ${I.fmt(i.code, v.v)}`,
+      v.dMes == null ? '' : `${I.fmtDelta(i.code, v.dMes)} ${queMes(p)}`,
+      estado === 'cumple' ? `cumple el objetivo (${I.fmtDelta(i.code, v.dObj)})` : estado === 'no-cumple' ? `no cumple el objetivo (${I.fmtDelta(i.code, v.dObj)})` : '',
+    ].filter(Boolean);
+    return `<button class="ih-fila ${estado}" type="button" data-hotel="${esc(h.id)}" title="Ver ${esc(h.data.nombre)}" aria-label="${esc(leer.join(', '))}">
+      <span class="ih-n">${esc(h.data.nombre)}</span>
+      <span class="ih-pista" aria-hidden="true"><i class="ih-bar" style="left:${a.toFixed(1)}%;width:${Math.max(w, 1.2).toFixed(1)}%"></i>${
+        obj != null ? `<i class="ih-m obj" style="left:${x(obj).toFixed(1)}%"></i>` : ''
+      }${bcnLinea != null ? `<i class="ih-m bcn" style="left:${x(bcnLinea).toFixed(1)}%"></i>` : ''}</span>
+      <span class="ih-v">${estado === 'cumple' ? icon('check', 13) : estado === 'no-cumple' ? icon('close', 13) : ''}${esc(I.fmt(i.code, v.v))}</span>
+      ${delta(i.code, v.dMes, v.jMes, '', { corto: true })}
+    </button>`;
+  };
+
+  return `<article class="card ind-card ih" data-ind="${esc(i.code)}">
     ${cabecera(i)}
-    <div class="ind-kpis">
-      <div class="kpi"><span class="lbl">Total BCN</span><strong>${esc(I.fmt(i.code, c.v))}</strong>${delta(i.code, c.dMes, c.jMes, queMes(p))}</div>
-      <div class="kpi"><span class="lbl">Objetivo</span>${kpiObj}</div>
+    <div class="ih-hero">
+      <div class="ih-total">
+        <span class="lbl">Total BCN</span>
+        ${c.v == null ? '<strong class="sin">sin cargar</strong>' : `<strong>${esc(I.fmt(i.code, c.v))}</strong>`}
+      </div>
+      ${evolucion(i, p)}
+      <div class="ih-chips">
+        ${c.v == null ? '' : `<span class="ih-chip-w">${delta(i.code, c.dMes, c.jMes, queMes(p))}</span>`}
+        ${chipObj}
+      </div>
     </div>
-    ${cfgGrafico(i, null, p)}
-    <table class="ind-tabla">
-      <thead><tr><th scope="col">Hotel</th><th scope="col" class="num">${I.modo() === 'acum' ? 'Acum.' : 'Mes'}</th><th scope="col">${esc(queMes(p))}</th><th scope="col">${
-        obj == null ? '' : 'vs obj.'
-      }</th></tr></thead>
-      <tbody>${filas}</tbody>
-    </table>
+    ${
+      con.length
+        ? `<section class="ih-hoteles" aria-label="Por hotel">
+            <div class="ih-cab"><h3>Por hotel</h3>${
+              conObj.length ? `<span class="ih-cumplen ${cumplen === conObj.length ? 'todos' : cumplen ? '' : 'ninguno'}">${cumplen} de ${conObj.length} en objetivo</span>` : ''
+            }</div>
+            <div class="ih-filas">${con.map(fila).join('')}</div>
+            ${
+              obj != null || bcnLinea != null
+                ? `<div class="ih-ley" aria-hidden="true">${obj != null ? `<span><i class="ih-m obj"></i>Objetivo ${esc(I.fmt(i.code, obj))}</span>` : ''}${
+                    bcnLinea != null ? `<span><i class="ih-m bcn"></i>Total BCN ${esc(I.fmt(i.code, bcnLinea))}</span>` : ''
+                  }</div>`
+                : ''
+            }
+          </section>`
+        : ''
+    }
+    ${sin.length ? `<p class="ih-sin">Sin dato en ${esc(I.nombreMes(p))}: ${sin.map((f) => esc(f.h.data.nombre)).join(', ')}</p>` : ''}
   </article>`;
 }
 
