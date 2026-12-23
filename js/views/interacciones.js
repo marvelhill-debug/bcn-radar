@@ -275,7 +275,7 @@ function itemInteraccion(i, { ctx, on, palabras = [] }) {
   const tipo = tipoInteraccion(i.data.tipo);
   const titulo = tituloInteraccion(i);
   return `<button class="int-item${on ? ' on' : ''}" data-int="${esc(i.id)}" ${on ? 'aria-current="true"' : ''}>
-    <span class="l1"><span>${esc(fmtFecha(i.data.fecha))} · ${marcar(tipo, palabras)}</span>${st}</span>
+    <span class="l1"><span>${esc(fmtFecha(i.data.fecha))} · ${marcar(tipo, palabras)}${i.data.termometro ? ` · ${termo(i.data.termometro, '', 'tx')}` : ''}</span>${st}</span>
     <span class="l2">${marcar(titulo, palabras)}</span>
     ${l3 ? `<span class="l3">${marcar(l3, palabras)}</span>` : ''}
     ${palabras.length ? lineaEncontrada(i, palabras, [tipo, titulo, l3].join(' ')) : ''}

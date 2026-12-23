@@ -268,6 +268,14 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   await q(page, async (id) => (await import('./js/views/interacciones.js')).abrirInteraccion(id), nueva.id);
   await page.waitForSelector('#view .det-tags .termo');
   ok(limpio(await page.textContent('#view .det-tags .termo')) === 'Regular', 'En el detalle, la etiqueta «Regular»');
+  const enLista = await q(page, (id) => document.querySelector(`.int-item[data-int="${id}"] .l1 .termo.t-regular`)?.textContent.trim(), nueva.id);
+  ok(enLista === 'Regular', `Y en la lista de Interacciones, con su punto de color en la primera línea (${enLista})`);
+  const cuadra = await q(page, async () => {
+    const { get } = await import('./js/core/store.js');
+    const xs = [...document.querySelectorAll('.int-item[data-int]')];
+    return xs.length > 1 && xs.every((x) => !!x.querySelector('.l1 .termo') === !!get(x.dataset.int)?.data.termometro) && xs.some((x) => !x.querySelector('.l1 .termo'));
+  });
+  ok(cuadra, 'Solo en las que tienen algo marcado');
   await page.click('#view [data-int-edit]');
   await page.waitForSelector('#dlg-editar-int[open]');
   ok((await page.isVisible('#dlg-editar-int #ni-termo')) && (await page.isChecked('#dlg-editar-int #ni-termo input[value="regular"]')), 'Al editar, sale con lo marcado');
