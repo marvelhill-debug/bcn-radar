@@ -12,7 +12,7 @@ import {
 } from '../core/reportes.js';
 import { esc, icon, logo, dialog, toast, hoyISO, fmtFecha } from '../ui.js';
 import { esEscritorio } from './comun.js';
-import { htmlGrafico } from './reportes-graficos.js';
+import { htmlGrafico, miniBarras } from './reportes-graficos.js';
 
 const LS_TIPO = 'bcn-rep-tipo';
 /** Lo que se guardó con otro nombre (el resumen de hotel es ahora «A hoy»). */
@@ -202,7 +202,7 @@ function htmlBloque(b) {
       return `<dl class="rep-kv">${b.items.map(([k, v, cls]) => `<div><dt>${esc(k)}</dt> <dd${cls ? ` class="${esc(cls)}"` : ''}>${esc(v)}</dd></div> `).join('')}</dl>`;
     case 'cifras':
       return `<div class="rep-cifras">${b.items
-        .map((x) => `<div class="rep-cifra"><b>${esc(x.v)}</b> <span>${esc(x.l)}</span>${x.d ? ` <small class="d s${x.d.signo}">${esc(`${x.d.txt} ${x.d.vs}`)}</small>` : ''}</div> `)
+        .map((x) => `<div class="rep-cifra"><b>${esc(x.v)}</b> <span>${esc(x.l)}</span>${x.d ? ` <small class="d s${x.d.signo}">${esc(`${x.d.txt} ${x.d.vs}`)}</small>` : ''}${x.serie ? miniBarras(x.serie) : ''}</div> `)
         .join('')}</div>`;
     case 'lista':
       return `<ul class="rep-lista">${b.items

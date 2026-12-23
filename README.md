@@ -202,9 +202,9 @@ pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
 
 | Reporte | Periodo | Qué sale de serie | Se puede añadir |
 |---|---|---|---|
-| **A hoy** | Hoy, sin flechas (y el año, del 1 de enero a hoy) | El hotel (quién lo dirige, última visita, cobertura a hoy; con todos, una fila por hotel con las vencidas) · ánimo · personas (clave sin contacto, a quién te toca ver, primeros 90 días, aniversarios de los próximos 30 días; las listas largas, cortadas con «y N más») · lo pendiente (las vencidas primero, en rojo) · indicadores (último dato cargado frente al objetivo y al total BCN, y el año) · el año hasta hoy (visitas, interacciones y personas) | — |
-| **Semanal** | De lunes a domingo, con flechas ‹ › (de serie, la de hoy) | Cifras (visitas, interacciones y personas distintas) · visitas (qué hotel y qué día) · por hotel (interacciones y a quién viste) · tareas cerradas y vencidas · ánimo · lo que viene la semana próxima (tareas, días 30/60/90 y aniversarios) | Lista de interacciones con su asunto |
-| **Mensual** | Un mes, con flechas ‹ › | Lo del semanal (con «lo que viene» del mes próximo) · comparación con el mes anterior (▲▼) · cobertura por hotel (% de personas vistas dentro de su umbral y máximo de días seguidos sin visita) · indicadores del mes (total BCN frente al objetivo) | Personas clave sin contacto · lista de interacciones |
+| **A hoy** | Hoy, sin flechas (y el año, del 1 de enero a hoy) | El hotel (quién lo dirige, última visita, cobertura a hoy); con todos, **el tablero**: una fila por hotel con la barra de días sin visita (la raya, 15), el anillo de cobertura y las vencidas, lo más urgente arriba · ánimo · personas, cada una con su bolita del semáforo y sus iniciales (clave sin contacto, a quién te toca ver, primeros 90 días en una pista con las marcas 30/60/90, aniversarios de los próximos 30 días en una tira; las listas largas, cortadas con «y N más») · lo pendiente (lo vencido por antigüedad: menos de 7 días, de 7 a 30 y más de 30, con la barra de días de retraso; y lo que está por vencer) · indicadores en **tarjetas** (último dato cargado, barra frente al objetivo, línea de 12 meses, total BCN y el año) · el año hasta hoy (visitas, interacciones y personas, y 12 barras, una por mes) | — |
+| **Semanal** | De lunes a domingo, con flechas ‹ › (de serie, la de hoy) | Cifras (visitas, interacciones y personas distintas; los 7 días en casillas, de más o menos color según las interacciones y con un punto el día de visita; con todos, los hoteles que has tocado y, tachados, los que no) · visitas (qué hotel y qué día) · por hotel (la visita y a quién viste, cada persona con el color de su semáforo; los hoteles sin tocar, al final) · tareas hechas y vencidas (con sus días de retraso) · ánimo · lo que viene la semana próxima, **día a día** (tareas, días 30/60/90 y aniversarios) · lo que dicen los datos de la semana | Lista de interacciones con su asunto |
+| **Mensual** | Un mes, con flechas ‹ › | **El titular del mes** y las cifras con ▲▼ y las barritas de sus 6 últimos meses · las visitas en **un calendario** (cada día, de más o menos color según las interacciones; con un marco, los de visita) y qué hotel qué día, con la racha más larga sin visitas · por hotel y tareas, como en el semanal · cobertura por hotel (barra con la raya del 50 % y máximo de días seguidos sin visita; lo peor arriba) · indicadores del mes en tarjetas con 12 meses frente al objetivo · ánimo · lo que viene el mes próximo · lo que dicen los datos del mes | Personas clave sin contacto, frente a su umbral · lista de interacciones |
 | **Género** | Hoy, sin flechas | El número (% de mujeres frente al **objetivo**, de serie 40 %, con su barra y la marca del objetivo) · pirámide por nivel (dirección de hotel y jefaturas; con 5 o más en cada uno, el embudo de jefaturas a dirección) y los departamentos en barras, de más mujeres a más hombres · pirámide por años en el puesto · por hotel (el total BCN arriba, contando a cada persona una vez) · tu atención por género, en espejo (interacciones por persona en 90 días, vistas a tiempo y quién te preocupa) · lo que dicen los datos | — |
 
 - **Ánimo** (el semáforo de «¿Cómo lo ves?»), en A hoy, semanal y mensual, marcado **Solo para ti**, en gráficos:
@@ -221,10 +221,10 @@ pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
   - **Copiar** en la cabecera de la sección: copia solo el ánimo, con bolitas 🟢🟡🔴⚪, para pegarlo en WhatsApp o
     en Teams. El botón no sale al imprimir.
   - Se apaga en «Configurar».
-- **Lo que dicen los datos** (ánimo y género): frases que salen de **reglas fijas** sobre tus datos, calculadas en el
-  dispositivo. Sin inteligencia artificial y sin conexión: nada sale de la app y, con los mismos datos, salen las
-  mismas frases. Cada regla habla solo si hay algo que decir y con gente suficiente; van por orden de importancia
-  (como mucho 5 en ánimo y 6 en género). Si ninguna salta, «Nada que destacar».
+- **Lo que dicen los datos** (ánimo, género, semanal y mensual) y **el titular del mes**: frases que salen de **reglas
+  fijas** sobre tus datos, calculadas en el dispositivo. Sin inteligencia artificial y sin conexión: nada sale de la
+  app y, con los mismos datos, salen las mismas frases. Cada regla habla solo si hay algo que decir y con datos
+  suficientes; van por orden de importancia (como mucho 5, y 6 en género). Si ninguna salta, «Nada que destacar».
 
   | Ánimo | Género |
   |---|---|
@@ -234,6 +234,20 @@ pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
   | El departamento más tocado: 3 o más con semáforo y el 60 % en regular o me preocupa | Las altas de los últimos 12 meses frente al objetivo |
   | Los nuevos (primeros 90 días) o la dirección frente al resto: 15 puntos de índice o más | Ves menos a mujeres o a hombres: 25 % menos interacciones por persona |
   | Semáforos de hace más de 90 días | Personas sin género indicado |
+
+  | Semanal | Mensual |
+  |---|---|
+  | Hoteles con más de 15 días sin visita (y esta semana tampoco) | Hoteles sin ninguna visita en el mes («de momento», si está en curso) |
+  | Un hotel se lleva el 40 % o más de la semana (con 6 interacciones o más) | Dos hoteles se llevan el 60 % o más de las visitas (con 5 visitas o más y 4 hoteles o más) |
+  | A cuántas personas clave viste y quién está fuera de su umbral (con 2 clave o más) | Un indicador que empeora 3 meses seguidos, en un hotel o en el total BCN |
+  | Tu mejor semana en 2 meses (personas distintas, frente a las 8 anteriores) o una semana tranquila (la mitad o menos de tu media) | El mejor dato del año de un indicador |
+  | 3 tareas vencidas o más | Tu mes con más personas distintas de los últimos 6 |
+  | | Hoteles por debajo del 50 % de cobertura |
+
+  **El titular del mes** sale de las mismas cifras: si las visitas suben o bajan un 20 % o más frente al mes anterior
+  (con 3 o más), «Un mes de mucha calle» o «de más despacho»; si no, lo mismo con las interacciones (con 5 o más); si
+  no, «Un mes de N visitas y N interacciones con N personas distintas». Con todos, añade el hotel que se queda sin
+  visita («todavía no has ido a…», si el mes está en curso). El color, solo en la cifra.
 
 - **Género:** solo cifras y gráficos, ningún nombre. Mujeres en terracota y hombres en azul (se distinguen también
   con daltonismo, en claro y en oscuro). Con menos de 5 personas con género indicado, el % no se da (sale «—» o
@@ -598,15 +612,18 @@ Interacciones (tildes, varias palabras, en todos los hoteles y el trozo resaltad
 web, y los atajos del icono.
 La de reportes siembra datos relativos a hoy (vale cualquier día) y comprueba los cuatro reportes: periodos (también la
 semana entre dos años), cifras, lo de mañana que no cuenta, la comparación ▲▼, la cobertura y los días sin visita,
-los indicadores (del mes y el último dato con el año), «lo que viene», A hoy con todos y con un hotel (y el centro),
+los indicadores (del mes y el último dato con el año, en tarjetas con su barra y su línea), «lo que viene» (día a día en
+el semanal), el titular y las barritas de 6 meses, el calendario del mes, el tablero de A hoy, las personas con su
+bolita, la pista de los 90 días y la tira de aniversarios, lo vencido por antigüedad, el año en 12 barras, los 7 días y
+los hoteles tocados, A hoy con todos y con un hotel (y el centro),
 el ánimo (el índice con ▲▼ y su línea, el reparto, el semáforo por hotel, las bolitas por hotel y por departamento,
 el mapa de calor, sin listas de quién empeora o mejora, quién te preocupaba al acabar un mes pasado, «Copiar» con
 bolitas), el de género (el número, las pirámides por nivel y por años en el puesto, departamentos y hoteles en barras,
 sin % con menos de 5, sin nombres, el objetivo en rojo y tu atención en espejo), las reglas de «Lo que dicen los
-datos» (con datos a propósito en un navegador limpio: cada regla, su orden y el máximo), el ámbito, las flechas, que la vista previa se pone al día, «Configurar» (cada casilla, «Solo para
+datos» de ánimo, género, semana y mes, y el titular (con datos a propósito en un navegador limpio: cada regla, su orden y el máximo), el ámbito, las flechas, que la vista previa se pone al día, «Configurar» (cada casilla, «Solo para
 ti», el objetivo, volver a lo de serie), la sincronización de la configuración (sin conflicto y con conflicto
 legible), el archivo de una versión más nueva, copiar, imprimir (solo la hoja, en blanco, con los gráficos en color y sin el botón de copiar), el móvil (las cuatro
-pestañas en una fila, tablas y gráficos sin desbordar, «Compartir» y tu inicial en Ajustes) y el atajo del icono.
+pestañas en una fila, tablas y gráficos de los cuatro reportes sin desbordar, «Compartir» y tu inicial en Ajustes) y el atajo del icono.
 
 ## Plan
 
@@ -630,6 +647,7 @@ pestañas en una fila, tablas y gráficos sin desbordar, «Compartir» y tu inic
 | **3.9 · A hoy, ánimo y género** ✅ | «A hoy» en lugar del resumen de hotel, el ánimo como sección en cada reporte, el reporte de género y el campo género en la persona; el Excel con Género, «Para recordar» y «¿Cómo lo ves?» |
 | **3.10 · Plantillas para editar** ✅ | Plantillas vacías o con tus datos; interacciones, tareas y datos de indicadores salen en el Excel y se editan subiéndolo (por ID app) |
 | **3.11 · Ánimo y género en gráficos** ✅ | Índice de ánimo, semáforo por hotel, el equipo en bolitas, mapa de calor; pirámides y barras de género; «Lo que dicen los datos» con reglas fijas; copiar el ánimo con bolitas |
+| **3.12 · A hoy, semanal y mensual en gráficos** ✅ | Tablero de hoteles, personas con su bolita, pista de 90 días, tira de aniversarios, vencidas por antigüedad, tarjetas de indicadores, el año en barras; los 7 días y los hoteles tocados, por hotel con bolitas, agenda día a día; titular del mes, barritas de 6 meses, calendario, cobertura en barras; «Lo que dicen los datos» de la semana y del mes |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

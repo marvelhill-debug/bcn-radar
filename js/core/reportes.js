@@ -9,10 +9,10 @@ import { get, list, save } from './store.js';
 import {
   hoteles, personasDe, interaccionesDe, tituloInteraccion, hotelDeTarea, tareasPendientes, ultimaVisita,
   ultimoContacto, umbralContacto, radarPersonas, direccionDe, asignacionActual, hotelesDe, diasEnPuesto, aniversarios,
-  preocupan, semanaDe, sumarDias, nombrePersona, esDireccion, termometroA, intsDePersona,
+  preocupan, semanaDe, sumarDias, esDireccion, termometroA, intsDePersona,
 } from './consultas.js';
 import { TIPO_VISITA, tipoInteraccion, esCentro, HITOS_NUEVO, fmtPuesto, nombreTermometro, GENEROS } from './schema.js';
-import { visibles, comparar, infoPeriodo, fmt, comparaConBcn, periodos, nombreMes } from './indicadores.js';
+import { visibles, comparar, infoPeriodo, fmt, fmtDelta, juicio, series, comparaConBcn, periodos, nombreMes } from './indicadores.js';
 import { hoyISO, parseISODate, toISODate, fmtFecha, plural } from '../ui.js';
 
 // ── Secciones de cada reporte (id, nombre en «Configurar», de serie) ─────────
@@ -27,43 +27,44 @@ export const REPORTES = [
 export const SIN_PERIODO = new Set(['hoy', 'genero']);
 
 const COMUNES = {
-  cifras: 'Cifras: visitas, interacciones y personas vistas',
   visitas: 'Visitas: qué hotel y qué día',
-  hoteles: 'Por hotel: interacciones y a quién viste',
-  tareas: 'Tareas cerradas y vencidas',
+  hoteles: 'Por hotel: la visita y a quién viste (con el color de su semáforo)',
+  tareas: 'Tareas: hechas y vencidas, con sus días de retraso',
   interacciones: 'Lista de interacciones con su asunto',
 };
 
 export const SECCIONES = {
   hoy: [
-    ['situacion', 'El hotel: quién lo dirige, última visita y cobertura a hoy (con todos, una fila por hotel)', true],
+    ['situacion', 'El hotel: quién lo dirige, última visita y cobertura a hoy (con todos, el tablero: lo más urgente arriba)', true],
     ['animo', 'Ánimo: el índice, el equipo en bolitas (con todos, el semáforo por hotel), lo que dicen los datos y quién te preocupa', true],
     ['personas', 'Personas: clave sin contacto, a quién te toca ver, primeros 90 días y aniversarios de los próximos 30 días', true],
-    ['pendiente', 'Lo pendiente: tareas abiertas, las vencidas primero', true],
-    ['indicadores', 'Indicadores: último dato cargado frente al objetivo y al total BCN, y el año', true],
-    ['anio', 'El año hasta hoy: visitas, interacciones y personas vistas', true],
+    ['pendiente', 'Lo pendiente: lo vencido por antigüedad y lo que está por vencer', true],
+    ['indicadores', 'Indicadores: tarjetas con el último dato frente al objetivo, el año y 12 meses', true],
+    ['anio', 'El año hasta hoy: visitas, interacciones y personas, mes a mes', true],
   ],
   semanal: [
-    ['cifras', COMUNES.cifras, true],
+    ['cifras', 'Cifras: visitas, interacciones y personas, los 7 días y los hoteles que has tocado', true],
     ['visitas', COMUNES.visitas, true],
     ['hoteles', COMUNES.hoteles, true],
     ['tareas', COMUNES.tareas, true],
     ['animo', 'Ánimo: el índice al acabar la semana y quién te preocupa', true],
-    ['viene', 'Lo que viene la semana próxima: tareas, días 30/60/90 y aniversarios', true],
+    ['viene', 'Lo que viene la semana próxima: tareas, días 30/60/90 y aniversarios, día a día', true],
+    ['datos', 'Lo que dicen los datos de la semana', true],
     ['interacciones', COMUNES.interacciones, false],
   ],
   mensual: [
-    ['cifras', COMUNES.cifras, true],
+    ['cifras', 'Portada: el titular del mes y las cifras con sus 6 últimos meses', true],
     ['comparacion', 'Comparación con el mes anterior (▲▼)', true],
-    ['visitas', COMUNES.visitas, true],
+    ['visitas', 'Visitas: el mes en un calendario y qué hotel qué día', true],
     ['hoteles', COMUNES.hoteles, true],
     ['cobertura', 'Cobertura: personas vistas dentro de su umbral y máximo de días sin visita, por hotel', true],
     ['tareas', COMUNES.tareas, true],
-    ['indicadores', 'Indicadores del mes: total BCN frente al objetivo', true],
+    ['indicadores', 'Indicadores del mes: tarjetas con 12 meses frente al objetivo', true],
     ['animo', 'Ánimo: el índice, el semáforo por hotel, 8 semanas en un mapa de calor y quién te preocupa', true],
     ['viene', 'Lo que viene el mes próximo: tareas, días 30/60/90 y aniversarios', true],
+    ['datos', 'Lo que dicen los datos del mes', true],
     ['interacciones', COMUNES.interacciones, false],
-    ['claveSin', 'Personas clave sin contacto', false],
+    ['claveSin', 'Personas clave sin contacto, frente a su umbral', false],
   ],
   genero: [
     ['numero', 'El número: % de mujeres frente al objetivo', true],
@@ -237,8 +238,8 @@ function delta(cur, prev, etiqueta) {
   return { txt: `${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${d ? Math.abs(d) : ''}`.trim(), signo: Math.sign(d), vs: etiqueta };
 }
 
-function bloqueCifras(c, prev = null, etiquetaPrev = '') {
-  const it = (l, k) => ({ l, v: String(c[k]), d: prev ? delta(c[k], prev[k], etiquetaPrev) : null });
+function bloqueCifras(c, prev = null, etiquetaPrev = '', seis = null) {
+  const it = (l, k) => ({ l, v: String(c[k]), d: prev ? delta(c[k], prev[k], etiquetaPrev) : null, ...(seis ? { serie: seis.map((x) => x[k]) } : {}) });
   return {
     t: 'cifras',
     items: [it('Visitas', 'visitas'), it('Interacciones', 'interacciones'), it('Personas distintas', 'personas')],
@@ -247,41 +248,6 @@ function bloqueCifras(c, prev = null, etiquetaPrev = '') {
 
 function bloqueVisitas(ints) {
   return lista(ints.filter(esVisita).map((i) => ({ txt: nombreHotel(i.data.hotelId), meta: diaCorto(i.data.fecha) })), 'Ninguna visita.');
-}
-
-function bloquesPorHotel(ints) {
-  const porHotel = new Map();
-  ints.forEach((i) => (porHotel.get(i.data.hotelId) || porHotel.set(i.data.hotelId, []).get(i.data.hotelId)).push(i));
-  if (!porHotel.size) return [nada('Ninguna interacción.')];
-  const orden = hoteles().map((h) => h.id).filter((id) => porHotel.has(id));
-  [...porHotel.keys()].forEach((id) => !orden.includes(id) && orden.push(id));
-  return orden.map((hid) => {
-    const xs = porHotel.get(hid);
-    const vis = xs.filter(esVisita).length;
-    const otras = xs.length - vis;
-    const gente = [...personasVistas(xs)].map((pid) => nombrePersona(pid)).sort((a, b) => a.localeCompare(b, 'es'));
-    const cuenta = [otras ? plural(otras, 'interacción', 'interacciones') : '', vis ? plural(vis, 'visita', 'visitas') : ''].filter(Boolean).join(' · ');
-    return { t: 'lista', items: [{ txt: nombreHotel(hid), meta: cuenta, sub: gente.length ? `Viste a: ${gente.join(', ')}` : '' }] };
-  });
-}
-
-function bloquesTareas(a, b, hotelId, conHotel) {
-  const hoy = hoyISO();
-  const ts = tareasDe(hotelId);
-  const meta = (t, f) => [conHotel ? hotelDeTarea(t)?.data.nombre : '', f].filter(Boolean).join(' · ');
-  const cerradas = ts
-    .filter((t) => t.data.estado === 'completada' && enRango(t.data.fechaFin, a, b))
-    .sort((x, y) => x.data.fechaFin.localeCompare(y.data.fechaFin))
-    .map((t) => ({ txt: t.data.descripcion, meta: meta(t, `hecha ${fmtFecha(t.data.fechaFin)}`), cls: 'ok' }));
-  const vencidas = tareasPendientes(hotelId)
-    .filter((t) => t.data.fechaPrevista && t.data.fechaPrevista < hoy)
-    .map((t) => ({ txt: t.data.descripcion, meta: meta(t, `venció ${fmtFecha(t.data.fechaPrevista)}`), cls: 'mal' }));
-  return [
-    { t: 'sub', txt: `Cerradas · ${cerradas.length}` },
-    lista(cerradas, 'Ninguna.'),
-    { t: 'sub', txt: `Vencidas, a día de hoy · ${vencidas.length}` },
-    lista(vencidas, 'Ninguna.'),
-  ];
 }
 
 function bloquesViene(a, b, hotelId) {
@@ -529,27 +495,461 @@ export function frasesAnimo(hotelId = null) {
 }
 const bloqueFrases = (items, vacio = 'Nada que destacar.') => (items.length ? { t: 'frases', items } : { t: 'nota', txt: vacio });
 
-/** Tabla de indicadores visibles de un mes: de un hotel (con su total BCN) o, sin hotel, el total BCN. */
-function bloquesIndicadores(hotelId, mes) {
-  const filas = [];
-  visibles().forEach((i) => {
-    const c = comparar(hotelId, i.code, mes, 'mes');
-    if (c.v == null && c.prev == null) return;
-    const celda = (v, cls = '') => ({ v: fmt(i.code, v), cls });
-    const marca = c.jObj === 'bien' ? 'bien' : c.jObj === 'mal' ? 'mal' : '';
-    filas.push(
-      hotelId
-        ? [i.corto || i.nombre, celda(c.v, marca), celda(c.objetivo), celda(c.prev), celda(comparaConBcn(i) ? c.bcn : null)]
-        : [i.corto || i.nombre, celda(c.v, marca), celda(c.objetivo), celda(c.prev)],
-    );
+// ── Bloques visuales de A hoy, semanal y mensual ───────────────────────────
+// Cada uno lleva los datos ya calculados; la vista los pinta (reportes-graficos.js) y textoBloque los pasa a texto.
+
+const DIAS_C = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const UMBRAL_VISITA = 15;
+/** «Xavi Ros» → «XR» (para las bolitas con iniciales). */
+const iniciales = (nombre) =>
+  String(nombre || '?')
+    .split(/\s+/)
+    .filter((w) => w && !/^(de|del|la|las|los|y|i)$/i.test(w))
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toLocaleUpperCase('es'))
+    .join('') || '?';
+const termoValor = (pid, ref) => termoHasta(pid, ref)?.valor || '';
+/** Días desde la última visita a un hotel hasta `ref` (null si no hay ninguna). */
+function diasSinVisita(hotelId, ref) {
+  const v = interaccionesDe({ hotelId }).find((i) => esVisita(i) && i.data.fecha && i.data.fecha <= ref);
+  return v ? diasEntre(v.data.fecha, ref) : null;
+}
+
+/** H1: con todos, una fila por hotel (lo más urgente arriba): días sin visita, cobertura y vencidas. */
+function bloqueTablero(hoy) {
+  const filas = hoteles().map((x) => {
+    const cob = cobertura(x.id, hoy, hoy);
+    return {
+      nombre: x.data.nombre,
+      centro: esCentro(x),
+      dias: esCentro(x) ? null : ultimaVisita(x.id).dias,
+      cob: cob.pct,
+      dentro: cob.dentro,
+      total: cob.total,
+      venc: tareasPendientes(x.id).filter((t) => t.data.fechaPrevista && t.data.fechaPrevista < hoy).length,
+    };
   });
-  if (!filas.length) return [nada(`Sin datos de indicadores de ${nombreMesLargo(mes).toLowerCase()}.`)];
-  const info = infoPeriodo(mes);
-  const estado = info?.cierre ? 'Cierre de mes.' : info?.fechaCorte ? `Provisional, con corte a ${fmtFecha(info.fechaCorte)}.` : '';
+  const peso = (f) => (f.centro ? -1 : f.dias == null ? 1e6 : f.dias);
+  filas.sort((a, b) => peso(b) - peso(a) || (a.cob ?? 101) - (b.cob ?? 101) || a.nombre.localeCompare(b.nombre, 'es'));
+  return filas.length ? { t: 'tablero', filas, umbral: UMBRAL_VISITA } : nada('Sin hoteles.');
+}
+
+/** H2: personas con su bolita (iniciales y color del semáforo) y una etiqueta con el porqué. */
+const itemGente = (p, meta, tag, tagCls = '') => ({ txt: `${p.data.nombre}${estrella(p)}`, meta, tag, tagCls, ini: iniciales(p.data.nombre), v: termoValor(p.id, hoyISO()) });
+const bloqueGente = (items, vacio) => (items.length ? { t: 'gente', items } : nada(vacio));
+
+/** H2: primeros 90 días, cada persona en su pista (0, 30, 60 y 90). */
+const bloquePista = (items, vacio) => (items.length ? { t: 'pista', items } : nada(vacio));
+
+/** H2: aniversarios de los próximos 30 días en una tira de 31 días, con su lista. */
+function bloqueTira(desde, n, xs) {
+  if (!xs.length) return nada('Ninguno.');
+  return {
+    t: 'tira',
+    n,
+    marcas: [...new Set(xs.map((x) => diasEntre(desde, x.fecha)))],
+    items: xs.map((x) => ({ txt: `${x.persona.data.nombre}${estrella(x.persona)}`, meta: x.meta })),
+  };
+}
+
+/** H3: lo vencido por antigüedad (menos de 7 días, de 7 a 30 y más de 30) y las más viejas. */
+function bloqueVencidas(vencidas, hoy, conHotel, max = 5) {
+  const xs = vencidas
+    .map((t) => ({ t, dias: diasEntre(t.data.fechaPrevista, hoy) }))
+    .sort((a, b) => b.dias - a.dias);
+  const tramos = { a: xs.filter((x) => x.dias < 7).length, b: xs.filter((x) => x.dias >= 7 && x.dias <= 30).length, c: xs.filter((x) => x.dias > 30).length };
+  return {
+    t: 'retraso',
+    tramos,
+    total: xs.length,
+    mas: Math.max(0, xs.length - max),
+    items: xs.slice(0, max).map(({ t, dias }) => ({ txt: t.data.descripcion, meta: [conHotel ? hotelDeTarea(t)?.data.nombre : '', `venció ${fmtFecha(t.data.fechaPrevista)}`].filter(Boolean).join(' · '), dias })),
+  };
+}
+
+/** Línea de un indicador: «▲ 0,1 pp vs nov». */
+function deltaInd(code, d, vs) {
+  if (d == null) return null;
+  const txt = fmtDelta(code, d).replace(/^[+−±]/, '');
+  return { txt: `${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d) < 1e-9 ? '' : txt} ${vs}`.replace(/\s+/g, ' ').trim() };
+}
+
+/**
+ * H4 y M4: una tarjeta por indicador visible con su valor, frente al objetivo y los últimos 12 meses.
+ * A hoy (`mes` null): el último dato cargado de cada uno, con la barra frente al objetivo y el año.
+ * Mensual: el dato de ese mes, con ▲▼ frente al mes anterior.
+ */
+function bloquesKpis(hotelId, mes = null) {
+  const hoy = !mes;
+  const mesHoy = mesDe();
+  const ps = periodos().filter((p) => p <= mesHoy).reverse();
+  const datos = visibles()
+    .map((i) => ({ i, p: mes || ps.find((q) => comparar(hotelId, i.code, q, 'mes').v != null) }))
+    .filter(({ i, p }) => {
+      if (!p) return false;
+      const c = comparar(hotelId, i.code, p, 'mes');
+      return c.v != null || (!hoy && c.prev != null);
+    });
+  if (!datos.length) return [nada(hoy ? 'Todavía no hay datos de indicadores cargados.' : `Sin datos de indicadores de ${nombreMesLargo(mes).toLowerCase()}.`)];
+  const ult = datos.reduce((m, x) => (x.p > m ? x.p : m), datos[0].p);
+  const items = datos.map(({ i, p }) => {
+    const c = comparar(hotelId, i.code, p, 'mes');
+    const s = series(hotelId, i.code, p, 'mes');
+    const a = hoy ? comparar(hotelId, i.code, p, 'acum') : null;
+    const vsMes = MESES_C[Number(moverMes(p, -1).slice(5, 7)) - 1];
+    return {
+      nombre: i.corto || i.nombre,
+      v: fmt(i.code, c.v),
+      num: c.v,
+      j: c.jObj,
+      obj: c.objetivo != null ? fmt(i.code, c.objetivo) : null,
+      objNum: c.objetivo,
+      serie: s.valor,
+      mes: hoy && p !== ult ? nombreMes(p) : '',
+      delta: hoy ? null : deltaInd(i.code, c.dMes, `vs ${vsMes}`),
+      jd: hoy ? '' : c.jMes,
+      bcn: hotelId && comparaConBcn(i) && c.bcn != null ? fmt(i.code, c.bcn) : null,
+      anio: a?.v != null ? fmt(i.code, a.v) : null,
+    };
+  });
+  const info = infoPeriodo(hoy ? ult : mes);
+  const estado = info?.cierre ? 'cierre de mes' : info?.fechaCorte ? `provisional, con corte a ${fmtFecha(info.fechaCorte)}` : '';
+  const nota = hoy
+    ? `Último dato cargado: ${nombreMesLargo(ult).toLowerCase()}${estado ? ` (${estado})` : ''}. La barra: el valor; la raya, el objetivo. La línea: los últimos 12 meses. Año: de enero a ese mes.`
+    : `${estado ? `${mayus(estado)}. ` : ''}La línea: los últimos 12 meses; la discontinua, el objetivo. El punto: este mes (verde si cumple).`;
+  return [{ t: 'kpis', bala: hoy, items }, { t: 'nota', txt: nota }];
+}
+
+/** H5: el año mes a mes (visitas e interacciones). */
+function bloqueMeses(anio, hotelId) {
+  const mesHoy = mesDe();
+  const items = Array.from({ length: 12 }, (_, k) => {
+    const mes = `${anio}-${String(k + 1).padStart(2, '0')}`;
+    const futuro = mes > mesHoy;
+    const c = futuro ? { visitas: 0, interacciones: 0 } : cifras(`${mes}-01`, finDeMes(mes), hotelId);
+    return { l: MESES_C[k], mes, visitas: c.visitas, interacciones: c.interacciones, futuro };
+  });
+  const conDatos = items.filter((x) => !x.futuro && x.visitas + x.interacciones);
+  const mejor = conDatos.reduce((m, x) => (!m || x.visitas + x.interacciones > m.visitas + m.interacciones ? x : m), null);
   return [
-    { t: 'tabla', cab: hotelId ? ['Indicador', 'Valor', 'Objetivo', 'Mes anterior', 'Total BCN'] : ['Indicador', 'Total BCN', 'Objetivo', 'Mes anterior'], filas, num: true },
-    ...(estado ? [{ t: 'nota', txt: estado }] : []),
+    { t: 'meses', items },
+    ...(mejor && conDatos.length > 1 ? [{ t: 'nota', txt: `Tu mejor mes: ${MESES[Number(mejor.mes.slice(5)) - 1]} (${mejor.visitas + mejor.interacciones} entre visitas e interacciones).` }] : []),
   ];
+}
+
+/** S1: los 7 días de la semana (interacciones de cada día y si hubo visita) y los hoteles que has tocado. */
+function bloquesSemanaDias(per, ints, hotelId) {
+  const hoy = hoyISO();
+  const dias = Array.from({ length: 7 }, (_, k) => {
+    const f = sumarDias(per.desde, k);
+    const xs = ints.filter((i) => i.data.fecha === f);
+    return { f, l: `${DIAS_C[k]} ${Number(f.slice(8, 10))}`, n: xs.filter((i) => !esVisita(i)).length, visita: xs.some(esVisita), futuro: f > hoy };
+  });
+  const out = [{ t: 'dias', items: dias }];
+  if (!hotelId) {
+    const tocados = new Set(ints.map((i) => i.data.hotelId));
+    const hs = hoteles();
+    out.push({ t: 'sub', txt: `Hoteles que has tocado · ${hs.filter((h) => tocados.has(h.id)).length} de ${hs.length}` }, { t: 'chips', items: hs.map((h) => ({ txt: h.data.nombre, ok: tocados.has(h.id) })) });
+  }
+  return out;
+}
+
+/** M1: las cifras del mes, cada una con sus 6 últimos meses. */
+function seisMeses(mes, hotelId) {
+  return Array.from({ length: 6 }, (_, k) => {
+    const m = moverMes(mes, k - 5);
+    return cifras(`${m}-01`, finDeMes(m), hotelId);
+  });
+}
+
+/** M1: el titular del mes, de reglas fijas: lo más destacado de las cifras y, si lo hay, el hotel que se queda sin verte. */
+function titularMes(per, hotelId, c, prev) {
+  if (!c.visitas && !c.interacciones) return { t: 'titular', partes: [{ txt: per.actual ? 'Mes en curso: todavía sin actividad registrada.' : 'Un mes sin actividad registrada.' }] };
+  const cambio = (a, b, min) => (b >= min ? Math.round(((a - b) / b) * 100) : null);
+  const pv = per.actual ? null : cambio(c.visitas, prev.visitas, 3);
+  const pi = per.actual ? null : cambio(c.interacciones, prev.interacciones, 5);
+  let partes;
+  let tono = 0;
+  if (pv != null && pv >= 20) [partes, tono] = [[{ txt: 'Un mes de mucha calle: ' }, { txt: `+${pv} % de visitas`, cls: 'ok' }], 1];
+  else if (pv != null && pv <= -20) [partes, tono] = [[{ txt: 'Un mes de más despacho: ' }, { txt: `−${-pv} % de visitas`, cls: 'mal' }], -1];
+  else if (pi != null && pi >= 20) [partes, tono] = [[{ txt: 'Más conversaciones: ' }, { txt: `+${pi} % de interacciones`, cls: 'ok' }], 1];
+  else if (pi != null && pi <= -20) [partes, tono] = [[{ txt: 'Menos conversaciones: ' }, { txt: `−${-pi} % de interacciones`, cls: 'mal' }], -1];
+  else
+    partes = [
+      { txt: per.actual ? 'En lo que va de mes: ' : 'Un mes de ' },
+      { txt: `${plural(c.visitas, 'visita', 'visitas')} y ${plural(c.interacciones, 'interacción', 'interacciones')}`, cls: 'dest' },
+      { txt: ` con ${plural(c.personas, 'persona distinta', 'personas distintas')}` },
+    ];
+  if (!hotelId) {
+    const ref = per.actual ? hoyISO() : per.hasta;
+    const sin = hoteles().filter((h) => !esCentro(h) && personasDe(h.id).length && !intsEn(per.desde, ref, h.id).some(esVisita));
+    if (sin.length) {
+      const une = tono > 0 ? ', pero ' : ', y ';
+      const txt =
+        sin.length === 1
+          ? per.actual
+            ? `todavía no has ido a ${sin[0].data.nombre}`
+            : `${sin[0].data.nombre} se queda sin verte`
+          : `${sin.length} hoteles se quedan sin visita`;
+      partes.push({ txt: une }, { txt, cls: 'mal' });
+    }
+  }
+  partes.push({ txt: '.' });
+  return { t: 'titular', partes };
+}
+
+/** M2: el mes en un calendario (interacciones de cada día, los días con visita) y qué hotel se visitó qué día. */
+function bloquesCalendario(per, ints) {
+  const hoy = hoyISO();
+  const n = Number(per.hasta.slice(8, 10));
+  const dias = Array.from({ length: n }, (_, k) => {
+    const f = sumarDias(per.desde, k);
+    const xs = ints.filter((i) => i.data.fecha === f);
+    return { f, d: k + 1, n: xs.filter((i) => !esVisita(i)).length, visitas: xs.filter(esVisita).map((i) => nombreHotel(i.data.hotelId)), futuro: f > hoy };
+  });
+  const porHotel = new Map();
+  dias.forEach((x) => x.visitas.forEach((h) => (porHotel.get(h) || porHotel.set(h, []).get(h)).push(x.d)));
+  const mesC = MESES_C[Number(per.ref.slice(5, 7)) - 1];
+  const hoteles_ = [...porHotel].map(([nombre, ds]) => ({ nombre, txt: `${enumerar(ds.map(String))} ${mesC}` }));
+  // Lo que dice el calendario: el día de la semana fuerte y la racha más larga sin visitas.
+  const notas = [];
+  const pasados = dias.filter((x) => !x.futuro);
+  const porDia = Array(7).fill(0);
+  pasados.forEach((x) => (porDia[(parseISODate(x.f).getDay() + 6) % 7] += x.n));
+  const total = porDia.reduce((a, b) => a + b, 0);
+  const top = porDia.indexOf(Math.max(...porDia));
+  if (total >= 8 && porDia[top] / total >= 0.3) notas.push(`Los ${['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'][top]}, tu día fuerte (${porDia[top]} de ${total} interacciones).`);
+  let racha = null;
+  let ini = null;
+  pasados.forEach((x, k) => {
+    if (!x.visitas.length) {
+      ini ??= x.d;
+      const largo = x.d - ini + 1;
+      if (!racha || largo > racha.largo) racha = { ini, fin: x.d, largo };
+    } else ini = null;
+    if (k === pasados.length - 1) ini = null;
+  });
+  if (racha && racha.largo >= 7 && racha.largo < pasados.length) notas.push(`Del ${racha.ini} al ${racha.fin}, ${racha.largo} días seguidos sin visitas.`);
+  return [{ t: 'calendario', primero: (parseISODate(per.desde).getDay() + 6) % 7, dias, hoteles: hoteles_ }, ...(notas.length ? [{ t: 'nota', txt: notas.join(' ') }] : [])];
+}
+
+/** M3: cobertura por hotel en barras (lo peor arriba) con el máximo de días sin visita. */
+function bloqueCobertura(hs, per) {
+  const filas = hs
+    .map((h) => {
+      const c = cobertura(h.id, per.desde, per.hasta);
+      return { nombre: h.data.nombre, pct: c.pct, dentro: c.dentro, total: c.total, centro: esCentro(h), max: c.maxSinVisita };
+    })
+    .sort((a, b) => (a.pct ?? 101) - (b.pct ?? 101) || a.nombre.localeCompare(b.nombre, 'es'));
+  return filas.length ? { t: 'cobertura', filas, umbral: UMBRAL_VISITA } : nada('Sin hoteles.');
+}
+
+/** S2: por hotel, la visita y a quién viste (una bolita por persona, con el color de su semáforo). */
+function bloquePorHotel(ints, hotelId, ref, cuando) {
+  const porHotel = new Map();
+  ints.forEach((i) => (porHotel.get(i.data.hotelId) || porHotel.set(i.data.hotelId, []).get(i.data.hotelId)).push(i));
+  const ids = hotelId ? [hotelId] : hoteles().map((h) => h.id);
+  [...porHotel.keys()].forEach((id) => !ids.includes(id) && (!hotelId || id === hotelId) && ids.push(id));
+  const filas = ids.map((hid) => {
+    const xs = porHotel.get(hid) || [];
+    const vis = xs.filter(esVisita).length;
+    const otras = xs.length - vis;
+    const gente = [...personasVistas(xs)].map((pid) => get(pid)).sort((a, b) => a.data.nombre.localeCompare(b.data.nombre, 'es'));
+    return {
+      nombre: nombreHotel(hid),
+      cuenta: [otras ? plural(otras, 'interacción', 'interacciones') : '', vis ? plural(vis, 'visita', 'visitas') : ''].filter(Boolean).join(' · '),
+      visitas: vis,
+      personas: gente.map((p) => ({ ini: iniciales(p.data.nombre), nombre: `${p.data.nombre}${estrella(p)}`, v: termoValor(p.id, ref) })),
+    };
+  });
+  const con = filas.filter((f) => f.cuenta);
+  if (!con.length) return nada('Ninguna interacción.');
+  // Primero los que tienen actividad (en el orden de siempre); luego, los que se quedan sin tocar.
+  const peso = (f) => (f.cuenta ? 0 : 1);
+  filas.sort((a, b) => peso(a) - peso(b));
+  return { t: 'porhotel', filas, cuando };
+}
+
+/** S3: las tareas hechas en el periodo y las vencidas a hoy, con sus días de retraso. */
+function bloquesTareasVisual(a, b, hotelId, conHotel, cuando) {
+  const hoy = hoyISO();
+  const hechas = tareasDe(hotelId)
+    .filter((t) => t.data.estado === 'completada' && enRango(t.data.fechaFin, a, b))
+    .sort((x, y) => x.data.fechaFin.localeCompare(y.data.fechaFin))
+    .map((t) => ({ txt: t.data.descripcion, meta: [conHotel ? hotelDeTarea(t)?.data.nombre : '', diaCorto(t.data.fechaFin)].filter(Boolean).join(' · ') }));
+  const vencidas = tareasPendientes(hotelId).filter((t) => t.data.fechaPrevista && t.data.fechaPrevista < hoy);
+  return [
+    { t: 'sub', txt: `Hechas ${cuando} · ${hechas.length}` },
+    hechas.length ? { t: 'hechas', items: hechas } : nada('Ninguna.'),
+    { t: 'sub', txt: `Vencidas, a día de hoy · ${vencidas.length}` },
+    vencidas.length ? bloqueVencidas(vencidas, hoy, conHotel, 8) : nada('Ninguna.'),
+  ];
+}
+
+/** S4: la semana próxima en 7 casillas (tareas ✓, días 30/60/90 🌱 y aniversarios 🎂) y su lista. */
+function bloqueAgenda(a, hotelId) {
+  const conHotel = !hotelId;
+  const b = sumarDias(a, 6);
+  const xs = [];
+  tareasPendientes(hotelId)
+    .filter((t) => enRango(t.data.fechaPrevista, a, b))
+    .forEach((t) => xs.push({ f: t.data.fechaPrevista, ic: '✓', k: 'tarea', txt: t.data.descripcion, meta: conHotel ? hotelDeTarea(t)?.data.nombre || '' : '' }));
+  personasDe(hotelId).forEach((p) => {
+    const e = diasEnPuesto(p.id);
+    if (!e) return;
+    HITOS_NUEVO.forEach((h) => {
+      const f = sumarDias(e.asignacion.data.desde, h);
+      if (enRango(f, a, b)) xs.push({ f, ic: '🌱', k: 'hito', txt: `Día ${h} · ${p.data.nombre}${estrella(p)}`, meta: quien(p.id, e.asignacion.data.hotelId, conHotel) });
+    });
+  });
+  aniversarios(a, b, hotelId).forEach((x) => xs.push({ f: x.fecha, ic: '🎂', k: 'aniv', txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${plural(x.anios, 'año', 'años')} en ${nombreHotel(x.hotelId)}`, meta: '' }));
+  xs.sort((x, y) => x.f.localeCompare(y.f));
+  const dias = Array.from({ length: 7 }, (_, k) => {
+    const f = sumarDias(a, k);
+    return { f, d: DIAS_C[k], n: Number(f.slice(8, 10)), items: xs.filter((x) => x.f === f).map(({ ic, k: tipo }) => ({ ic, k: tipo })) };
+  });
+  return { t: 'agenda', dias, items: xs.map((x) => ({ ...x, dia: diaCorto(x.f) })) };
+}
+
+/** M5: personas clave sin contacto, con sus días frente a su umbral. */
+function bloqueUmbral(xs, vacio) {
+  return xs.length ? { t: 'umbral', items: xs } : nada(vacio);
+}
+
+/**
+ * Lo que dicen los datos de una semana: frases de reglas fijas sobre tus datos (nada sale de la app).
+ * Cada regla habla solo si hay algo que decir; como mucho, 5.
+ */
+export function frasesSemana(ref, hotelId = null) {
+  const per = periodo('semanal', ref);
+  const hoy = hoyISO();
+  const fin = per.hasta < hoy ? per.hasta : hoy;
+  const ints = intsEn(per.desde, per.hasta, hotelId);
+  const hs = hotelId ? [get(hotelId)].filter(Boolean) : hoteles();
+  const out = [];
+  // 1. Hoteles que llevan más de 15 días sin visita (y esta semana tampoco).
+  const lejos = hs.filter((h) => !esCentro(h) && personasDe(h.id).length && !ints.some((i) => esVisita(i) && i.data.hotelId === h.id)).map((h) => ({ h, d: diasSinVisita(h.id, fin) })).filter((x) => x.d == null || x.d > UMBRAL_VISITA);
+  if (lejos.length === 1) out.push({ ic: '👣', b: `${lejos[0].h.data.nombre}: ${lejos[0].d == null ? 'ninguna visita registrada' : `${lejos[0].d} días sin pisarlo`}.`, txt: 'Esta semana tampoco.', cls: 'mal' });
+  else if (lejos.length > 1) out.push({ ic: '👣', b: `${lejos.length} hoteles llevan más de ${UMBRAL_VISITA} días sin visita:`, txt: `${enumerar(lejos.map((x) => x.h.data.nombre))}.`, cls: 'mal' });
+  // 2. Un hotel se lleva buena parte de la semana.
+  const conv = ints.filter((i) => !esVisita(i));
+  if (!hotelId && conv.length >= 6) {
+    const cuenta = new Map();
+    conv.forEach((i) => cuenta.set(i.data.hotelId, (cuenta.get(i.data.hotelId) || 0) + 1));
+    const [hid, n] = [...cuenta].sort((a, b) => b[1] - a[1])[0];
+    const pct = Math.round((n / conv.length) * 100);
+    if (pct >= 40) out.push({ ic: '🎯', b: `El ${pct} % de la semana, en ${nombreHotel(hid)}`, txt: `(${n} de ${conv.length} interacciones).`, cls: '' });
+  }
+  // 3. Personas clave: a cuántas viste y quién se sale de su umbral.
+  const clave = [...new Map(hs.flatMap((h) => personasDe(h.id)).filter((p) => p.data.clave).map((p) => [p.id, p])).values()];
+  if (clave.length >= 2) {
+    const vistas = personasVistas(ints);
+    const k = clave.filter((p) => vistas.has(p.id)).length;
+    const fuera = clave.filter((p) => {
+      const d = contactoHasta(p.id, fin);
+      return d == null || d > umbralContacto(p.id);
+    });
+    const nombres = fuera.map((p) => p.data.nombre);
+    const lista_ = nombres.length > 3 ? `${nombres.slice(0, 3).join(', ')} y ${nombres.length - 3} más` : enumerar(nombres);
+    if (k || fuera.length)
+      out.push({ ic: '★', b: `Viste a ${k} de tus ${clave.length} personas clave.`, txt: fuera.length ? `Fuera de su umbral: ${lista_}.` : '', cls: fuera.length ? 'mal' : k === clave.length ? 'ok' : '' });
+  }
+  // 4. Tu semana frente a las 8 anteriores (personas distintas).
+  const c = personasVistas(ints).size;
+  const antes = Array.from({ length: 8 }, (_, k) => {
+    const d = sumarDias(per.desde, -7 * (k + 1));
+    return personasVistas(intsEn(d, sumarDias(d, 6), hotelId)).size;
+  });
+  const conDatos = antes.filter((x) => x > 0);
+  if (conDatos.length >= 3) {
+    const media = Math.round(conDatos.reduce((a, b) => a + b, 0) / conDatos.length);
+    if (c > Math.max(...antes)) out.push({ ic: '📈', b: 'Tu mejor semana en 2 meses:', txt: `${plural(c, 'persona distinta', 'personas distintas')} (la media, ${media}).`, cls: 'ok' });
+    else if (!per.actual && media >= 4 && c <= media / 2) out.push({ ic: '🌙', b: 'Semana tranquila:', txt: `${plural(c, 'persona distinta', 'personas distintas')}, la mitad o menos de tu media (${media}).`, cls: '' });
+  }
+  // 5. Tareas vencidas que se acumulan.
+  const venc = tareasPendientes(hotelId).filter((t) => t.data.fechaPrevista && t.data.fechaPrevista < hoy);
+  if (venc.length >= 3) {
+    const viejas = venc.filter((t) => diasEntre(t.data.fechaPrevista, hoy) > 30).length;
+    out.push({ ic: '⏰', b: `Se te acumulan ${venc.length} tareas vencidas`, txt: viejas ? `(${viejas} de hace más de 30 días).` : '', cls: 'mal' });
+  }
+  return out.slice(0, 5);
+}
+
+/**
+ * Lo que dicen los datos de un mes: frases de reglas fijas sobre tus datos (nada sale de la app).
+ * Cada regla habla solo si hay algo que decir; como mucho, 5.
+ */
+export function frasesMes(mes, hotelId = null) {
+  const per = periodo('mensual', mes);
+  const hoy = hoyISO();
+  const fin = per.hasta < hoy ? per.hasta : hoy;
+  const ints = intsEn(per.desde, per.hasta, hotelId);
+  const hs = hotelId ? [get(hotelId)].filter(Boolean) : hoteles();
+  const out = [];
+  const visitas = ints.filter(esVisita);
+  // 1. Hoteles sin ninguna visita en el mes.
+  if (!hotelId) {
+    const sin = hs.filter((h) => !esCentro(h) && personasDe(h.id).length && !visitas.some((i) => i.data.hotelId === h.id));
+    const enCurso = per.actual ? ' (de momento)' : '';
+    if (sin.length === 1) {
+      const c = cobertura(sin[0].id, per.desde, per.hasta);
+      out.push({ ic: '🏨', b: `${sin[0].data.nombre}: 0 visitas en el mes${enCurso}`, txt: c.pct != null ? `y cobertura del ${c.pct} %.` : '', cls: 'mal' });
+    } else if (sin.length > 1) out.push({ ic: '🏨', b: `${sin.length} hoteles sin ninguna visita en el mes${enCurso}:`, txt: `${enumerar(sin.map((h) => h.data.nombre))}.`, cls: 'mal' });
+  }
+  // 2. Las visitas, concentradas en dos hoteles.
+  const visitables = hs.filter((h) => !esCentro(h));
+  if (!hotelId && visitas.length >= 5 && visitables.length >= 4) {
+    const cuenta = new Map();
+    visitas.forEach((i) => cuenta.set(i.data.hotelId, (cuenta.get(i.data.hotelId) || 0) + 1));
+    const top = [...cuenta].sort((a, b) => b[1] - a[1]).slice(0, 2);
+    const pct = Math.round((top.reduce((n, [, x]) => n + x, 0) / visitas.length) * 100);
+    if (top.length === 2 && pct >= 60) out.push({ ic: '⚖️', b: `El ${pct} % de tus visitas, a 2 hoteles`, txt: `(${enumerar(top.map(([id]) => nombreHotel(id)))}).`, cls: '' });
+  }
+  // 3. Un indicador que empeora 3 meses seguidos (en un hotel o en el total).
+  const sitios = hotelId ? [{ id: hotelId, nombre: nombreHotel(hotelId) }] : [...hs.map((h) => ({ id: h.id, nombre: h.data.nombre })), { id: null, nombre: 'el total BCN' }];
+  const ms = [moverMes(per.ref, -2), moverMes(per.ref, -1), per.ref];
+  let empeora = null;
+  for (const i of visibles()) {
+    if (empeora) break;
+    for (const s of sitios) {
+      const vs = ms.map((m) => comparar(s.id, i.code, m, 'mes').v);
+      if (vs.some((v) => v == null)) continue;
+      if (juicio(i.code, vs[1] - vs[0]) === 'mal' && juicio(i.code, vs[2] - vs[1]) === 'mal') {
+        empeora = { i, s, vs };
+        break;
+      }
+    }
+  }
+  if (empeora) out.push({ ic: '📉', b: `${empeora.i.corto || empeora.i.nombre} en ${empeora.s.nombre}: 3 meses seguidos empeorando`, txt: `(${empeora.vs.map((v) => fmt(empeora.i.code, v)).join(' → ')}).`, cls: 'mal' });
+  // 4. El mejor dato del año de un indicador (con al menos 3 meses cargados).
+  const meses = Array.from({ length: Number(per.ref.slice(5, 7)) }, (_, k) => `${per.ref.slice(0, 4)}-${String(k + 1).padStart(2, '0')}`);
+  for (const i of visibles()) {
+    if (!i.mejor) continue;
+    const vs = meses.map((m) => comparar(hotelId, i.code, m, 'mes').v);
+    const v = vs[vs.length - 1];
+    const otros = vs.slice(0, -1).filter((x) => x != null);
+    if (v == null || otros.length < 2) continue;
+    const mejor = i.mejor === 'baja' ? otros.every((x) => v < x) : otros.every((x) => v > x);
+    if (mejor) {
+      const o = comparar(hotelId, i.code, per.ref, 'mes').objetivo;
+      out.push({ ic: '✅', b: `${i.corto || i.nombre}: el mejor dato del año`, txt: `(${fmt(i.code, v)}${o != null ? `, objetivo ${fmt(i.code, o)}` : ''}).`, cls: 'ok' });
+      break;
+    }
+  }
+  // 5. Tu mes con más personas distintas.
+  const c = personasVistas(ints).size;
+  const antes = Array.from({ length: 5 }, (_, k) => {
+    const m = moverMes(per.ref, -(k + 1));
+    return personasVistas(intsEn(`${m}-01`, finDeMes(m), hotelId)).size;
+  });
+  if (antes.filter((x) => x > 0).length >= 3 && c > Math.max(...antes)) out.push({ ic: '🏆', b: 'Tu mes con más personas distintas de los últimos 6:', txt: `${c} (antes, como mucho ${Math.max(...antes)}).`, cls: 'ok' });
+  // 6. Hoteles por debajo del 50 % de cobertura.
+  const bajos = hs.filter((h) => {
+    const p = cobertura(h.id, per.desde, fin).pct;
+    return p != null && p < 50;
+  });
+  if (bajos.length) out.push({ ic: '🎯', b: `${plural(bajos.length, 'hotel', 'hoteles')} por debajo del 50 % de cobertura:`, txt: `${enumerar(bajos.map((h) => h.data.nombre))}.`, cls: '' });
+  return out.slice(0, 5);
 }
 
 // ── Los reportes ────────────────────────────────────────────────────────────
@@ -559,38 +959,6 @@ const seccion = (tipo, id, titulo, bloques) => ({ id, titulo, privado: PRIVADAS.
 const MAX_LISTA = 12;
 /** Corta una lista larga: las primeras y «y N más». */
 const recortar = (items, max = MAX_LISTA) => (items.length > max ? [...items.slice(0, max), { txt: `y ${items.length - max} más`, cls: 'mas' }] : items);
-
-/** El último dato cargado de cada indicador visible (hasta este mes), frente al objetivo y al total BCN, y el año. */
-function bloquesIndicadoresHoy(hotelId) {
-  const mesHoy = mesDe();
-  const ps = periodos().filter((p) => p <= mesHoy).reverse();
-  const datos = visibles()
-    .map((i) => ({ i, p: ps.find((q) => comparar(hotelId, i.code, q, 'mes').v != null) }))
-    .filter((x) => x.p);
-  if (!datos.length) return [nada('Todavía no hay datos de indicadores cargados.')];
-  const ult = datos.reduce((m, x) => (x.p > m ? x.p : m), datos[0].p);
-  const marca = (j) => (j === 'bien' ? 'bien' : j === 'mal' ? 'mal' : '');
-  const filas = datos.map(({ i, p }) => {
-    const c = comparar(hotelId, i.code, p, 'mes');
-    const a = comparar(hotelId, i.code, p, 'acum');
-    const celda = (v, cls = '') => ({ v: fmt(i.code, v), cls });
-    const ultimo = { v: `${fmt(i.code, c.v)}${p !== ult ? ` (${nombreMes(p)})` : ''}`, cls: marca(c.jObj) };
-    const anio = celda(a?.v ?? null, marca(a?.jObj));
-    return hotelId ? [i.corto || i.nombre, ultimo, celda(c.objetivo), celda(comparaConBcn(i) ? c.bcn : null), anio] : [i.corto || i.nombre, ultimo, celda(c.objetivo), anio];
-  });
-  const info = infoPeriodo(ult);
-  const estado = info?.cierre ? 'cierre de mes' : info?.fechaCorte ? `provisional, con corte a ${fmtFecha(info.fechaCorte)}` : '';
-  const mesC = MESES_C[Number(ult.slice(5, 7)) - 1];
-  return [
-    {
-      t: 'tabla',
-      cab: hotelId ? ['Indicador', `Último · ${mesC}`, 'Objetivo', 'Total BCN', `Año ${ult.slice(0, 4)}`] : ['Indicador', `Total BCN · ${mesC}`, 'Objetivo', `Año ${ult.slice(0, 4)}`],
-      filas,
-      num: true,
-    },
-    { t: 'nota', txt: `Último dato cargado: ${nombreMesLargo(ult).toLowerCase()}${estado ? ` (${estado})` : ''}. Año: de enero a ese mes; los que se suman, la suma; los demás, la media o el dato de cierre.` },
-  ];
-}
 
 /** La situación a hoy: la foto de hoy (un hotel o todos) y el año hasta hoy. */
 export function reporteHoy(hotelId = null) {
@@ -613,21 +981,10 @@ export function reporteHoy(hotelId = null) {
       items.push(['Cobertura a hoy', cob.pct == null ? 'Sin personas' : `${cob.pct} % · ${cob.dentro} de ${cob.total} vistas dentro de su umbral`, cob.pct != null && cob.pct < 50 ? 'mal' : '']);
       out.push(seccion('hoy', 'situacion', centro ? 'Centro de operaciones' : 'El hotel', [{ t: 'kv', items }]));
     } else {
-      const filas = hoteles().map((x) => {
-        const uv = ultimaVisita(x.id);
-        const cob = cobertura(x.id, hoy, hoy);
-        const venc = tareasPendientes(x.id).filter((t) => t.data.fechaPrevista && t.data.fechaPrevista < hoy).length;
-        return [
-          x.data.nombre,
-          esCentro(x) ? { v: 'no se visita' } : { v: uv.dias == null ? 'sin visitas' : hace(uv.dias), cls: uv.dias == null || uv.dias > 15 ? 'mal' : '' },
-          { v: cob.pct == null ? '—' : `${cob.pct} %`, cls: cob.pct != null && cob.pct < 50 ? 'mal' : '' },
-          { v: String(venc), cls: venc ? 'mal' : '' },
-        ];
-      });
       out.push(
         seccion('hoy', 'situacion', 'Los hoteles', [
-          filas.length ? { t: 'tabla', cab: ['Hotel', 'Última visita', 'Cobertura', 'Vencidas'], filas, num: true } : nada('Sin hoteles.'),
-          { t: 'nota', txt: 'Cobertura: personas con contacto dentro de su umbral (90 días; 30 la dirección). En rojo: más de 15 días sin visita, menos del 50 % o tareas vencidas.' },
+          bloqueTablero(hoy),
+          { t: 'nota', txt: `La barra: días sin visita (la raya, ${UMBRAL_VISITA}). El anillo: personas con contacto dentro de su umbral (90 días; 30 la dirección). En rojo: más de ${UMBRAL_VISITA} días sin visita, menos del 50 % o tareas vencidas.` },
         ]),
       );
     }
@@ -655,55 +1012,53 @@ export function reporteHoy(hotelId = null) {
       .filter((p) => p.data.clave)
       .map((p) => ({ p, c: ultimoContacto(p.id) }))
       .filter(({ p, c }) => c.dias == null || c.dias > umbralContacto(p.id))
-      .map(({ p, c }) => ({ txt: `${p.data.nombre} ★`, meta: [quien(p.id, hotelId, conHotel), c.dias == null ? 'sin contacto' : hace(c.dias)].filter(Boolean).join(' · '), cls: 'mal' }));
+      .map(({ p, c }) => itemGente(p, quien(p.id, hotelId, conHotel), c.dias == null ? 'nunca' : `${c.dias} días`, 'mal'));
     const yaClave = new Set(gente.filter((p) => p.data.clave).map((p) => p.id));
     const toca = radarPersonas(hotelId)
       .toca.filter((x) => !yaClave.has(x.persona.id) || x.hito)
-      .map((x) => ({
-        txt: `${x.persona.data.nombre}${estrella(x.persona)}`,
-        meta: [quien(x.persona.id, hotelId, conHotel), x.hito ? `día ${x.hito}` : x.dias == null ? 'sin contacto' : hace(x.dias)].filter(Boolean).join(' · '),
-        cls: x.hito ? '' : 'mal',
-      }));
+      .map((x) => itemGente(x.persona, quien(x.persona.id, hotelId, conHotel), x.hito ? `día ${x.hito}` : x.dias == null ? 'nunca' : `${x.dias} días`, x.hito ? 'hito' : x.dias == null ? '' : 'mal'));
     const nuevos = gente
       .map((p) => ({ p, e: diasEnPuesto(p.id) }))
       .filter(({ e }) => e && e.dias <= 90)
       .sort((x, y) => x.e.dias - y.e.dias)
-      .map(({ p, e }) => ({ txt: `${p.data.nombre}${estrella(p)}`, meta: [quien(p.id, hotelId || e.asignacion.data.hotelId, conHotel), `día ${e.dias} de 90`].filter(Boolean).join(' · ') }));
-    const aniv = aniversarios(hoy, sumarDias(hoy, 30), hotelId).map((x) => ({
-      txt: `${x.persona.data.nombre}${estrella(x.persona)}`,
-      meta: [conHotel ? nombreHotel(x.hotelId) : '', `${plural(x.anios, 'año', 'años')}`, diaCorto(x.fecha)].filter(Boolean).join(' · '),
-    }));
+      .map(({ p, e }) => ({ txt: `${p.data.nombre}${estrella(p)}`, meta: quien(p.id, hotelId || e.asignacion.data.hotelId, conHotel), dia: e.dias }));
+    const aniv = aniversarios(hoy, sumarDias(hoy, 30), hotelId).map((x) => ({ ...x, meta: [conHotel ? nombreHotel(x.hotelId) : '', `${plural(x.anios, 'año', 'años')}`, diaCorto(x.fecha)].filter(Boolean).join(' · ') }));
     out.push(
       seccion('hoy', 'personas', 'Personas', [
         { t: 'sub', txt: `Personas clave sin contacto · ${claveSin.length}` },
-        lista(recortar(claveSin), 'Ninguna: todas dentro de su umbral.'),
+        bloqueGente(recortar(claveSin), 'Ninguna: todas dentro de su umbral.'),
         { t: 'sub', txt: `A quién te toca ver · ${toca.length}` },
-        lista(recortar(toca), 'Nadie: todos dentro de su umbral.'),
+        bloqueGente(recortar(toca), 'Nadie: todos dentro de su umbral.'),
         { t: 'sub', txt: `Primeros 90 días · ${nuevos.length}` },
-        lista(recortar(nuevos), 'Nadie.'),
+        bloquePista(nuevos, 'Nadie.'),
         { t: 'sub', txt: `Aniversarios de los próximos 30 días · ${aniv.length}` },
-        lista(recortar(aniv), 'Ninguno.'),
+        bloqueTira(hoy, 31, aniv),
       ]),
     );
   }
   if (cfg.pendiente) {
-    const ps = tareasPendientes(hotelId)
-      .map((t) => ({ t, f: t.data.fechaPrevista || '' }))
-      .sort((x, y) => (x.f && x.f < hoy ? 0 : 1) - (y.f && y.f < hoy ? 0 : 1) || (x.f || '9999').localeCompare(y.f || '9999'))
-      .map(({ t, f }) => {
-        const vencida = f && f < hoy;
-        const cuando = !f ? 'sin fecha' : vencida ? `venció ${fmtFecha(f)}` : `para el ${fmtFecha(f)}`;
-        return { txt: t.data.descripcion, meta: [conHotel ? hotelDeTarea(t)?.data.nombre : '', cuando].filter(Boolean).join(' · '), cls: vencida ? 'mal' : '' };
-      });
-    const venc = ps.filter((x) => x.cls === 'mal').length;
-    out.push(seccion('hoy', 'pendiente', `Lo pendiente · ${ps.length}${venc ? ` (${venc} ${venc === 1 ? 'vencida' : 'vencidas'})` : ''}`, [lista(recortar(ps, 20), 'Nada pendiente.')]));
+    const ps = tareasPendientes(hotelId);
+    const venc = ps.filter((t) => t.data.fechaPrevista && t.data.fechaPrevista < hoy);
+    const resto = ps
+      .filter((t) => !venc.includes(t))
+      .sort((x, y) => (x.data.fechaPrevista || '9999').localeCompare(y.data.fechaPrevista || '9999'))
+      .map((t) => ({ txt: t.data.descripcion, meta: [conHotel ? hotelDeTarea(t)?.data.nombre : '', t.data.fechaPrevista ? `para el ${fmtFecha(t.data.fechaPrevista)}` : 'sin fecha'].filter(Boolean).join(' · ') }));
+    out.push(
+      seccion('hoy', 'pendiente', `Lo pendiente · ${ps.length}${venc.length ? ` (${venc.length} ${venc.length === 1 ? 'vencida' : 'vencidas'})` : ''}`, [
+        { t: 'sub', txt: `Vencidas · ${venc.length}` },
+        venc.length ? bloqueVencidas(venc, hoy, conHotel) : nada('Nada vencido.'),
+        { t: 'sub', txt: `Por vencer · ${resto.length}` },
+        lista(recortar(resto, 10), 'Nada más pendiente.'),
+      ]),
+    );
   }
-  if (cfg.indicadores) out.push(seccion('hoy', 'indicadores', hotelId ? 'Indicadores' : 'Indicadores · total BCN', bloquesIndicadoresHoy(hotelId)));
+  if (cfg.indicadores) out.push(seccion('hoy', 'indicadores', hotelId ? 'Indicadores' : 'Indicadores · total BCN', bloquesKpis(hotelId)));
   if (cfg.anio) {
     out.push(
       seccion('hoy', 'anio', `El año ${hoy.slice(0, 4)} hasta hoy`, [
         bloqueCifras(cifras(per.desde, hoy, hotelId)),
-        { t: 'nota', txt: `Del 1 de enero al ${fmtFecha(hoy)}.` },
+        ...bloqueMeses(hoy.slice(0, 4), hotelId),
+        { t: 'nota', txt: `Del 1 de enero al ${fmtFecha(hoy)}. Cada barra, un mes: interacciones abajo y visitas encima.` },
       ]),
     );
   }
@@ -920,30 +1275,39 @@ export function reporteActividad(tipo, ref, hotelId = null) {
       prev = cifras(ant.desde, ant.hasta, hotelId);
       et = `vs ${MESES_C[Number(ant.ref.slice(5, 7)) - 1]}`;
     }
-    out.push(seccion(tipo, 'cifras', 'Cifras', [bloqueCifras(c, prev, et), ...(per.actual ? [{ t: 'nota', txt: `${mensual ? 'Mes' : 'Semana'} en curso: hasta hoy.` }] : [])]));
+    const enCurso = per.actual ? [{ t: 'nota', txt: `${mensual ? 'Mes' : 'Semana'} en curso: hasta hoy.` }] : [];
+    if (mensual) {
+      const ant = periodo('mensual', moverMes(per.ref, -1));
+      out.push(
+        seccion(tipo, 'cifras', 'Cifras', [
+          titularMes(per, hotelId, c, cifras(ant.desde, ant.hasta, hotelId)),
+          bloqueCifras(c, prev, et, seisMeses(per.ref, hotelId)),
+          { t: 'nota', txt: `Las barritas: los últimos 6 meses; la de color, este.${per.actual ? ' Mes en curso: hasta hoy.' : ''} El titular sale de reglas fijas sobre tus datos.` },
+        ]),
+      );
+    } else out.push(seccion(tipo, 'cifras', 'Cifras', [bloqueCifras(c, prev, et), ...bloquesSemanaDias(per, ints, hotelId), ...enCurso]));
   }
-  if (cfg.visitas) out.push(seccion(tipo, 'visitas', `Visitas · ${ints.filter(esVisita).length}`, [bloqueVisitas(ints)]));
-  if (cfg.hoteles) out.push(seccion(tipo, 'hoteles', hotelId ? 'Interacciones y a quién viste' : 'Por hotel', bloquesPorHotel(ints)));
-  if (mensual && cfg.cobertura) {
-    const hs = hotelId ? [get(hotelId)].filter(Boolean) : hoteles();
-    const filas = hs.map((h) => {
-      const c = cobertura(h.id, per.desde, per.hasta);
-      return [
-        h.data.nombre,
-        { v: c.pct == null ? '—' : `${c.pct} %`, cls: c.pct != null && c.pct < 50 ? 'mal' : '' },
-        { v: `${c.dentro} de ${c.total}` },
-        { v: esCentro(h) ? 'no se visita' : c.maxSinVisita == null ? 'sin visitas' : plural(c.maxSinVisita, 'día', 'días'), cls: !esCentro(h) && (c.maxSinVisita == null || c.maxSinVisita > 15) ? 'mal' : '' },
-      ];
-    });
+  if (cfg.visitas) out.push(seccion(tipo, 'visitas', `Visitas · ${ints.filter(esVisita).length}`, mensual ? bloquesCalendario(per, ints) : [bloqueVisitas(ints)]));
+  if (cfg.hoteles) {
+    const fin = per.hasta < hoyISO() ? per.hasta : hoyISO();
     out.push(
-      seccion(tipo, 'cobertura', 'Cobertura', [
-        filas.length ? { t: 'tabla', cab: ['Hotel', 'Vistas a tiempo', 'Personas', 'Máx. sin visita'], filas, num: true } : nada('Sin hoteles.'),
-        { t: 'nota', txt: `Vistas a tiempo: con contacto dentro de su umbral (90 días; 30 la dirección) ${per.actual ? 'a día de hoy' : `a ${fmtFecha(per.hasta)}`}. Máx. sin visita: los días seguidos sin visita más largos del mes (más de 15, en rojo).` },
+      seccion(tipo, 'hoteles', hotelId ? 'Interacciones y a quién viste' : 'Por hotel', [
+        bloquePorHotel(ints, hotelId, fin, mensual ? 'este mes' : 'esta semana'),
+        { t: 'nota', txt: 'Cada bolita, una persona: su color, cómo la ves (lo último marcado).' },
       ]),
     );
   }
-  if (cfg.tareas) out.push(seccion(tipo, 'tareas', 'Tareas', bloquesTareas(per.desde, per.hasta, hotelId, conHotel)));
-  if (mensual && cfg.indicadores) out.push(seccion(tipo, 'indicadores', hotelId ? 'Indicadores del mes' : 'Indicadores del mes · total BCN', bloquesIndicadores(hotelId, per.ref)));
+  if (mensual && cfg.cobertura) {
+    const hs = hotelId ? [get(hotelId)].filter(Boolean) : hoteles();
+    out.push(
+      seccion(tipo, 'cobertura', 'Cobertura', [
+        bloqueCobertura(hs, per),
+        { t: 'nota', txt: `A tiempo: personas con contacto dentro de su umbral (90 días; 30 la dirección) ${per.actual ? 'a día de hoy' : `a ${fmtFecha(per.hasta)}`}; la raya, el 50 %. «Sin visita»: los días seguidos sin visita más largos del mes (más de ${UMBRAL_VISITA}, en rojo).` },
+      ]),
+    );
+  }
+  if (cfg.tareas) out.push(seccion(tipo, 'tareas', 'Tareas', bloquesTareasVisual(per.desde, per.hasta, hotelId, conHotel, mensual ? 'en el mes' : 'esta semana')));
+  if (mensual && cfg.indicadores) out.push(seccion(tipo, 'indicadores', hotelId ? 'Indicadores del mes' : 'Indicadores del mes · total BCN', bloquesKpis(hotelId, per.ref)));
   if (cfg.animo) {
     const gente = genteDe(hotelId);
     const fin = per.hasta < hoyISO() ? per.hasta : hoyISO();
@@ -966,15 +1330,22 @@ export function reporteActividad(tipo, ref, hotelId = null) {
       ]),
     );
   }
-  if (cfg.viene) out.push(seccion(tipo, 'viene', `Lo que viene ${mensual ? `en ${MESES[Number(sig.ref.slice(5, 7)) - 1]}` : 'la semana próxima'}`, bloquesViene(sig.desde, sig.hasta, hotelId)));
+  if (cfg.viene) out.push(seccion(tipo, 'viene', `Lo que viene ${mensual ? `en ${MESES[Number(sig.ref.slice(5, 7)) - 1]}` : 'la semana próxima'}`, mensual ? bloquesViene(sig.desde, sig.hasta, hotelId) : [bloqueAgenda(sig.desde, hotelId)]));
+  if (cfg.datos) out.push(seccion(tipo, 'datos', 'Lo que dicen los datos', [bloqueFrases(mensual ? frasesMes(per.ref, hotelId) : frasesSemana(per.ref, hotelId))]));
   if (cfg.interacciones) out.push(seccion(tipo, 'interacciones', `Interacciones · ${ints.length}`, [bloqueInteracciones(ints, conHotel)]));
   if (mensual && cfg.claveSin) {
     const xs = personasDe(hotelId)
       .filter((p) => p.data.clave && (!hotelId ? hotelesDe(p.id).length : true))
       .map((p) => ({ p, c: ultimoContacto(p.id) }))
       .filter(({ p, c }) => c.dias == null || c.dias > umbralContacto(p.id))
-      .map(({ p, c }) => ({ txt: `${p.data.nombre} ★`, meta: [quien(p.id, hotelId, conHotel), c.dias == null ? 'sin contacto' : hace(c.dias)].filter(Boolean).join(' · '), cls: 'mal' }));
-    out.push(seccion(tipo, 'claveSin', `Personas clave sin contacto · ${xs.length}`, [lista(xs, 'Ninguna: todas dentro de su umbral.')]));
+      .sort((a, b) => (b.c.dias ?? 1e6) - (a.c.dias ?? 1e6))
+      .map(({ p, c }) => ({ ...itemGente(p, quien(p.id, hotelId, conHotel), c.dias == null ? 'nunca' : `${c.dias} / ${umbralContacto(p.id)} días`, 'mal'), dias: c.dias, umbral: umbralContacto(p.id) }));
+    out.push(
+      seccion(tipo, 'claveSin', `Personas clave sin contacto · ${xs.length}`, [
+        bloqueUmbral(xs, 'Ninguna: todas dentro de su umbral.'),
+        ...(xs.length ? [{ t: 'nota', txt: 'La raya: su umbral (30 días la dirección, 90 el resto). Lo que pasa de la raya, a recuperar.' }] : []),
+      ]),
+    );
   }
   return {
     tipo,
@@ -1051,6 +1422,52 @@ function textoBloque(b, L, sec) {
       return L.push(`· ${b.txt}: ${b.pasos.map((x) => `${x.nombre} ${x.pct} %`).join(' → ')}`);
     case 'espejo':
       return b.filas.forEach((f) => L.push(`· ${f.l}: mujeres ${f.tm} · hombres ${f.th}`));
+    case 'tablero':
+      return b.filas.forEach((f) =>
+        L.push(`· ${f.nombre}: ${f.centro ? 'no se visita' : f.dias == null ? 'sin visitas' : `última visita ${hace(f.dias)}`} · cobertura ${f.cob == null ? '—' : `${f.cob} %`} · ${plural(f.venc, 'vencida', 'vencidas')}`),
+      );
+    case 'gente':
+    case 'umbral':
+      return b.items.forEach((x) => L.push(`· ${x.txt}${x.meta ? ` — ${x.meta}` : ''}${x.tag ? ` · ${x.tag}` : ''}`));
+    case 'pista':
+      return b.items.forEach((x) => L.push(`· ${x.txt}${x.meta ? ` — ${x.meta}` : ''} · día ${x.dia} de 90`));
+    case 'tira':
+    case 'hechas':
+      return b.items.forEach((x) => L.push(`· ${x.txt}${x.meta ? ` — ${x.meta}` : ''}`));
+    case 'retraso':
+      b.items.forEach((x) => L.push(`· ${x.txt}${x.meta ? ` — ${x.meta}` : ''} · ${plural(x.dias, 'día', 'días')} de retraso`));
+      return b.mas && L.push(`  y ${b.mas} más`);
+    case 'kpis':
+      return b.items.forEach((x) =>
+        L.push(
+          `· ${x.nombre}${x.mes ? ` (${x.mes})` : ''}: ${x.v}${x.obj ? ` · objetivo ${x.obj}${x.j === 'bien' ? ' (cumple)' : x.j === 'mal' ? ' (no cumple)' : ''}` : ''}${x.delta ? ` · ${x.delta.txt}` : ''}${x.bcn ? ` · total BCN ${x.bcn}` : ''}${x.anio ? ` · año ${x.anio}` : ''}`,
+        ),
+      );
+    case 'meses':
+      return L.push(`Por meses: ${b.items.filter((x) => !x.futuro).map((x) => `${x.l} ${x.visitas}+${x.interacciones}`).join(' · ')} (visitas+interacciones)`);
+    case 'dias':
+      return L.push(`Por días: ${b.items.map((x) => `${x.l} ${x.futuro ? '—' : x.n}${x.visita ? ' (visita)' : ''}`).join(' · ')}`);
+    case 'chips': {
+      const si = b.items.filter((x) => x.ok).map((x) => x.txt);
+      const no = b.items.filter((x) => !x.ok).map((x) => x.txt);
+      if (si.length) L.push(`· Tocados: ${si.join(', ')}`);
+      return no.length && L.push(`· Sin tocar: ${no.join(', ')}`);
+    }
+    case 'titular':
+      return L.push(b.partes.map((x) => x.txt).join(''));
+    case 'calendario':
+      return b.hoteles.length ? b.hoteles.forEach((x) => L.push(`· ${x.nombre} — ${x.txt}`)) : L.push('Ninguna visita.');
+    case 'cobertura':
+      return b.filas.forEach((f) =>
+        L.push(`· ${f.nombre}: a tiempo ${f.pct == null ? '—' : `${f.pct} %`} (${f.dentro} de ${f.total}) · ${f.centro ? 'no se visita' : f.max == null ? 'sin visitas' : `máx. ${plural(f.max, 'día', 'días')} sin visita`}`),
+      );
+    case 'porhotel':
+      return b.filas.forEach((f) => {
+        L.push(`· ${f.nombre} — ${f.cuenta || `sin tocar ${b.cuando}`}`);
+        if (f.personas.length) L.push(`  Viste a: ${f.personas.map((p) => p.nombre).join(', ')}`);
+      });
+    case 'agenda':
+      return b.items.length ? b.items.forEach((x) => L.push(`· ${x.dia} — ${x.txt}${x.meta ? ` · ${x.meta}` : ''}`)) : L.push('Nada.');
     default:
   }
 }
