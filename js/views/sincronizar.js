@@ -7,6 +7,7 @@ import {
   listarCopias, crearCopia, restaurarCopia, copiaComoArchivo,
 } from '../core/sync.js';
 import { TYPES, tipoInteraccion, TIPO_CENTRO, NOMBRE_CENTRO, nombreTermometro } from '../core/schema.js';
+import { nombreSeccion, REPORTES } from '../core/reportes.js';
 import { esImagen } from '../core/imagenes.js';
 import { ENCUADRE } from './identidad.js';
 import { esc, icon, dialog, toast, confirmar, fmtDateTime, fmtFecha, plural } from '../ui.js';
@@ -239,6 +240,8 @@ function abrirImportacion(pendiente, elecciones) {
         return recorta(d.texto);
       case 'tarea':
         return d.descripcion;
+      case 'reporte':
+        return `Reporte ${(REPORTES.find(([k]) => k === d.reporte)?.[1] || '').toLowerCase()}`.trim();
       default:
         return d.nombre || d.titulo || TYPES[src.type]?.label || '';
     }
@@ -267,7 +270,7 @@ function abrirImportacion(pendiente, elecciones) {
         </fieldset>`
       : c.grupos
           .map(
-            (g) => `<fieldset class="conf-campo"><legend>${esc(CAMPOS[g] || g)}</legend>
+            (g) => `<fieldset class="conf-campo"><legend>${esc(c.type === 'reporte' && g.startsWith('s_') ? nombreSeccion(vivo.data?.reporte, g.slice(2)) : CAMPOS[g] || g)}</legend>
               ${opcion(c, i, g, 'local', 'Este dispositivo', IMAGEN.has(g) ? imagen(c.L, g) : val(valor(c.L, g)))}
               ${opcion(c, i, g, 'remote', `«${otro}»`, IMAGEN.has(g) ? imagen(c.R, g) : val(valor(c.R, g)))}
             </fieldset>`,

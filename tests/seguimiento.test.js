@@ -407,7 +407,7 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   await mp.waitForSelector('#dlg-tarea', { state: 'detached' });
 
   const man = await (await mp.request.get(new URL('manifest.webmanifest', BASE).href)).json();
-  ok(man.shortcuts?.map((s) => `${s.name}=${s.url}`).join(' | ') === 'Nueva interacción=./?atajo=interaccion | Registrar visita=./?atajo=visita', `Atajos del icono en el manifiesto (${man.shortcuts?.map((s) => s.name).join(', ')})`);
+  ok(man.shortcuts?.map((s) => `${s.name}=${s.url}`).join(' | ') === 'Nueva interacción=./?atajo=interaccion | Registrar visita=./?atajo=visita | Reportes=./?atajo=reportes', `Atajos del icono en el manifiesto (${man.shortcuts?.map((s) => s.name).join(', ')})`);
   await mp.goto(`${BASE}?atajo=interaccion`);
   await mp.waitForSelector('#dlg-nueva-int[open]');
   ok(!mp.url().includes('atajo'), 'Atajo «Nueva interacción»: abre la pantalla y se quita de la dirección');

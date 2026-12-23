@@ -56,7 +56,7 @@ export function openAjustes({ seccion = 'sync' } = {}) {
 
      <div ${panel('general')}>
       <section class="block">
-        <h3>Tú y este dispositivo</h3>
+        <h3 class="aj-yo"><span class="avatar" id="aj-inicial" aria-hidden="true">${esc((author || '?').slice(0, 1).toUpperCase())}</span>Tú y este dispositivo</h3>
         <div class="field">
           <label for="aj-autor">Nombre con el que firmas tus registros</label>
           <input id="aj-autor" class="input" autocomplete="given-name" value="${esc(author)}">
@@ -107,6 +107,9 @@ export function openAjustes({ seccion = 'sync' } = {}) {
   );
 
   bindAutosave(d.querySelector('#aj-autor'), d.querySelector('#aj-autor-st'), (v) => setMeta('author', v));
+  d.querySelector('#aj-autor').addEventListener('input', (e) => {
+    d.querySelector('#aj-inicial').textContent = (e.target.value.trim() || '?').slice(0, 1).toUpperCase();
+  });
   bindAutosave(d.querySelector('#aj-disp'), d.querySelector('#aj-disp-st'), (v) =>
     setMeta('device', { ...getMeta('device'), name: v || 'Sin nombre' }),
   );

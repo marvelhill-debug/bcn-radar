@@ -17,6 +17,7 @@ import { renderInteracciones, openNuevaInteraccion } from './views/interacciones
 import { registrarVisita, avisoVisita, puedeVisitar, visitadoHoy } from './views/visita.js';
 import { renderIndicadores } from './views/indicadores.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
+import { openReportes } from './views/reportes.js';
 import { deslizarPestanas } from './deslizar.js';
 
 // Tres pestañas, debajo del selector de hotel. La app abre en Personas («A quién te toca ver»).
@@ -37,6 +38,7 @@ function shell() {
         <div class="brand">${logo(24)}<span>BCN Radar</span></div>
         <button class="pill" data-action="ajustes" id="pill"></button>
         <button class="me" data-action="ajustes-general" id="me"></button>
+        <button class="icon-btn rep-btn" data-action="reportes" aria-label="Reportes" title="Reportes">${icon('report', 22)}</button>
         <button class="icon-btn rueda" data-action="ajustes" aria-label="Ajustes" title="Ajustes">${icon('gear', 22)}</button>
       </div>
     </header>
@@ -63,6 +65,7 @@ function shell() {
     if (a?.dataset.action === 'ajustes') openAjustes();
     if (a?.dataset.action === 'ajustes-general') openAjustes({ seccion: 'general' });
     if (a?.dataset.action === 'nueva-int') openNuevaInteraccion();
+    if (a?.dataset.action === 'reportes') openReportes();
     if (a?.dataset.action === 'visita') registrarVisita(hotelActualId());
     if (e.target.closest('#zona, #vacia')) clicZona(e);
   });
@@ -230,7 +233,7 @@ async function boot() {
 }
 
 /**
- * Atajos del icono de la app (mantenerlo pulsado): «Nueva interacción» y «Registrar visita». Llegan como
+ * Atajos del icono de la app (mantenerlo pulsado): «Nueva interacción», «Registrar visita» y «Reportes». Llegan como
  * ?atajo=… en la dirección, que se quita en cuanto se lee (si no, recargar repetiría la acción).
  */
 async function atajo() {
@@ -239,6 +242,7 @@ async function atajo() {
   if (!a) return;
   history.replaceState(null, '', location.pathname + location.hash);
   if (a === 'interaccion') return openNuevaInteraccion();
+  if (a === 'reportes') return openReportes();
   if (a !== 'visita') return;
   // Primero, mirar dónde estás (la app ya lo está mirando al abrir): como mucho, unos segundos.
   for (let t = 0; t < 30 && estadoUbicacion().buscando; t++) await new Promise((r) => setTimeout(r, 200));

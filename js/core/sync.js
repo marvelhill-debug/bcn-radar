@@ -120,6 +120,10 @@ export function leerArchivo(texto) {
     throw new Error('El archivo está incompleto o dañado (no cuadra su huella). Vuelve a exportarlo en el otro dispositivo.');
   }
   const ids = new Set();
+  // Un tipo de registro que esta versión no conoce: el archivo viene de una versión más nueva de la app.
+  if (f.records.some((r) => r && typeof r.type === 'string' && !TYPES[r.type])) {
+    throw new Error('Este archivo viene de una versión más nueva de BCN Radar. Actualiza la app y vuelve a importarlo.');
+  }
   for (const r of f.records) {
     const ok =
       r && typeof r.id === 'string' && r.id && !ids.has(r.id) && TYPES[r.type] &&

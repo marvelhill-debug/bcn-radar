@@ -24,6 +24,7 @@ export const TYPES = {
   indicador:   { prefix: 'ind', label: 'Indicador',    plural: 'Indicadores' },
   catalogo:    { prefix: 'cat', label: 'Indicador del catálogo', plural: 'Catálogo de indicadores' },
   importacion: { prefix: 'imp', label: 'Importación',  plural: 'Importaciones' },
+  reporte:     { prefix: 'rep', label: 'Configuración de reporte', plural: 'Configuración de reportes' },
 };
 
 // Campos previstos por entidad (referencia para las fases 1 a 3).
@@ -42,6 +43,8 @@ export const TYPES = {
 //  catalogo     indicador (código), visible, objetivo, mejor ('sube' | 'baja' | ''), definicion
 //               (lo que cambias en el catálogo; lo demás sale de INDICADORES)
 //  importacion  archivo, fecha, tipo ('excel' | 'json'), resultado, dispositivo
+//  reporte      reporte ('hotel' | 'semanal' | 'mensual') y s_<sección>: true | false (qué secciones salen;
+//               lo que no está, como viene de serie). Uno por reporte: rep_hotel, rep_semanal, rep_mensual
 
 // Tipos de interacción. Al crear una se propone «Individual»: las visitas se registran con su propio botón.
 export const TIPOS_INTERACCION = ['Individual', 'Briefing', 'Otro', 'Visita'];
@@ -153,3 +156,16 @@ export const hotelId = (codigo) => codeId('hot', String(codigo).trim().replace(/
 
 // La marca se identifica por su nombre (sin tildes ni mayúsculas): el logo se sube una vez por marca.
 export const marcaId = (nombre) => (String(nombre || '').trim() ? codeId('mar', nombre) : null);
+
+/**
+ * Un puesto escrito todo en MAYÚSCULAS se ve en minúsculas, con la primera en mayúscula: «HOUSEKEEPING
+ * MANAGER» → «Housekeeping manager». Las siglas sin vocales (RRHH, SSTT, HR, F&B) se quedan como están y
+ * lo que ya tiene minúsculas no se toca. Solo cambia cómo se ve: el dato guardado sigue igual.
+ */
+export function fmtPuesto(s) {
+  const t = (s || '').trim();
+  if (!/\p{Lu}/u.test(t) || /\p{Ll}/u.test(t)) return t;
+  const sigla = (w) => (w.match(/\p{L}/gu) || []).length > 1 && !/[AEIOUÁÉÍÓÚÜ]/u.test(w);
+  const x = t.split(/(\s+)/).map((w) => (sigla(w) ? w : w.toLocaleLowerCase('es'))).join('');
+  return x.charAt(0).toLocaleUpperCase('es') + x.slice(1);
+}

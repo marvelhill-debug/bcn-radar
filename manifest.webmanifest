@@ -61,6 +61,19 @@
           "type": "image/png"
         }
       ]
+    },
+    {
+      "name": "Reportes",
+      "short_name": "Reportes",
+      "description": "Resumen de hotel, semanal y mensual",
+      "url": "./?atajo=reportes",
+      "icons": [
+        {
+          "src": "icons/atajo-reportes.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

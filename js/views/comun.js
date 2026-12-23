@@ -4,7 +4,7 @@ import { get, save, getMeta } from '../core/store.js';
 import { hoteles, hotelDeTarea, gruposPendientes, asignacionActual, asignacionesActuales, tituloInteraccion, nombrePersona } from '../core/consultas.js';
 import { icsEvento, enlaceOutlook, nombreIcs, HORA_EVENTO } from '../core/calendario.js';
 import { esc, icon, iniciales, fmtFecha, hoyISO, dialog, autosaveStatus, toast } from '../ui.js';
-import { nombreTermometro } from '../core/schema.js';
+import { nombreTermometro, fmtPuesto } from '../core/schema.js';
 import { botonBorrar, borrarTarea } from './borrar.js';
 
 export const autor = () => getMeta('author') || 'Sin nombre';
@@ -46,18 +46,7 @@ export function filaRadar({ persona: p, dias, fuera, hito }, { conHotel = false 
 
 const unicos = (xs) => [...new Map(xs.filter(Boolean).map((x) => [x.toLowerCase(), x])).values()];
 
-/**
- * Un puesto escrito todo en MAYÚSCULAS se ve en minúsculas, con la primera en mayúscula: «HOUSEKEEPING
- * MANAGER» → «Housekeeping manager». Las siglas sin vocales (RRHH, SSTT, HR, F&B) se quedan como están y
- * lo que ya tiene minúsculas no se toca. Solo cambia cómo se ve: el dato guardado sigue igual.
- */
-export function fmtPuesto(s) {
-  const t = (s || '').trim();
-  if (!/\p{Lu}/u.test(t) || /\p{Ll}/u.test(t)) return t;
-  const sigla = (w) => (w.match(/\p{L}/gu) || []).length > 1 && !/[AEIOUÁÉÍÓÚÜ]/u.test(w);
-  const x = t.split(/(\s+)/).map((w) => (sigla(w) ? w : w.toLocaleLowerCase('es'))).join('');
-  return x.charAt(0).toLocaleUpperCase('es') + x.slice(1);
-}
+export { fmtPuesto }; // vive en schema.js (también lo usan los reportes)
 
 /**
  * «Jefa de recepción · Recepción»: su puesto en ese hotel o, sin hotel, el de ahora. Con varios hoteles y

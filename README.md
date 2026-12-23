@@ -38,7 +38,7 @@ Instalada, abre como una app más, funciona en modo avión y suele obtener **alm
 de modo que el navegador no borra los datos aunque le falte espacio.
 
 **Atajos del icono:** en Android (y en el ordenador), manteniendo pulsado el icono de la app salen **Nueva
-interacción** y **Registrar visita**. La visita se apunta en el hotel elegido (antes mira unos segundos dónde
+interacción**, **Registrar visita** y **Reportes**. La visita se apunta en el hotel elegido (antes mira unos segundos dónde
 estás); si ya hay una hoy, lo dice; sin hotel elegido, abre la lista para elegirlo. En iPhone no hay atajos
 (Safari no los admite).
 
@@ -182,6 +182,28 @@ cambiarlos (se guardan solos; **Hecho** vuelve). De arriba abajo:
 - **Hotel y puesto**, plegado al final (abierto si ahora no está en ningún hotel): Cambiar, Ya no está aquí,
   Añadir otro hotel y el histórico.
 
+## Reportes
+
+El icono del **documento con barras**, arriba junto a la ruedecita (en el móvil ocupa el sitio de tu inicial, que
+pasa a **Ajustes → General**), abre tres reportes. Todos con vista previa, el periodo con flechas ‹ ›,
+**Imprimir o PDF**, **Copiar texto** (para pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
+
+| Reporte | Periodo y ámbito | Qué sale de serie | Se puede añadir |
+|---|---|---|---|
+| **Hotel** | Un mes; el hotel elegido (sin ninguno, el primero que se visita) | Cabecera (quién lo dirige, última visita, visitas del mes) · indicadores visibles del mes (valor, objetivo, mes anterior y total BCN) · lo pendiente (las vencidas, en rojo) · actividad del mes (visitas, interacciones por tipo, «12 de 18» personas vistas) · personas (a quién te toca ver, primeros 90 días, aniversarios del mes) | Personas clave con su último contacto · notas del mes · termómetro y «Te preocupan» (marcado **Solo para ti**) |
+| **Semanal** | De lunes a domingo (de serie, la de hoy); todos los hoteles o el elegido | Cifras (visitas, interacciones, personas distintas, tareas creadas y cerradas) · visitas (qué hotel y qué día) · por hotel (interacciones y a quién viste) · tareas cerradas y vencidas · lo que viene la semana próxima (tareas, días 30/60/90 y aniversarios) | Lista de interacciones con su asunto · «Te preocupan» |
+| **Mensual** | Un mes; todos los hoteles o el elegido | Lo del semanal (con «lo que viene» del mes próximo) · comparación con el mes anterior (▲▼) · cobertura por hotel (% de personas vistas dentro de su umbral y máximo de días seguidos sin visita) · indicadores del mes (total BCN frente al objetivo) | Personas clave sin contacto · «Te preocupan» |
+
+- **Configurar** enseña las secciones de cada reporte con su casilla. Se guarda solo y **viaja al sincronizar**
+  (cada casilla por separado: dos dispositivos que cambian casillas distintas se juntan sin conflicto).
+  **Volver a lo de serie** lo deja como venía.
+- Solo cuenta lo que ya ha pasado: una interacción con fecha de mañana no es visita ni contacto. El periodo en curso
+  sale como «en curso, hasta hoy» y no se puede ir más allá. Las vencidas son las de a día de hoy.
+- Mensual y Hotel comparten el mes: al pasar de uno a otro, te quedas en el mismo. Recuerda el último reporte que
+  viste.
+- **Imprimir o PDF** imprime solo la hoja del reporte, en blanco; en el diálogo de imprimir, «Guardar como PDF».
+  El PDF propone un nombre con el reporte y el periodo.
+
 ## Ajustes
 
 La **ruedecita** de arriba abre **Ajustes**, con cinco secciones (en el móvil, dos arriba y tres debajo):
@@ -190,7 +212,7 @@ La **ruedecita** de arriba abre **Ajustes**, con cinco secciones (en el móvil, 
 |---|---|---|
 | **Sincronizar** (la de serie) | Exportar, importar, conflictos | El indicador 🟢🟠🔴 de arriba |
 | **Cargas masivas** | Plantillas y subir Excel, últimas cargas | «Cargarlos desde Excel» |
-| **General** | Tu nombre, este dispositivo y marcas | Tu inicial, arriba |
+| **General** | Tu nombre (con tu inicial), este dispositivo y marcas | Tu inicial, arriba (en el ordenador) |
 | **Apariencia** | Tema, tamaño de letra, densidad, fotos de los hoteles, color y animaciones | |
 | **Datos** | Fechas «Desde» de carga (si las hay), copias de seguridad, almacenamiento, empezar de cero y versión | |
 
@@ -423,6 +445,7 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 | `indicador` | hotel (o `bcn`, el total de Barcelona) · indicador · mes (`AAAA-MM`), valor, fecha de corte, provisional o cierre, e historial de valores anteriores |
 | `catalogo` | tus cambios a un indicador: visible, cómo se acumula, mejor si sube o baja, objetivo y definición. Los indicadores propios (dados de alta desde Excel) llevan además nombre y unidad |
 | `importacion` | archivo, fecha, tipo (Excel o JSON) y resultado |
+| `reporte` | qué secciones salen en cada reporte (`rep_hotel`, `rep_semanal`, `rep_mensual`): una casilla por sección (`s_<sección>`); lo que no está, como viene de serie |
 
 **Indicadores (mensuales):** rotación voluntaria e involuntaria, absentismo, bajas de larga duración,
 vacantes abiertas, tiempo medio de selección, cobertura interna, eNPS, coste social, presupuesto de coste social
@@ -463,6 +486,7 @@ node tests/ficha.test.js
 node tests/apariencia.test.js
 node tests/centro.test.js
 node tests/seguimiento.test.js
+node tests/reportes.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -517,6 +541,12 @@ ya está vista, el cambio de puesto y las fechas de carga), los aniversarios (co
 hotel), el orden con la persona clave y su casilla, Ajustes → Datos, la columna «Clave» del Excel, el buscador de
 Interacciones (tildes, varias palabras, en todos los hoteles y el trozo resaltado), el `.ics` y el enlace de Outlook
 web, y los atajos del icono.
+La de reportes siembra datos relativos a hoy (vale cualquier día) y comprueba los tres reportes: periodos (también la
+semana entre dos años), cifras, lo de mañana que no cuenta, la comparación ▲▼, la cobertura y los días sin visita,
+los indicadores, «lo que viene», el ámbito, las flechas, que la vista previa se pone al día, «Configurar» (cada
+casilla, «Solo para ti», volver a lo de serie), la sincronización de la configuración (sin conflicto y con conflicto
+legible), el archivo de una versión más nueva, copiar, imprimir (solo la hoja, en blanco), el móvil con «Compartir»
+y tu inicial en Ajustes, y el atajo del icono.
 
 ## Plan
 
@@ -536,7 +566,7 @@ web, y los atajos del icono.
 | **3.5 · Apariencia** ✅ | Tamaño de letra, densidad, fotos de los hoteles, color de acento y animaciones, por dispositivo |
 | **3.6 · Centro de operaciones** ✅ | Tipo de hotel que no se visita ni tiene ubicación y va siempre primero; tarjeta de dirección sin botón propio |
 | **3.7 · Seguimiento de personas** ✅ | Termómetro «¿Cómo lo ves?», primeros 90 días, aniversarios, persona clave, buscador en Interacciones, «Añadir a Outlook» y atajos del icono |
-| 3.8 · Reportes | Resumen de hotel, semanal y mensual, configurables, para imprimir, copiar o compartir |
+| **3.8 · Reportes** ✅ | Resumen de hotel, semanal y mensual, configurables (y sincronizados), para imprimir o PDF, copiar o compartir |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

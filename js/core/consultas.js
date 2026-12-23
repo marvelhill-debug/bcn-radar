@@ -280,7 +280,7 @@ export function termometroHotel(hotelId) {
 /** Fechas «Desde» que vienen de una carga masiva sin fecha → [{ fecha, personas }], la más reciente primero. */
 export const fechasDeCarga = () => [...idx().carga].map(([fecha, personas]) => ({ fecha, personas })).sort((a, b) => b.fecha.localeCompare(a.fecha));
 const esDeCarga = (f) => idx().carga.has(f);
-const sumarDias = (iso, n) => {
+export const sumarDias = (iso, n) => {
   const d = parseISODate(iso);
   d.setDate(d.getDate() + n);
   return toISODate(d);
