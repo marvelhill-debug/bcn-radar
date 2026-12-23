@@ -95,7 +95,7 @@ Cuatro cosas pequeñas, sin formularios nuevos:
 
 | | Qué es | Dónde se ve |
 |---|---|---|
-| **¿Cómo lo ves?** | Al registrar una interacción **con una sola persona**: Bien · Regular · Me preocupa. Opcional, nada marcado de serie (tocar lo marcado lo desmarca). Manda **lo último marcado** y no caduca: una interacción después sin marcar no lo cambia | Bolita de color en la esquina del avatar de cada persona (verde, ámbar o rojo); punto de color en la ficha, en su línea de tiempo y en la lista de Interacciones; etiqueta en el detalle de la interacción; bloque **Te preocupan · N** encima de «A quién te toca ver» (y con Todos); con un hotel, su termómetro «5 bien · 2 regular · 1 te preocupa» |
+| **¿Cómo lo ves?** | Al registrar una interacción: Bien · Regular · Me preocupa. Con varias personas, **vale para todas** («para las 3 personas»). Opcional, nada marcado de serie (tocar lo marcado lo desmarca). Manda **lo último marcado** y no caduca: una interacción después sin marcar no lo cambia | Bolita de color en la esquina del avatar de cada persona (verde, ámbar o rojo); punto de color en la ficha, en su línea de tiempo y en la lista de Interacciones; etiqueta en el detalle de la interacción; bloque **Te preocupan · N** encima de «A quién te toca ver» (y con Todos); con un hotel, su termómetro «5 bien · 2 regular · 1 te preocupa» |
 | **Primeros 90 días** | Los días 30, 60 y 90 desde el «Desde» de su puesto más reciente (un cambio de puesto o de hotel cuenta). Si no has hablado con ella en los 15 días antes de ese día, sale en «A quién te toca ver» como **Día 30** (60, 90) hasta que registres una interacción. Pasado el día 120 deja de salir | «A quién te toca ver» y «Sin contacto reciente»; en la ficha, «día 32 de 90» |
 | **Aniversarios** | Años en el hotel (un cambio de puesto dentro del mismo hotel no los reinicia), desde el primer año. Semana de lunes a domingo | **Aniversarios esta semana** en Personas; en la ficha, «Cumple 5 años en Hotel Alfa el jueves» |
 | **Persona clave** | Casilla en la ficha (lápiz) o columna **Clave** del Excel de Personas. Mismo umbral de 90 días | ★ junto al nombre y, en «A quién te toca ver», justo después de la dirección |
@@ -128,11 +128,11 @@ Una sola pantalla, pensada para apuntarla en plena conversación, con **Guardar*
 
 - **Arriba, una línea:** «Hotel Alfa · hoy, 20:56 · **Cambiar**». Cambiar despliega fecha, hora y hotel. Con
   Todos, el hotel lo pone la primera persona que marques.
-- **Tipo:** **Individual** (marcado de serie), **Briefing**, **Otro** y **Visita** (en un centro de operaciones, sin Visita).
+- **Tipo:** **Individual** (marcado de serie), **Briefing**, **Grupal** y **Visita** (en un centro de operaciones, sin Visita).
 - **Con quién:** las personas marcadas suben arriba como chips (con su ✕); debajo, un buscador (por nombre o
   puesto, sin tildes) y una lista compacta con nombre y puesto. Desde la ficha de una persona, o su botón
   **Interacción**, ya viene puesta y la lista queda plegada tras «+ Añadir a alguien más».
-- **¿Cómo lo ves?** (opcional, solo con una persona): Bien · Regular · Me preocupa. Ver «Seguimiento de personas».
+- **¿Cómo lo ves?** (opcional; con varias personas, para todas): Bien · Regular · Me preocupa. Ver «Seguimiento de personas».
 - **Nota** (opcional), en la misma pantalla.
 - **Tareas**, plegadas tras **+ Añadir tarea**: qué hay que hacer y para cuándo (**Sin fecha**, de serie;
   **Mañana**, **1 semana**, **1 mes** u **Otra**, con calendario). Con **+ Otra tarea** se añaden más; las
@@ -156,7 +156,7 @@ de ese día, de **15 minutos** y con **aviso** 15 minutos antes. Título: la tar
 de qué interacción viene. En el ordenador se descarga un `.ics` (al abrirlo, Outlook lo guarda). En el móvil
 se elige: el `.ics` (Outlook o el calendario del teléfono) o **Outlook web** con el evento ya relleno.
 
-**Tipos antiguos:** One-to-one, Llamada y Videollamada se ven como **Individual**, y Reunión como **Otro**. No se
+**Tipos antiguos:** One-to-one, Llamada y Videollamada se ven como **Individual**, y Reunión y Otro como **Grupal**. No se
 reescribe ningún dato: solo cambia cómo se ven (y, al editar una, ya se guarda con el tipo nuevo). El Excel acepta
 también los nombres antiguos.
 
@@ -322,7 +322,7 @@ Reglas por tipo:
 | Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie. **Clave**: Sí o No (vacía, no cambia) |
 | Catálogo | código | Visible, acumulado, mejor si, objetivo y definición. Un código nuevo da de alta **un indicador propio**. No se borran: Visible = No. Un guion (-) quita el objetivo o vuelve a la definición de serie |
 | Datos de indicadores | código de hotel (o BCN) + mes | Una columna por indicador. Provisional (con fecha de corte) o cierre. Un cierre sustituye al provisional; un provisional no toca un mes cerrado ni un corte más antiguo. Corregir un cierre es volver a cargarlo: el valor anterior queda en el historial. La desviación no se carga: se calcula |
-| Interacciones y Tareas | fecha, hora, hotel, tipo y asunto | Solo altas (lo que ya está se cambia en la app). Tipo: Individual, Briefing, Otro o Visita (también los antiguos: One-to-one, Llamada y Videollamada entran como Individual; Reunión, como Otro). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
+| Interacciones y Tareas | fecha, hora, hotel, tipo y asunto | Solo altas (lo que ya está se cambia en la app). Tipo: Individual, Briefing, Grupal o Visita (también los antiguos: One-to-one, Llamada y Videollamada entran como Individual; Reunión y Otro, como Grupal). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
 
 Los datos de indicadores no se editan a mano en la app: se corrigen volviendo a cargarlos. Al sincronizar, dos
 versiones del mismo dato nunca son un conflicto: gana el cierre y, si no, el corte más reciente; la otra va al historial.
@@ -439,7 +439,7 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 | `hotel` | código de hotel (número), nombre, marca (por su nombre), tipo (hotel o centro de operaciones), foco, contexto, ubicación (lat, lon), foto (imagen reducida) y encuadre. Su ID sale del número sin ceros a la izquierda (`hot_<número>`) |
 | `persona` | nombre, contacto, contexto, clave (persona clave) |
 | `asignacion` | persona ↔ hotel con puesto, departamento y fechas: histórico de cambios de hotel. Una persona puede tener varias abiertas a la vez, una por hotel (cluster) |
-| `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra y termómetro («¿Cómo lo ves?»: bien, regular o preocupa; solo con una persona) |
+| `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra y termómetro («¿Cómo lo ves?»: bien, regular o preocupa; vale para todas sus personas) |
 | `nota` | **Lo importante**: interacción, texto, autor, fecha. Sin estado |
 | `tarea` | **Lo pendiente**: interacción, descripción, quién la registra, fecha prevista, estado y fecha real de fin |
 | `indicador` | hotel (o `bcn`, el total de Barcelona) · indicador · mes (`AAAA-MM`), valor, fecha de corte, provisional o cierre, e historial de valores anteriores |
@@ -536,7 +536,7 @@ barra y lo marcado, animaciones), comprueba que se guarda solo en el dispositivo
 la app (sin parpadeo), que un valor raro o roto no rompe nada, «Volver a lo de serie», el contraste de los cuatro
 colores en claro y oscuro, y el móvil con la letra muy grande sin desbordar.
 La de seguimiento recorre el termómetro (lo último marcado manda, el del hotel, «Te preocupan» con Todos y con un
-hotel, la fila que sale solo con una persona, desmarcar, guardar y editar), los primeros 90 días (día 30 y 60, quien
+hotel, la fila que sale con una o varias personas y vale para todas, desmarcar, guardar y editar), los primeros 90 días (día 30 y 60, quien
 ya está vista, el cambio de puesto y las fechas de carga), los aniversarios (con un cambio de puesto dentro del
 hotel), el orden con la persona clave y su casilla, Ajustes → Datos, la columna «Clave» del Excel, el buscador de
 Interacciones (tildes, varias palabras, en todos los hoteles y el trozo resaltado), el `.ics` y el enlace de Outlook

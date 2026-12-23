@@ -138,7 +138,7 @@ export const nombrePersona = (id) => get(id)?.data.nombre || 'Persona eliminada'
 
 /**
  * Título de una interacción: su asunto o, si no tiene, uno automático. «Individual con Marta Soler»,
- * «Briefing con Marta Soler y 3 más», «Visita a Hotel Alfa» (sin personas) u «Otro en Hotel Alfa».
+ * «Briefing con Marta Soler y 3 más», «Visita a Hotel Alfa» (sin personas) u «Grupal en Hotel Alfa».
  */
 export function tituloInteraccion(i) {
   if (i.data.titulo) return i.data.titulo;

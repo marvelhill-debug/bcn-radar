@@ -239,9 +239,9 @@ const legible = (page) =>
   const ctxTxt = await page.textContent('#ni-ctx');
   ok(ctxTxt.startsWith('Hotel Alfa · hoy, ') && (await page.inputValue('#ni-hotel')) === 'hot_101' && !(await page.isVisible('#ni-hotel')), `Nueva interacción: el hotel en contexto, hoy y la hora en una línea, sin desplegar los campos («${ctxTxt}»)`);
   ok(
-    (await page.$$eval('#dlg-nueva-int input[name="ni-tipo"]', (xs) => xs.map((x) => x.value))).join('|') === 'Individual|Briefing|Otro|Visita' &&
+    (await page.$$eval('#dlg-nueva-int input[name="ni-tipo"]', (xs) => xs.map((x) => x.value))).join('|') === 'Individual|Briefing|Grupal|Visita' &&
       (await page.isChecked('#dlg-nueva-int input[name="ni-tipo"][value="Individual"]')),
-    'Cuatro tipos (Individual, Briefing, Otro y Visita), con «Individual» marcado',
+    'Cuatro tipos (Individual, Briefing, Grupal y Visita), con «Individual» marcado',
   );
   ok((await page.locator('#dlg-nueva-int #ni-titulo').count()) === 0, 'Sin asunto al crearla: se pone solo');
   ok((await page.locator('#ni-personas .pick-row').count()) === 2, 'Propone a las personas del hotel');

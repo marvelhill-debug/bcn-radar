@@ -553,17 +553,21 @@ function camposCuando(v) {
     </div>`;
 }
 
-/** «¿Cómo lo ves?»: termómetro opcional, solo con una persona. Se desmarca tocando otra vez lo marcado. */
+/**
+ * «¿Cómo lo ves?»: termómetro opcional, con una o varias personas (con varias, vale para todas). Se desmarca
+ * tocando otra vez lo marcado.
+ */
 function camposTermometro(valor = '') {
   return `<div class="field ni-termo" id="ni-termo" hidden>
-      <span class="lbl" id="ni-termo-l">¿Cómo lo ves? <span class="opt">(opcional)</span></span>
+      <span class="lbl" id="ni-termo-l">¿Cómo lo ves? <span class="opt" id="ni-termo-opt">(opcional)</span></span>
       <div class="seg ni-termos" role="radiogroup" aria-labelledby="ni-termo-l">
         ${TERMOMETRO.map(([v, l]) => `<label class="t-${v}"><input type="radio" name="ni-termo" value="${v}" ${valor === v ? 'checked' : ''}><span><i aria-hidden="true"></i>${l}</span></label>`).join('')}
       </div>
     </div>`;
 }
 const verTermometro = (d, elegidas) => {
-  d.querySelector('#ni-termo').hidden = elegidas.size !== 1;
+  d.querySelector('#ni-termo').hidden = elegidas.size === 0;
+  d.querySelector('#ni-termo-opt').textContent = elegidas.size > 1 ? `(opcional · para las ${elegidas.size} personas)` : '(opcional)';
 };
 /** Radios que se desmarcan al tocar otra vez el marcado (el termómetro es opcional). */
 function desmarcable(cont) {
@@ -659,12 +663,12 @@ function selectorPersonas(d, { elegidas, hotelId, alCambiar = () => {}, plegado 
 
 function leerInteraccion(d, elegidas) {
   return {
-    tipo: d.querySelector('input[name="ni-tipo"]:checked')?.value || 'Otro',
+    tipo: d.querySelector('input[name="ni-tipo"]:checked')?.value || 'Grupal',
     fecha: d.querySelector('#ni-fecha').value,
     hora: d.querySelector('#ni-hora').value,
     hotelId: d.querySelector('#ni-hotel').value,
     personaIds: [...elegidas],
-    termometro: elegidas.size === 1 ? d.querySelector('input[name="ni-termo"]:checked')?.value || '' : '',
+    termometro: elegidas.size ? d.querySelector('input[name="ni-termo"]:checked')?.value || '' : '',
   };
 }
 

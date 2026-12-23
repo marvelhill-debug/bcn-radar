@@ -146,7 +146,7 @@ const toastCon = (page, txt) => page.locator(`.toast.con-accion:has-text("${txt}
   ok(it.l1.endsWith('· Individual') && it.l2 === 'Individual con Marta Soler', `«One-to-one» se ve como «Individual», con asunto automático (${it.l1} | ${it.l2})`);
   ok(it.l3 === 'Marta Soler · Directora de hotel', `Debajo, con quién y su puesto, sin mayúsculas (${it.l3})`);
   it = await item('int_r');
-  ok(it.l1.endsWith('· Otro') && it.l2 === 'Otro con Lola Gil y Jordi Puig', `«Reunión» se ve como «Otro» (${it.l2})`);
+  ok(it.l1.endsWith('· Grupal') && it.l2 === 'Grupal con Lola Gil y Jordi Puig', `«Reunión» se ve como «Grupal» (${it.l2})`);
   ok(it.l3 === 'Lola Gil (Jefa de cocina), Jordi Puig (Director de RRHH)', `Varias personas: cada una con su puesto; las siglas se respetan (${it.l3})`);
   it = await item('int_l');
   ok(it.l1.endsWith('· Individual') && it.l2 === 'Pedido de vajilla', '«Llamada» se ve como «Individual» y conserva su asunto');

@@ -136,7 +136,7 @@ async function elegir(page, id) {
   await page.evaluate(async () => (await import('./js/views/interacciones.js')).openNuevaInteraccion());
   await page.waitForSelector('#dlg-nueva-int[open]');
   const tipos = () => page.$$eval('#dlg-nueva-int .ni-tipos label:not([hidden]) input', (xs) => xs.map((x) => x.value));
-  ok((await tipos()).join('|') === 'Individual|Briefing|Otro', `Nueva interacción en el centro: Individual, Briefing y Otro (${(await tipos()).join(', ')})`);
+  ok((await tipos()).join('|') === 'Individual|Briefing|Grupal', `Nueva interacción en el centro: Individual, Briefing y Grupal (${(await tipos()).join(', ')})`);
   ok(await page.evaluate(() => getComputedStyle(document.querySelector('#dlg-nueva-int .ni-tipos')).gridTemplateColumns.split(' ').length === 3), 'Los tres tipos ocupan la fila entera');
   await page.click('#dlg-nueva-int [data-ni-cambiar]');
   await page.selectOption('#ni-hotel', 'hot_101');

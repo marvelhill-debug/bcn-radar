@@ -254,10 +254,10 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   await page.click('#ni-termo label.t-regular');
   if (await page.isVisible('#dlg-nueva-int [data-ni-otra]')) await page.click('#dlg-nueva-int [data-ni-otra]');
   await page.click('#ni-personas input[value="per_rita"]');
-  await page.waitForSelector('#ni-termo[hidden]', { state: 'attached' });
-  ok(true, 'Con dos personas (briefing): desaparece');
+  await hasta(page, () => document.querySelector('#ni-termo-opt').textContent.includes('para las 2 personas'));
+  ok((await page.isVisible('#ni-termo')) && (await page.isChecked('#ni-termo input[value="regular"]')), 'Con dos personas también sale, dice que vale para las dos y sigue lo marcado');
   await page.click('#dlg-nueva-int [data-ni-quitar="per_rita"]');
-  await page.waitForSelector('#ni-termo:not([hidden])');
+  await hasta(page, () => document.querySelector('#ni-termo-opt').textContent === '(opcional)');
   ok(await page.isChecked('#ni-termo input[value="regular"]'), 'Al volver a una, sigue lo marcado');
   await shot(page, 'seg-nueva');
   await page.click('#dlg-nueva-int .ni-pie button[type=submit]');
@@ -269,7 +269,7 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   });
   ok(nueva.t === 'regular', `Se guarda «Regular» en la interacción (${nueva.t})`);
   ok(nueva.hito === null, 'Y Nil deja de salir como «Día 30»');
-  // Con dos personas no se guarda aunque se hubiera marcado
+  // Con dos personas, vale para las dos
   await q(page, async () => (await import('./js/views/interacciones.js')).openNuevaInteraccion({ hotelId: 'hot_1', personaId: 'per_rita' }));
   await page.waitForSelector('#dlg-nueva-int[open] #ni-termo:not([hidden])');
   await page.click('#ni-termo label.t-bien');
@@ -277,8 +277,11 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   await page.click('#ni-personas input[value="per_oscar"]');
   await page.click('#dlg-nueva-int .ni-pie button[type=submit]');
   await page.waitForSelector('#dlg-nueva-int', { state: 'detached' });
-  const dos = await q(page, async () => (await import('./js/core/consultas.js')).interaccionesDe({ personaId: 'per_oscar' })[0].data.termometro);
-  ok(dos === '', `Con dos personas, no se guarda termómetro (${JSON.stringify(dos)})`);
+  const dos = await q(page, async () => {
+    const c = await import('./js/core/consultas.js');
+    return { t: c.interaccionesDe({ personaId: 'per_oscar' })[0].data.termometro, rita: c.termometroDe('per_rita')?.valor, oscar: c.termometroDe('per_oscar')?.valor };
+  });
+  ok(dos.t === 'bien' && dos.rita === 'bien' && dos.oscar === 'bien', `Con dos personas, se guarda y vale para las dos (${JSON.stringify(dos)})`);
   // Detalle y edición
   await q(page, async (id) => (await import('./js/views/interacciones.js')).abrirInteraccion(id), nueva.id);
   await page.waitForSelector('#view .det-tags .termo');

@@ -34,7 +34,7 @@ export const TYPES = {
 //  persona      nombre, contacto, contexto, clave (bool: persona clave)   (el hotel y el puesto van en asignacion)
 //  asignacion   personaId, hotelId, puesto, departamento, desde, hasta (vacío = actual)
 //  interaccion  fecha, hora, hotelId, personaIds[], tipo, titulo, registradoPor, termometro ('bien' | 'regular' |
-//               'preocupa' | ''; solo en las de una persona)
+//               'preocupa' | ''; vale para todas las personas de la interacción)
 //  nota         interaccionId, texto, registradoPor   (la fecha de registro es createdAt)
 //  tarea        interaccionId, descripcion, registradoPor, fechaPrevista, estado ('pendiente' | 'completada'),
 //               fechaFin (las anteriores a la 0.10 pueden traer responsable y responsableId: se conservan sin usarse)
@@ -47,14 +47,15 @@ export const TYPES = {
 //               lo que no está, como viene de serie). Uno por reporte: rep_hotel, rep_semanal, rep_mensual
 
 // Tipos de interacción. Al crear una se propone «Individual»: las visitas se registran con su propio botón.
-export const TIPOS_INTERACCION = ['Individual', 'Briefing', 'Otro', 'Visita'];
+export const TIPOS_INTERACCION = ['Individual', 'Briefing', 'Grupal', 'Visita'];
 export const TIPO_POR_DEFECTO = 'Individual';
-// Tipos de antes (hasta la v0.8): lo ya grabado se ve con el tipo nuevo y el Excel los acepta. No se reescribe nada.
-export const TIPOS_ANTIGUOS = { 'One-to-one': 'Individual', Llamada: 'Individual', Videollamada: 'Individual', Reunión: 'Otro' };
+// Tipos de antes: lo ya grabado se ve con el tipo nuevo y el Excel los acepta. No se reescribe nada.
+// Hasta la v0.8: One-to-one, Llamada, Videollamada y Reunión. Hasta la v0.13.5: Otro (ahora Grupal).
+export const TIPOS_ANTIGUOS = { 'One-to-one': 'Individual', Llamada: 'Individual', Videollamada: 'Individual', Reunión: 'Grupal', Otro: 'Grupal' };
 /** El tipo tal como se ve hoy (los antiguos, con su equivalente). */
 export const tipoInteraccion = (t) => TIPOS_ANTIGUOS[t] || t || '';
 
-// Termómetro: cómo ves a la persona, en una interacción con una sola persona (opcional). Manda lo último marcado.
+// Termómetro: cómo ves a la persona (opcional). Con varias, vale para todas. Manda lo último marcado.
 export const TERMOMETRO = [['bien', 'Bien'], ['regular', 'Regular'], ['preocupa', 'Me preocupa']];
 export const nombreTermometro = (v) => TERMOMETRO.find(([k]) => k === v)?.[1] || '';
 

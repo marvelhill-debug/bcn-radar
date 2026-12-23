@@ -114,7 +114,7 @@ async function cerrarFicha(page) {
   ok((await page.locator('#dlg-per .per-tl .tl-it').count()) === 8 && limpio(await page.textContent('#dlg-per [data-per-todas]')) === 'Ver las 10', 'Línea de tiempo: 8 y «Ver las 10»');
   const primera = page.locator('#dlg-per .per-tl .tl-it').first();
   ok(limpio(await primera.locator('.tl-nota').textContent()) === 'Quiere el curso de pastelería en enero.' && (await primera.getAttribute('class')).includes('ind'), 'La más reciente arriba, con su primera nota y el color de su tipo');
-  ok((await page.locator('#dlg-per .per-tl .tl-it.brief').count()) >= 1 && (await page.locator('#dlg-per .per-tl .tl-it.otro').count()) >= 1, 'Cada tipo con su color (Briefing, Otro)');
+  ok((await page.locator('#dlg-per .per-tl .tl-it.brief').count()) >= 1 && (await page.locator('#dlg-per .per-tl .tl-it.otro').count()) >= 1, 'Cada tipo con su color (Briefing, Grupal; también lo grabado como «Otro»)');
   await page.click('#dlg-per [data-per-todas]');
   await page.waitForFunction(() => document.querySelectorAll('#dlg-per .per-tl .tl-it').length === 10);
   ok((await page.locator('#dlg-per [data-per-todas]').count()) === 0, '«Ver las 10» las despliega todas');

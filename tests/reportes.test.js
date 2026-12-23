@@ -311,7 +311,7 @@ const cifra = (page, l) =>
   ok(pen.startsWith('Lo pendiente · 3') && pen.includes('Pedir refuerzo para cocina') && pen.includes('Revisar turnos de recepción'), 'Lo pendiente del hotel');
   ok((await page.$$eval('#rep-doc [data-sec="pendiente"] li.mal .t', (xs) => xs.map((x) => x.textContent))).includes('Pedir refuerzo para cocina'), 'Las vencidas, en rojo');
   const act = await sec(page, 'actividad');
-  ok(['Visitas', 'Individual', 'Briefing', 'Otro', 'Personas vistas'].every((l) => act.includes(l)) && / de 4 Personas vistas$/.test(act), `Actividad: visitas, interacciones por tipo y «N de 4» personas vistas (${act})`);
+  ok(['Visitas', 'Individual', 'Briefing', 'Grupal', 'Personas vistas'].every((l) => act.includes(l)) && / de 4 Personas vistas$/.test(act), `Actividad: visitas, interacciones por tipo y «N de 4» personas vistas (${act})`);
   const pe = await sec(page, 'personas');
   ok(pe.includes('A quién te toca ver') && pe.includes('Jordi Puig Jefe de recepción · hace 170 días'), 'Personas: a quién te toca ver, con su puesto');
   ok(/Primeros 90 días · 1 Nil Soto F&B manager · día \d+ de 90/.test(pe) && pe.includes('Aniversarios del mes'), `Primeros 90 días y aniversarios del mes (${pe})`);

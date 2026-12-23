@@ -144,7 +144,7 @@ export const HOJAS = {
       C('fecha', 'Fecha', { oblig: 'Sí', formato: 'fecha', ancho: 12, ejemplo: '18/12/2026' }),
       C('hora', 'Hora', { formato: 'texto', ancho: 8, ayuda: 'Opcional.', ejemplo: '10:30' }),
       C('hotel', 'Código hotel', { alias: ['codigo', 'codigo del hotel', 'cod hotel'], oblig: 'Sí', ancho: 12, ejemplo: '1234' }),
-      C('tipo', 'Tipo', { lista: TIPOS_INTERACCION, oblig: 'Sí', ancho: 14, ayuda: `${TIPOS_INTERACCION.join(', ')}. También vale lo de antes: One-to-one, Llamada y Videollamada entran como Individual; Reunión, como Otro.`, ejemplo: 'Individual' }),
+      C('tipo', 'Tipo', { lista: TIPOS_INTERACCION, oblig: 'Sí', ancho: 14, ayuda: `${TIPOS_INTERACCION.join(', ')}. También vale lo de antes: One-to-one, Llamada y Videollamada entran como Individual; Reunión y Otro, como Grupal.`, ejemplo: 'Individual' }),
       C('titulo', 'Asunto', { alias: ['titulo', 'tema'], ancho: 30, ayuda: 'Opcional.', ejemplo: 'Revisión de plantilla' }),
       C('personas', 'Personas', { ancho: 34, ayuda: 'Nombres separados por punto y coma (;), escritos tal como están en Personas.', ejemplo: 'Laura Ejemplo; Marc Ejemplo' }),
       C('nota', 'Lo importante', { alias: ['nota', 'notas'], ancho: 50, ayuda: 'La nota de la interacción.', ejemplo: 'Quiere reforzar el turno de noche.' }),

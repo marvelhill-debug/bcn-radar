@@ -420,7 +420,7 @@ export function enlacesContacto(texto) {
 }
 
 const mesAnio = (iso) => parseISODate(iso).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }).replace('.', '');
-const COLOR_TIPO = { Individual: 'ind', Briefing: 'brief', Otro: 'otro', Visita: 'vis' };
+const COLOR_TIPO = { Individual: 'ind', Briefing: 'brief', Grupal: 'otro', Visita: 'vis' };
 
 function cabeceraPersona(p, actuales) {
   const id = p.id;
