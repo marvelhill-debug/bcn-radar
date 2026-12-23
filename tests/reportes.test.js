@@ -240,8 +240,8 @@ const cifra = (page, l) =>
   ok(!(await sec(page, 'interacciones')), 'La lista de interacciones no sale de serie');
   const an = await sec(page, 'animo');
   ok(an.startsWith('Ánimo Solo para ti') && an.includes('A hoy 2 bien · 0 regular · 1 me preocupa · 5 sin marcar'), `Ánimo (Solo para ti): cómo acaba la semana (${an})`);
-  ok(/Empeoran · 1 Lola Gil ★ Jefa de cocina · Hotel Alfa · Regular → Me preocupa · \S+ \d+ \S+ Mejoran · 1 Marta Soler Directora de hotel · Hotel Alfa · Regular → Bien/.test(an), 'Quién empeora y quién mejora en la semana (Nil, marcado por primera vez y bien, no sale)');
-  ok(an.includes('Te preocupan · 1 Lola Gil ★') && (await page.$$eval('#rep-doc [data-sec="animo"] li.mal', (xs) => xs.length)) === 2 && (await page.$$eval('#rep-doc [data-sec="animo"] li.ok', (xs) => xs.length)) === 1, 'Y quién te preocupa; empeora y preocupa, en rojo; mejora, en verde');
+  ok(!/Empeoran|Mejoran/.test(an), 'Sin listas de quién empeora o mejora');
+  ok(an.includes('Te preocupan · 1 Lola Gil ★') && (await page.$$eval('#rep-doc [data-sec="animo"] li.mal', (xs) => xs.length)) === 1, 'Y quién te preocupa, en rojo');
   ok(!d1.includes('Cosa de mañana') && limpio(await page.textContent('#rep-doc .rep-pie')).endsWith('· Ana'), 'Lo de mañana no sale; al pie, la fecha y quién lo genera');
   await shot(page, 'rep-semanal');
 
@@ -299,7 +299,7 @@ const cifra = (page, l) =>
   );
   ok((await page.$$eval('#rep-doc [data-sec="animo"] td.mal', (xs) => xs.length)) === 2, 'Menos «bien» que el mes anterior, en rojo');
   const anMt = await sec(page, 'animo');
-  ok(/Empeoran · 1 Lola Gil ★ .*Bien → Regular .*Mejoran · 0 Nadie\. Te preocupan a \d+ \S+( \d{4})? · 0 Nadie\./.test(anMt), `En un mes pasado: quién empeora y quién te preocupaba al acabar el mes (${anMt})`);
+  ok(!/Empeoran|Mejoran/.test(anMt) && /Te preocupan a \d+ \S+( \d{4})? · 0 Nadie\./.test(anMt), `En un mes pasado: quién te preocupaba al acabar el mes, sin empeoran ni mejoran (${anMt})`);
   await shot(page, 'rep-mensual');
 
   // ── A hoy ─────────────────────────────────────────────────────────────────

@@ -48,7 +48,7 @@ export const SECCIONES = {
     ['visitas', COMUNES.visitas, true],
     ['hoteles', COMUNES.hoteles, true],
     ['tareas', COMUNES.tareas, true],
-    ['animo', 'Ánimo: cómo acaba la semana y quién mejora o empeora', true],
+    ['animo', 'Ánimo: cómo acaba la semana y quién te preocupa', true],
     ['viene', 'Lo que viene la semana próxima: tareas, días 30/60/90 y aniversarios', true],
     ['interacciones', COMUNES.interacciones, false],
   ],
@@ -60,7 +60,7 @@ export const SECCIONES = {
     ['cobertura', 'Cobertura: personas vistas dentro de su umbral y máximo de días sin visita, por hotel', true],
     ['tareas', COMUNES.tareas, true],
     ['indicadores', 'Indicadores del mes: total BCN frente al objetivo', true],
-    ['animo', 'Ánimo: el semáforo por hotel (▲▼ frente al mes anterior) y quién mejora o empeora', true],
+    ['animo', 'Ánimo: el semáforo por hotel (▲▼ frente al mes anterior) y quién te preocupa', true],
     ['viene', 'Lo que viene el mes próximo: tareas, días 30/60/90 y aniversarios', true],
     ['interacciones', COMUNES.interacciones, false],
     ['claveSin', 'Personas clave sin contacto', false],
@@ -328,7 +328,6 @@ function bloquePreocupan(hotelId) {
 
 // ── Ánimo (el semáforo de «¿Cómo lo ves?») ──────────────────────────────────
 
-const RANGO = { bien: 0, regular: 1, preocupa: 2 };
 const termoHasta = termometroA;
 /** Cuántos bien, regular, preocupa y sin marcar hay en un grupo de personas a un día. */
 function repartoAnimo(gente, ref) {
@@ -354,28 +353,6 @@ function bloquePreocupanA(gente, ref, hotelId) {
 }
 /** Personas de un hotel (o de todos, sin repetir): las de ahora. */
 const genteDe = (hotelId) => (hotelId ? personasDe(hotelId) : [...new Map(hoteles().flatMap((h) => personasDe(h.id)).map((p) => [p.id, p])).values()]);
-
-/** Quién mejora y quién empeora entre el día antes de `a` y `b` (solo quien tiene algo marcado en el periodo). */
-function cambiosAnimo(gente, a, b, hotelId) {
-  const fin = b < hoyISO() ? b : hoyISO();
-  const empeoran = [];
-  const mejoran = [];
-  gente.forEach((p) => {
-    const ahora = termoHasta(p.id, fin);
-    if (!ahora || ahora.fecha < a) return;
-    const antes = termoHasta(p.id, sumarDias(a, -1));
-    const de = antes ? `${nombreTermometro(antes.valor)} → ${nombreTermometro(ahora.valor)}` : `${nombreTermometro(ahora.valor)} (primera vez)`;
-    const it = { txt: `${p.data.nombre}${estrella(p)}`, meta: [quien(p.id, hotelId, !hotelId), de, diaCorto(ahora.fecha)].filter(Boolean).join(' · ') };
-    if (antes ? RANGO[ahora.valor] > RANGO[antes.valor] : ahora.valor === 'preocupa') empeoran.push({ ...it, cls: 'mal' });
-    else if (antes && RANGO[ahora.valor] < RANGO[antes.valor]) mejoran.push({ ...it, cls: 'ok' });
-  });
-  return [
-    { t: 'sub', txt: `Empeoran · ${empeoran.length}` },
-    lista(empeoran, 'Nadie.'),
-    { t: 'sub', txt: `Mejoran · ${mejoran.length}` },
-    lista(mejoran, 'Nadie.'),
-  ];
-}
 
 /** Tabla del semáforo por hotel (y total BCN con todos) a un día; con `antes`, ▲▼ frente a ese otro día. */
 function tablaAnimo(hotelId, ref, antes = null) {
@@ -744,7 +721,6 @@ export function reporteActividad(tipo, ref, hotelId = null) {
     out.push(
       seccion(tipo, 'animo', 'Ánimo', [
         ...bloques,
-        ...cambiosAnimo(gente, per.desde, per.hasta, hotelId),
         { t: 'sub', txt: `Te preocupan${per.actual ? '' : ` a ${fmtFecha(fin)}`} · ${pre.n}` },
         pre.bloque,
       ]),

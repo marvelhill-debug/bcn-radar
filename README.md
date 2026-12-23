@@ -209,9 +209,9 @@ pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
 
 - **Ánimo** (el semáforo de «¿Cómo lo ves?»), en A hoy, semanal y mensual, marcado **Solo para ti**: en A hoy, el
   reparto bien · regular · me preocupa (con todos, por hotel) y quién te preocupa; en el semanal, cómo acaba la
-  semana y quién **empeora** (en rojo, también quien pasa a «Me preocupa» por primera vez) o **mejora** (en verde);
-  en el mensual, el semáforo por hotel a fin de mes con ▲▼ frente al mes anterior (menos «bien» o más «me preocupa»,
-  en rojo) y quién empeora o mejora. En un periodo pasado, quién te preocupaba al acabar. Se apaga en «Configurar».
+  semana y quién te preocupa; en el mensual, el semáforo por hotel a fin de mes con ▲▼ frente al mes anterior (menos
+  «bien» o más «me preocupa», en rojo) y quién te preocupa. En un periodo pasado, quién te preocupaba al acabar.
+  Se apaga en «Configurar».
 - **Género:** solo cifras, ningún nombre. Con menos de 5 personas con género indicado, el % no se da (sale «—»;
   en «Vistas a tiempo», «2 de 3»). El % es sobre quien tiene el género indicado; cuántas no lo tienen sale aparte.
   El género se pone en la ficha (lápiz) o en la columna **Género** del Excel de Personas, y nunca se deduce del nombre.
@@ -569,7 +569,7 @@ web, y los atajos del icono.
 La de reportes siembra datos relativos a hoy (vale cualquier día) y comprueba los cuatro reportes: periodos (también la
 semana entre dos años), cifras, lo de mañana que no cuenta, la comparación ▲▼, la cobertura y los días sin visita,
 los indicadores (del mes y el último dato con el año), «lo que viene», A hoy con todos y con un hotel (y el centro),
-el ánimo (quién empeora o mejora en la semana, el semáforo por hotel con ▲▼ en el mes, quién te preocupaba al acabar
+el ánimo (sin listas de quién empeora o mejora, el semáforo por hotel con ▲▼ en el mes, quién te preocupaba al acabar
 un mes pasado), el de género (por hotel, nivel y departamento, sin % con menos de 5, sin nombres, el objetivo en rojo
 y tu atención), el ámbito, las flechas, que la vista previa se pone al día, «Configurar» (cada casilla, «Solo para
 ti», el objetivo, volver a lo de serie), la sincronización de la configuración (sin conflicto y con conflicto
