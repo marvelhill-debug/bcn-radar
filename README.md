@@ -323,15 +323,20 @@ no se calcula: se carga como un hotel más, con el código **BCN**.
 **Ajustes → Cargas masivas.** Para dar de alta o poner al día muchas cosas de golpe.
 
 - **Plantillas:** Hoteles, Personas, Marcas, Catálogo de indicadores, Datos de indicadores, Interacciones (con su
-  hoja de Tareas) y **Todo en un archivo**. Vienen **con tus datos de ahora** (las interacciones, vacías; los datos
-  de indicadores, con una fila por hotel y otra para BCN del mes en curso), con listas desplegables donde toca
-  y una hoja **Instrucciones** que explica cada columna. Las columnas en gris son para orientarte: la app no las lee.
+  hoja de Tareas) y **Todo en un archivo**, con listas desplegables donde toca y una hoja **Instrucciones** que
+  explica cada columna. Las columnas en gris son para orientarte (salvo el **ID app**, que no se toca). Dos formas:
+  - **Con tus datos** (de serie): todo lo que tienes ahora, para **editarlo en el Excel y subirlo**: lo que cambies
+    se sobrescribe y lo que añadas se da de alta. Cada fila se reconoce por su **ID app** (personas, interacciones y
+    tareas) o por su código (hoteles, catálogo, hotel + mes en los datos de indicadores). Los datos de indicadores
+    traen lo cargado (una fila por hotel y mes, con su estado y su corte) más el mes en curso para rellenar.
+  - **Vacías**: solo los títulos de las columnas, para dar de alta desde cero.
 - **Subir Excel** (`.xlsx` o `.csv`; el `.xls` antiguo no: guárdalo antes como `.xlsx`). Cada hoja se reconoce por
   su nombre o, si no, por sus columnas, así que se pueden juntar varias en un archivo.
 - **Vista previa antes de guardar nada:** por hoja, cuántas filas entran nuevas, cuántas cambian, cuántas siguen igual
   y cuántas se rechazan, **con la fila y el motivo**. **Aplicar la carga** guarda todo de una vez (o nada), después
   de una **copia de seguridad**, y queda en «Últimas cargas».
-- **Nunca borra nada.** Una celda vacía deja lo que hubiera. Subir dos veces el mismo archivo no duplica: sale «sin cambios».
+- **Nunca borra nada.** Quitar una fila del Excel no la borra de la app. Una celda vacía deja lo que hubiera; para
+  vaciar un campo de texto, un guion (-). Subir dos veces el mismo archivo no duplica: sale «sin cambios».
   Si una misma fila aparece dos veces en el archivo, no entra ninguna de las dos.
 
 Reglas por tipo:
@@ -340,10 +345,10 @@ Reglas por tipo:
 |---|---|---|
 | Marcas | nombre | Solo crea las que faltan (también se crean al escribirlas en Hoteles). Los logos, en la app |
 | Hoteles | código (número) | Alta o actualización, con su tipo (Hotel o Centro de operaciones). BCN no es un hotel. La foto, en la app |
-| Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie. **Clave**: Sí o No; **Género**: Mujer, Hombre u Otro (también femenino o masculino; otra cosa avisa y no se pone); **Para recordar**: el texto de la ficha. Vacías, no cambian |
+| Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie. **Clave**: Sí o No; **Género**: Mujer, Hombre u Otro (también femenino o masculino; otra cosa avisa y no se pone); **Para recordar**: el texto de la ficha. Vacías, no cambian; un guion (-) vacía el contacto, «Para recordar» o el género |
 | Catálogo | código | Visible, acumulado, mejor si, objetivo y definición. Un código nuevo da de alta **un indicador propio**. No se borran: Visible = No. Un guion (-) quita el objetivo o vuelve a la definición de serie |
-| Datos de indicadores | código de hotel (o BCN) + mes | Una columna por indicador. Provisional (con fecha de corte) o cierre. Un cierre sustituye al provisional; un provisional no toca un mes cerrado ni un corte más antiguo. Corregir un cierre es volver a cargarlo: el valor anterior queda en el historial. La desviación no se carga: se calcula |
-| Interacciones y Tareas | fecha, hora, hotel, tipo y asunto | Solo altas (lo que ya está se cambia en la app). Tipo: Individual, Briefing, Grupal o Visita (también los antiguos: One-to-one, Llamada y Videollamada entran como Individual; Reunión y Otro, como Grupal). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. **¿Cómo lo ves?**: Bien, Regular o Me preocupa, para todas sus personas (otra cosa avisa y se carga sin él). **Una visita es solo una visita**: si trae personas o «¿Cómo lo ves?», se carga sin ellos y lo dice; una segunda visita al mismo hotel el mismo día se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
+| Datos de indicadores | código de hotel (o BCN) + mes | Una columna por indicador. Provisional (con fecha de corte) o cierre. Un cierre sustituye al provisional; un provisional no toca un mes cerrado ni un corte más antiguo. El mismo valor no cambia nada (salvo cerrar un provisional). Corregir un cierre es volver a cargarlo: el valor anterior queda en el historial. La desviación no se carga: se calcula |
+| Interacciones y Tareas | **ID app** o, si no hay, fecha, hora, hotel, tipo y asunto | Con **ID app**, se sobrescribe lo que cambies (fecha, hotel, tipo, asunto, personas, «¿Cómo lo ves?», la nota si tiene una sola; en las tareas, descripción, fechas y estado, sin que haga falta la hoja de Interacciones); un guion (-) vacía el asunto, las personas, el semáforo o la fecha prevista. Sin ID app, es un alta (y si ya existe igual, «Ya la tenías: no se toca»). Tipo: Individual, Briefing, Grupal o Visita (también los antiguos: One-to-one, Llamada y Videollamada entran como Individual; Reunión y Otro, como Grupal). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. **¿Cómo lo ves?**: Bien, Regular o Me preocupa, para todas sus personas (otra cosa avisa y se carga sin él). **Una visita es solo una visita**: si trae personas o «¿Cómo lo ves?», se carga sin ellos y lo dice; una segunda visita al mismo hotel el mismo día se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
 
 Los datos de indicadores no se editan a mano en la app: se corrigen volviendo a cargarlos. Al sincronizar, dos
 versiones del mismo dato nunca son un conflicto: gana el cierre y, si no, el corte más reciente; la otra va al historial.
@@ -533,7 +538,8 @@ La de carga descarga las 7 plantillas y sube archivos hechos con openpyxl (como 
 (`tests/fixtures/generar-carga.py` los vuelve a generar): filas buenas y malas de cada tipo con su motivo, nada
 guardado antes de aplicar, resubir sin duplicar, cambio de hotel y salida, cierre sobre provisional con historial,
 corrección, indicador propio, sincronización sin conflictos, las columnas Género, «Para recordar» y «¿Cómo lo ves?»
-(con lo que no vale), la visita sin personas y una por hotel y día, y el móvil.
+(con lo que no vale), la visita sin personas y una por hotel y día, las plantillas vacías o con tus datos (interacciones,
+tareas y datos de indicadores incluidos), editar por ID app y vaciar con «-», y el móvil.
 La de borrar recorre cada borrado con lo que arrastra y su «Deshacer», el hotel con y sin su gente, dos personas
 borradas que compartían una interacción, el borrado que viaja y choca con un cambio en el otro dispositivo,
 y «Empezar de cero».
@@ -596,6 +602,7 @@ pestañas en una fila, tablas sin desbordar, «Compartir» y tu inicial en Ajust
 | **3.7 · Seguimiento de personas** ✅ | Termómetro «¿Cómo lo ves?», primeros 90 días, aniversarios, persona clave, buscador en Interacciones, «Añadir a Outlook» y atajos del icono |
 | **3.8 · Reportes** ✅ | Resumen de hotel, semanal y mensual, configurables (y sincronizados), para imprimir o PDF, copiar o compartir |
 | **3.9 · A hoy, ánimo y género** ✅ | «A hoy» en lugar del resumen de hotel, el ánimo como sección en cada reporte, el reporte de género y el campo género en la persona; el Excel con Género, «Para recordar» y «¿Cómo lo ves?» |
+| **3.10 · Plantillas para editar** ✅ | Plantillas vacías o con tus datos; interacciones, tareas y datos de indicadores salen en el Excel y se editan subiéndolo (por ID app) |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

@@ -90,7 +90,7 @@ const leer = (page, archivo) =>
       const u8 = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       const l = await X.leerLibro(u8.buffer, nombre);
-      return l.hojas.map((h) => ({ nombre: h.nombre, cab: (h.filas[0] || []).map((c) => c?.v ?? null), filas: h.filas.length }));
+      return l.hojas.map((h) => ({ nombre: h.nombre, cab: (h.filas[0] || []).map((c) => c?.v ?? null), filas: h.filas.length, datos: h.filas.slice(1).map((f) => (f || []).map((c) => c?.v ?? null)) }));
     },
     [fs.readFileSync(archivo).toString('base64'), path.basename(archivo)],
   );
@@ -231,7 +231,11 @@ async function sinDesborde(page) {
   // ── Volver a subir: nada nuevo ────────────────────────────────────────────
   await subir(page, path.join(FIX, 'carga-completa.xlsx'));
   ok((await page.locator('#dlg-carga .imp-nada').innerText()).startsWith('No hay nada que cambiar') && !(await page.locator('#dlg-carga [data-aplicar]').count()), 'Subir otra vez el mismo archivo: no hay nada que cambiar');
-  ok((await cuentas(page, 'interacciones')).iguales === 2 && (await cuentas(page, 'tareas')).iguales === 2, 'Interacciones y tareas ya cargadas salen «sin cambios»');
+  {
+    const ci = await cuentas(page, 'interacciones');
+    const ct = await cuentas(page, 'tareas');
+    ok(ci.iguales === 2 && ct.iguales === 2, `Interacciones y tareas ya cargadas salen «sin cambios» (${JSON.stringify([ci, ct])})`);
+  }
   await cerrarCarga(page);
   await subir(page, path.join(FIX, 'carga-completa-libreoffice.xlsx'));
   ok((await page.locator('#dlg-carga .imp-nada').count()) === 1 && (await cuentas(page, 'indicadores')).iguales === 4, 'El mismo archivo guardado por LibreOffice se lee igual');
@@ -243,7 +247,21 @@ async function sinDesborde(page) {
   const lt = await leer(page, todo.destino);
   const hojaT = (n) => lt.find((h) => h.nombre === n);
   ok(hojaT('Hoteles').filas === 4 && hojaT('Personas').filas === 4 && hojaT('Marcas').filas === 3 && hojaT('Catálogo').filas === 13, 'La plantilla «todo» viene con tus hoteles, personas, marcas y catálogo (con el indicador propio)');
-  ok(hojaT('Indicadores').cab.includes('Horas de formación (n)') && hojaT('Indicadores').filas === 5, 'Datos de indicadores: columna del indicador propio y una fila por hotel más BCN');
+  {
+    const ind = hojaT('Indicadores');
+    const col = (t) => ind.cab.indexOf(t);
+    const fila = (cod, mes) => ind.datos.find((f) => String(f[0]) === cod && f[2] === mes);
+    const mesHoy = new Date().toISOString().slice(0, 7);
+    const beta = fila('202', '2026-11');
+    ok(ind.cab.includes('Horas de formación (n)') && ind.datos.filter((f) => f[2] === mesHoy).length === 4, 'Datos de indicadores: columna del indicador propio y el mes de ahora, una fila por hotel más BCN');
+    ok(beta && beta[3] === 'Cierre' && beta[col('Coste social (€)')] === 412300 && beta[col('Rot. voluntaria (%)')] === 1.6 && fila('BCN', '2026-11')?.[col('Vacantes (n)')] === 20 && fila('101', '2026-10')?.[3] === 'Cierre', `Y lo que ya cargaste, con su estado: una fila por hotel y mes (${JSON.stringify(beta)})`);
+    const ints = hojaT('Interacciones');
+    const tars = hojaT('Tareas');
+    const visita = ints.datos.find((f) => f[5] === 'Visita');
+    ok(ints.cab[0] === 'ID app' && ints.datos.length === 2 && /^int_/.test(visita?.[0]) && visita[6] === 'Ronda de otoño' && visita[9] === 'Todo en orden.', 'Interacciones: salen las tuyas, con su ID app, asunto y lo importante');
+    const tPlan = tars.datos.find((f) => f[2] === 'Mandar el plan de turnos');
+    ok(tars.cab[0] === 'ID app' && tars.datos.length === 2 && /^tar_/.test(tPlan?.[0]) && tPlan[1] === visita[1] && tPlan[4] === 'Pendiente', 'Tareas: salen con su ID app y la Ref de su interacción');
+  }
   await subir(page, todo.destino);
   ok((await page.locator('#dlg-carga .imp-nada').count()) === 1 && (await page.locator('#dlg-carga .cg-det.rech').count()) === 0, 'Subir la plantilla con tus datos sin tocarla: ni cambios ni rechazos');
   await cerrarCarga(page);
@@ -346,6 +364,71 @@ async function sinDesborde(page) {
   });
   ok(ti.a.termometro === 'preocupa' && ti.b.termometro === 'bien' && ti.b.personaIds.length === 2, '«¿Cómo lo ves?» desde el Excel, para todas sus personas (nombres sin mirar mayúsculas)');
   ok(ti.v.personaIds.length === 0 && !ti.v.termometro && ti.f.termometro === '', 'La visita, sin personas ni semáforo; el que no vale, vacío');
+
+  // ── 0.15: plantillas vacías o con tus datos, y editar desde el Excel ──────
+  await abrirCarga(page);
+  ok((await page.locator('#aj-carga input[name="carga-modo"]:checked').getAttribute('value')) === 'datos' && (await page.locator('#aj-carga .carga-modo-txt').innerText()).includes('se sobrescribe'), 'Plantillas: de serie «Con tus datos», y explica que lo que cambies se sobrescribe');
+  await page.click('#aj-carga .carga-modo label:has-text("Vacías")');
+  ok((await page.locator('#aj-carga .carga-modo-txt').innerText()).includes('Solo con los títulos'), '«Vacías»: solo los títulos de las columnas');
+  const vac = await descargar(page, 'todo');
+  const lv = await leer(page, vac.destino);
+  ok(/_vacia_/.test(vac.nombre) && lv.filter((h) => h.nombre !== 'Instrucciones').every((h) => h.filas === 1) && lv.find((h) => h.nombre === 'Interacciones').cab[0] === 'ID app', `La vacía trae solo la cabecera de cada hoja (${vac.nombre})`);
+  ok((await page.locator('#aj-carga input[name="carga-modo"]:checked').getAttribute('value')) === 'vacia', 'La elección se queda mientras no cierras la app');
+  await page.click('#aj-carga .carga-modo label:has-text("Con tus datos")');
+  const conDatos = await descargar(page, 'interacciones');
+  ok(!/_vacia_/.test(conDatos.nombre), 'Y vuelta a «Con tus datos»');
+  const li = await leer(page, conDatos.destino);
+  const hI = li.find((h) => h.nombre === 'Interacciones');
+  const hT = li.find((h) => h.nombre === 'Tareas');
+  const ci = (t) => hI.cab.indexOf(t);
+  const filaI = (asunto) => hI.datos.find((f) => f[ci('Asunto')] === asunto);
+  const charla = filaI('Charla de turnos');
+  const reunion = filaI('Reunión de equipo');
+  const tPlan2 = hT.datos.find((f) => f[2] === 'Mandar el plan de turnos');
+  ok(charla && charla[ci('¿Cómo lo ves?')] === 'Me preocupa' && /Marc Ejemplo/.test(reunion?.[ci('Personas')] || ''), 'La plantilla trae el semáforo y las personas de cada interacción');
+  const csv = (filas) => filas.map((f) => f.map((v) => (v == null ? '' : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))).join(';')).join('\n');
+  // Interacciones: cambiar asunto y semáforo, vaciar personas con «-» … y un ID que no existe
+  const editI = path.join(TMP, 'interacciones-editadas.csv');
+  fs.writeFileSync(
+    editI,
+    csv([
+      ['ID app', 'Fecha', 'Código hotel', 'Tipo', 'Asunto', 'Personas', '¿Cómo lo ves?'],
+      [charla[0], '10/12/2026', 101, 'Individual', 'Charla de turnos (revisada)', '', 'Bien'],
+      [reunion[0], '11/12/2026', 101, 'Grupal', '', '-', ''],
+      ['int_no-existe', '11/12/2026', 101, 'Grupal', 'Fantasma', '', ''],
+    ]),
+  );
+  await subir(page, editI);
+  ok(igual(await cuentas(page, 'interacciones'), { nuevos: 0, actualizados: 2, iguales: 0, rechazadas: 1 }), 'Interacciones con su ID app: se sobrescriben (2) y un ID que no existe, rechazado');
+  ok((await textoHoja(page, 'interacciones')).includes('No hay ninguna interacción con el ID app «int_no-existe»'), 'El ID que no existe lo dice claro');
+  await aplicar(page);
+  const ei = await page.evaluate(async ([a, b]) => {
+    const s = await import('./js/core/store.js');
+    return { a: s.get(a).data, b: s.get(b).data, n: s.list('interaccion').length };
+  }, [charla[0], reunion[0]]);
+  ok(ei.a.titulo === 'Charla de turnos (revisada)' && ei.a.termometro === 'bien' && ei.a.personaIds.length === 1, 'Cambia el asunto y el semáforo; las personas, vacías, se quedan como estaban');
+  ok(ei.b.titulo === 'Reunión de equipo' && ei.b.personaIds.length === 0 && ei.b.termometro === '', 'Un guion (-) vacía las personas (y sin personas no hay semáforo); el asunto vacío no se toca');
+  // Tareas: completar una por su ID app, sin hoja de interacciones
+  const editT = path.join(TMP, 'tareas-editadas.csv');
+  fs.writeFileSync(editT, csv([['ID app', 'Descripción', 'Fecha prevista', 'Estado', 'Fecha fin'], [tPlan2[0], 'Mandar el plan de turnos de enero', '-', 'Completada', '20/12/2026']]));
+  await subir(page, editT);
+  ok(igual(await cuentas(page, 'tareas'), { nuevos: 0, actualizados: 1, iguales: 0, rechazadas: 0 }), 'Tareas con su ID app: se cambian sin necesitar la hoja de Interacciones');
+  await aplicar(page);
+  const et = await page.evaluate(async (id) => (await import('./js/core/store.js')).get(id).data, tPlan2[0]);
+  ok(et.descripcion === 'Mandar el plan de turnos de enero' && et.estado === 'completada' && et.fechaFin === '2026-12-20' && et.fechaPrevista === '', `La tarea: descripción, completada con su fecha y la prevista vaciada con «-» (${JSON.stringify(et)})`);
+  // Personas: un guion vacía «Para recordar»
+  const editP = path.join(TMP, 'personas-editadas.csv');
+  fs.writeFileSync(editP, 'Nombre;Para recordar;Género\nMarc Ejemplo;-;\n');
+  await subir(page, editP);
+  ok(igual(await cuentas(page, 'personas'), { nuevos: 0, actualizados: 1, iguales: 0, rechazadas: 0 }), 'Personas: un guion vacía «Para recordar»');
+  await aplicar(page);
+  const ep = await page.evaluate(async () => (await import('./js/core/store.js')).list('persona').find((p) => p.data.nombre === 'Marc Ejemplo').data);
+  ok(ep.contexto === '' && ep.genero === 'hombre', 'Se vacía; el género, vacío, sigue como estaba');
+  // La plantilla editada de verdad (xlsx): bajarla, subirla sin tocar → nada que cambiar
+  const todo2 = await descargar(page, 'todo');
+  await subir(page, todo2.destino);
+  ok((await page.locator('#dlg-carga .imp-nada').count()) === 1 && (await page.locator('#dlg-carga .cg-det.rech').count()) === 0, 'La plantilla «todo» con interacciones y tareas: subirla sin tocar no cambia nada');
+  await cerrarCarga(page);
 
   // ── Archivos que no se pueden leer ────────────────────────────────────────
   const viejo = path.join(TMP, 'viejo.xls');

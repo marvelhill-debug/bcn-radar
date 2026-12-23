@@ -18,7 +18,7 @@ import { flushAll } from './autosave.js';
 import { newId, codeId, slug, sameContent } from './ids.js';
 import { hotelId as idHotel, marcaId, CODIGO_HOTEL, TIPOS_INTERACCION, TIPOS_ANTIGUOS, tipoInteraccion, BCN, TIPO_CENTRO, NOMBRE_CENTRO, esCentro, GENEROS, nombreGenero, TERMOMETRO, TIPO_VISITA } from './schema.js';
 import { catalogo, ACUMULA, UNIDADES, acumulaDefecto, nombrePeriodo } from './indicadores.js';
-import { hoteles as listaHoteles, marcasConHoteles, asignacionesActuales, asignacionesDe } from './consultas.js';
+import { hoteles as listaHoteles, marcasConHoteles, asignacionesActuales, asignacionesDe, interaccionesDe, notasDe, tareasDe } from './consultas.js';
 import { escribirXlsx, leerLibro, fechaDeSerie, ESTILO } from './xlsx.js';
 import { hoyISO, fmtFecha } from '../ui.js';
 
@@ -142,6 +142,7 @@ export const HOJAS = {
     hoja: 'Interacciones',
     nombres: ['interacciones', 'interaccion'],
     columnas: [
+      C('id', 'ID app', { alias: ['id', 'id de la app'], gris: true, formato: 'texto', ancho: 16, ayuda: 'No lo toques: identifica cada interacción para sobrescribir lo que cambies. En las nuevas, déjalo vacío.', ejemplo: '(lo pone la app)' }),
       C('ref', 'Ref', { alias: ['referencia', 'ref interaccion'], ancho: 7, ayuda: 'Un número cualquiera (1, 2, 3…) para enlazar sus tareas en la hoja Tareas. Solo hace falta si lleva tareas.', ejemplo: '1' }),
       C('fecha', 'Fecha', { oblig: 'Sí', formato: 'fecha', ancho: 12, ejemplo: '18/12/2026' }),
       C('hora', 'Hora', { formato: 'texto', ancho: 8, ayuda: 'Opcional.', ejemplo: '10:30' }),
@@ -154,7 +155,8 @@ export const HOJAS = {
       C('por', 'Registrado por', { alias: ['registrada por', 'autor'], ancho: 16, ayuda: 'Vacío: tu nombre.', ejemplo: '' }),
     ],
     notas: [
-      'Desde el Excel solo se dan de alta: las que ya tienes se cambian en la app.',
+      'Con la plantilla con tus datos, cada interacción lleva su ID app: cambia lo que quieras y, al subirla, se sobrescribe. Sin ID app, es una nueva.',
+      'Un guion (-) vacía el asunto, las personas o «¿Cómo lo ves?». Una celda vacía deja lo que hubiera.',
       'Una interacción con la misma fecha, hora, hotel, tipo y asunto que otra que ya tienes no se duplica.',
       'Una visita es solo estar en el hotel: sin personas ni «¿Cómo lo ves?» (si los pones, se carga sin ellos) y una por hotel y día.',
     ],
@@ -164,13 +166,14 @@ export const HOJAS = {
     hoja: 'Tareas',
     nombres: ['tareas', 'tarea'],
     columnas: [
-      C('ref', 'Ref interacción', { alias: ['ref', 'referencia', 'ref interaccion'], oblig: 'Sí', ancho: 10, ayuda: 'La Ref de su interacción en la hoja Interacciones.', ejemplo: '1' }),
+      C('id', 'ID app', { alias: ['id', 'id de la app'], gris: true, formato: 'texto', ancho: 16, ayuda: 'No lo toques: identifica cada tarea para sobrescribir lo que cambies. En las nuevas, déjalo vacío.', ejemplo: '(lo pone la app)' }),
+      C('ref', 'Ref interacción', { alias: ['ref', 'referencia', 'ref interaccion'], oblig: 'Para dar de alta', ancho: 10, ayuda: 'La Ref de su interacción en la hoja Interacciones.', ejemplo: '1' }),
       C('descripcion', 'Descripción', { alias: ['tarea', 'que hay que hacer'], oblig: 'Sí', ancho: 40, ejemplo: 'Mandar el plan de turnos' }),
       C('prevista', 'Fecha prevista', { alias: ['prevista', 'fecha limite', 'para'], formato: 'fecha', ancho: 14, ejemplo: '15/01/2027' }),
       C('estado', 'Estado', { lista: ESTADOS_TAREA, ancho: 12, ayuda: 'Vacío: pendiente (o completada, si pones fecha fin).', ejemplo: 'Pendiente' }),
       C('fin', 'Fecha fin', { alias: ['fecha de fin', 'completada el', 'fin'], formato: 'fecha', ancho: 12, ejemplo: '' }),
     ],
-    notas: [],
+    notas: ['Con la plantilla con tus datos, cada tarea lleva su ID app: cambia la descripción, las fechas o el estado y, al subirla, se sobrescribe. Un guion (-) vacía la fecha prevista.'],
   },
 };
 
@@ -711,15 +714,18 @@ function cargarPersonas(h, cab, ctx, res) {
     const hid = x.hid;
     const puesto = texto(r.c.puesto);
     const dep = texto(r.c.departamento);
-    const contacto = texto(r.c.contacto);
+    const quitaContacto = esQuitar(r.c.contacto);
+    const contacto = quitaContacto ? '' : texto(r.c.contacto);
     const esClave = siNo(r.c.clave);
-    const genero = opcion(r.c.genero, OPC_GENERO);
+    const quitaGenero = esQuitar(r.c.genero);
+    const genero = quitaGenero ? null : opcion(r.c.genero, OPC_GENERO);
     const avisoClave = [
       ...(esClave === MAL ? ['Clave: pon Sí o No (no se ha cambiado).'] : []),
       ...(genero === MAL ? [`Género: «${texto(r.c.genero)}» no vale; pon Mujer, Hombre u Otro (no se ha cambiado).`] : []),
     ];
     const conGenero = genero && genero !== MAL;
-    const recordar = texto(r.c.contexto);
+    const quitaRecordar = esQuitar(r.c.contexto);
+    const recordar = quitaRecordar ? '' : texto(r.c.contexto);
     const desde = fecha(r.c.desde);
     const salida = fecha(r.c.salida);
     if (desde === MAL) {
@@ -765,10 +771,11 @@ function cargarPersonas(h, cab, ctx, res) {
     const prevP = ctx.ver(pid);
     const dP = { ...prevP };
     if (x.idApp && x.nombre && x.nombre !== prevP.nombre) dP.nombre = x.nombre;
-    if (contacto && contacto !== (prevP.contacto || '')) dP.contacto = contacto;
+    if ((contacto || quitaContacto) && contacto !== (prevP.contacto || '')) dP.contacto = contacto;
     if (typeof esClave === 'boolean' && esClave !== !!prevP.clave) dP.clave = esClave;
     if (conGenero && genero !== (prevP.genero || '')) dP.genero = genero;
-    if (recordar && recordar !== (prevP.contexto || '')) dP.contexto = recordar;
+    if (quitaGenero && prevP.genero) dP.genero = '';
+    if ((recordar || quitaRecordar) && recordar !== (prevP.contexto || '')) dP.contexto = recordar;
     const asgs = ctx.asignacionesDe(pid);
     const etapas = []; // [{ id | null, data }]
     let problema = '';
@@ -856,16 +863,28 @@ const OPC_TIPO = Object.fromEntries(
   [...TIPOS_INTERACCION.map((t) => [t, t]), ...Object.entries(TIPOS_ANTIGUOS)].flatMap(([t, nuevo]) => [[clave(t), nuevo], [clave(t).replace(/ /g, ''), nuevo]]),
 );
 
+/** Una celda de texto: null si está vacía (no se cambia), '' con un guion (se vacía) y si no, el texto. */
+const celdaTexto = (c) => (esQuitar(c) ? '' : texto(c) || null);
+const unirNotas = (intId) => notasDe(intId).map((n) => n.data.texto).join('\n\n');
+
 function cargarInteracciones(h, cab, ctx, res) {
   const existentes = new Map([...ctx.tabla('interaccion')].map(([id, d]) => [claveInteraccion(d), id]));
   ctx.refs = new Map();
   const filas = filasDatos(h, cab, HOJAS.interacciones.columnas).map((r) => {
-    const x = { r, ref: norm(texto(r.c.ref)), refTxt: texto(r.c.ref) };
+    const x = { r, ref: norm(texto(r.c.ref)), refTxt: texto(r.c.ref), avisos: [] };
+    const idApp = texto(r.c.id);
+    const prev = idApp && ctx.tipoDe(idApp) === 'interaccion' ? ctx.ver(idApp) : null;
+    if (idApp && !prev) {
+      x.error = `No hay ninguna interacción con el ID app «${idApp}». Si es una nueva, deja esa columna vacía.`;
+      return x;
+    }
+    x.idApp = prev ? idApp : '';
     const f = fecha(r.c.fecha);
     const hr = hora(r.c.hora);
     const tipo = opcion(r.c.tipo, OPC_TIPO);
     const hh = hotelDeCelda(ctx, r.c.hotel);
-    x.titulo = texto(r.c.titulo);
+    const asunto = celdaTexto(r.c.titulo);
+    x.titulo = asunto ?? prev?.titulo ?? '';
     x.error =
       !f ? 'Falta la fecha.'
       : f === MAL ? `Fecha: «${texto(r.c.fecha)}» no es una fecha (usa dd/mm/aaaa).`
@@ -875,55 +894,102 @@ function cargarInteracciones(h, cab, ctx, res) {
       : tipo === MAL ? `Tipo: «${texto(r.c.tipo)}» no es ninguno de la lista (${TIPOS_INTERACCION.join(', ')}).`
       : '';
     if (x.error) return x;
-    const personaIds = [];
-    for (const nombre of texto(r.c.personas).split(/[;\n]+/).map((s) => s.trim()).filter(Boolean)) {
-      const p = personaLlamada(ctx, nombre);
-      if (p.error) {
-        x.error = `${p.error} Corrige el nombre o dala de alta antes en Personas.`;
-        return x;
+    // Personas: vacía, las que ya tenía (en una nueva, ninguna); un guion, ninguna.
+    let personaIds = prev ? [...(prev.personaIds || [])] : [];
+    const quitarPersonas = esQuitar(r.c.personas);
+    const nombres = quitarPersonas ? [] : texto(r.c.personas).split(/[;\n]+/).map((s) => s.trim()).filter(Boolean);
+    if (quitarPersonas) personaIds = [];
+    else if (nombres.length) {
+      personaIds = [];
+      for (const nombre of nombres) {
+        const p = personaLlamada(ctx, nombre);
+        if (p.error) {
+          x.error = `${p.error} Corrige el nombre o dala de alta antes en Personas.`;
+          return x;
+        }
+        if (!personaIds.includes(p.id)) personaIds.push(p.id);
       }
-      if (!personaIds.includes(p.id)) personaIds.push(p.id);
     }
-    const termo = opcion(r.c.termometro, OPC_TERMO);
-    x.avisos = termo === MAL ? [`¿Cómo lo ves?: «${texto(r.c.termometro)}» no vale; pon Bien, Regular o Me preocupa (se ha cargado sin él).`] : [];
+    // ¿Cómo lo ves?: vacía, lo que tenía; un guion, nada.
+    const termo = esQuitar(r.c.termometro) ? '' : opcion(r.c.termometro, OPC_TERMO);
+    if (termo === MAL) x.avisos.push(`¿Cómo lo ves?: «${texto(r.c.termometro)}» no vale; pon Bien, Regular o Me preocupa (${prev ? 'no se ha cambiado' : 'se ha cargado sin él'}).`);
+    let termometro = termo === '' ? '' : termo && termo !== MAL ? termo : prev?.termometro || '';
     const visita = tipo === TIPO_VISITA;
-    if (visita && personaIds.length) x.avisos.push('Una visita no lleva personas: se ha cargado sin ellas (van en las interacciones de ese día).');
-    if (visita && termo && termo !== MAL) x.avisos.push('Una visita no lleva «¿Cómo lo ves?»: se ha cargado sin él.');
+    if (visita) {
+      // Una visita no lleva personas ni semáforo (una antigua que ya las tenía, si no se tocan, las conserva).
+      if (nombres.length) x.avisos.push('Una visita no lleva personas: se ha cargado sin ellas (van en las interacciones de ese día).');
+      if (termo && termo !== MAL) x.avisos.push('Una visita no lleva «¿Cómo lo ves?»: se ha cargado sin él.');
+      if (!prev || nombres.length || tipoInteraccion(prev.tipo) !== TIPO_VISITA) personaIds = [];
+      if (!prev || (termo && termo !== MAL) || tipoInteraccion(prev.tipo) !== TIPO_VISITA) termometro = '';
+    } else if (!personaIds.length) termometro = '';
+    const base = prev ? { ...prev } : {};
     x.data = {
-      fecha: f, hora: hr || '', hotelId: hh.id, personaIds: visita ? [] : personaIds, tipo, titulo: x.titulo, registradoPor: texto(r.c.por) || ctx.autor,
-      termometro: !visita && personaIds.length && termo && termo !== MAL ? termo : '',
+      ...base, fecha: f, hora: hr || (prev && !texto(r.c.hora) ? prev.hora || '' : ''), hotelId: hh.id, personaIds, tipo, titulo: x.titulo,
+      registradoPor: texto(r.c.por) || prev?.registradoPor || ctx.autor, termometro,
     };
-    x.nota = texto(r.c.nota);
-    x.clave = claveInteraccion(x.data);
+    // Un tipo antiguo que ya tenía y que es el mismo de ahora no se cambia.
+    if (prev && tipoInteraccion(prev.tipo) === tipo) x.data.tipo = prev.tipo;
+    x.prev = prev;
+    const nota = esQuitar(r.c.nota) ? null : texto(r.c.nota);
+    x.nota = nota;
+    x.clave = x.idApp || claveInteraccion(x.data);
     return x;
   });
   const rep = repetidas(filas, (x) => (x.error ? null : x.clave));
   const repRef = repetidas(filas, (x) => x.ref || null);
   // Una visita por hotel y día (las que ya tienes y las del archivo)
   const visitaDia = (d) => `${d.hotelId}|${d.fecha}`;
-  const conVisita = new Set([...ctx.tabla('interaccion')].map(([, d]) => d).filter((d) => d.tipo === TIPO_VISITA).map(visitaDia));
+  const conVisita = new Map([...ctx.tabla('interaccion')].filter(([, d]) => tipoInteraccion(d.tipo) === TIPO_VISITA).map(([id, d]) => [visitaDia(d), id]));
   for (const x of filas) {
     const { r } = x;
     const hotel = x.data ? ctx.ver(x.data.hotelId)?.nombre : '';
     const et = [x.titulo || x.data?.tipo || 'Interacción', x.data ? fmtFecha(x.data.fecha) : '', hotel].filter(Boolean).join(' · ');
-    const motivo = x.error || (repRef.has(x) ? `La Ref «${x.refTxt}» está repetida: cada interacción necesita la suya.` : '') || rep.get(x) || '';
+    const motivo = x.error || (repRef.has(x) ? `La Ref «${x.refTxt}» está repetida: cada interacción necesita la suya.` : '') || (rep.get(x) || '').replace(/^Repetida/, x.idApp ? 'ID app repetido' : 'Repetida');
     if (motivo) {
       if (x.ref) ctx.refs.set(x.ref, { estado: 'rechazada', fila: r.n });
       anotar(res, r.n, et, 'rechazada', motivo);
       continue;
     }
-    const ya = existentes.get(x.clave);
+    const ya = x.idApp ? null : existentes.get(x.clave);
     if (ya) {
       if (x.ref) ctx.refs.set(x.ref, { estado: 'existe', id: ya, fila: r.n, por: ctx.ver(ya)?.registradoPor || ctx.autor });
       anotar(res, r.n, et, 'igual', '', ['Ya la tenías: no se toca.']);
       continue;
     }
-    if (x.data.tipo === TIPO_VISITA && conVisita.has(visitaDia(x.data))) {
+    const otraVisita = x.data.tipo === TIPO_VISITA ? conVisita.get(visitaDia(x.data)) : null;
+    if (otraVisita && otraVisita !== x.idApp) {
       if (x.ref) ctx.refs.set(x.ref, { estado: 'rechazada', fila: r.n });
       anotar(res, r.n, et, 'rechazada', 'Ese hotel ya tiene visita ese día: solo hay una por hotel y día.');
       continue;
     }
-    if (x.data.tipo === TIPO_VISITA) conVisita.add(visitaDia(x.data));
+    if (x.idApp) {
+      // Ya la tienes: se sobrescribe lo que cambie.
+      const id = x.idApp;
+      if (x.ref) ctx.refs.set(x.ref, { estado: 'existe', id, fila: r.n, por: x.data.registradoPor });
+      const notas = notasDe(id);
+      let cambiaNota = x.nota != null && x.nota !== '' && x.nota !== unirNotas(id);
+      if (cambiaNota && notas.length > 1) {
+        x.avisos.push('Tiene varias notas: cámbialas en la app (la nota no se ha cambiado).');
+        cambiaNota = false;
+      }
+      const cambia = !igual(x.data, x.prev);
+      if (!cambia && !cambiaNota) {
+        anotar(res, r.n, et, 'igual', '', x.avisos);
+        continue;
+      }
+      if (cambia) {
+        ctx.poner('interaccion', id, x.data);
+        if (x.prev.tipo === TIPO_VISITA || tipoInteraccion(x.prev.tipo) === TIPO_VISITA) conVisita.delete(visitaDia(x.prev));
+        if (x.data.tipo === TIPO_VISITA) conVisita.set(visitaDia(x.data), id);
+      }
+      if (cambiaNota) {
+        if (notas.length) ctx.poner('nota', notas[0].id, { ...notas[0].data, texto: x.nota });
+        else ctx.poner('nota', newId('not'), { interaccionId: id, texto: x.nota, registradoPor: x.data.registradoPor });
+      }
+      anotar(res, r.n, et, 'actualizado', '', x.avisos);
+      continue;
+    }
+    if (x.data.tipo === TIPO_VISITA) conVisita.set(visitaDia(x.data), 'nueva');
     const id = ctx.poner('interaccion', newId('int'), x.data);
     existentes.set(x.clave, id);
     if (x.nota) ctx.poner('nota', newId('not'), { interaccionId: id, texto: x.nota, registradoPor: x.data.registradoPor });
@@ -937,39 +1003,69 @@ const OPC_ESTADO_TAREA = { pendiente: 'pendiente', abierta: 'pendiente', 'en cur
 function cargarTareas(h, cab, ctx, res) {
   const filas = filasDatos(h, cab, HOJAS.tareas.columnas).map((r) => {
     const x = { r, ref: norm(texto(r.c.ref)), refTxt: texto(r.c.ref), descripcion: texto(r.c.descripcion) };
-    const link = ctx.refs && x.ref ? ctx.refs.get(x.ref) : null;
-    const prev = fecha(r.c.prevista);
+    const idApp = texto(r.c.id);
+    const prev = idApp && ctx.tipoDe(idApp) === 'tarea' ? ctx.ver(idApp) : null;
+    const link = !prev && ctx.refs && x.ref ? ctx.refs.get(x.ref) : null;
+    const prevista = esQuitar(r.c.prevista) ? '' : fecha(r.c.prevista);
     const fin = fecha(r.c.fin);
     const est = opcion(r.c.estado, OPC_ESTADO_TAREA);
     x.error =
-      !ctx.refs ? 'Las tareas van con su interacción: falta la hoja Interacciones en el archivo.'
+      idApp && !prev ? `No hay ninguna tarea con el ID app «${idApp}». Si es una nueva, deja esa columna vacía.`
+      : prev ? ''
+      : !ctx.refs ? 'Las tareas van con su interacción: falta la hoja Interacciones en el archivo.'
       : !x.ref ? 'Falta la Ref de su interacción.'
       : !link ? `No hay ninguna interacción con Ref «${x.refTxt}» en la hoja Interacciones.`
       : link.estado === 'rechazada' ? `Su interacción (fila ${link.fila} de Interacciones) se ha rechazado.`
-      : !x.descripcion ? 'Falta la descripción.'
-      : prev === MAL ? `Fecha prevista: «${texto(r.c.prevista)}» no es una fecha (usa dd/mm/aaaa).`
+      : '';
+    x.error =
+      x.error ||
+      (!x.descripcion && !prev ? 'Falta la descripción.'
+      : prevista === MAL ? `Fecha prevista: «${texto(r.c.prevista)}» no es una fecha (usa dd/mm/aaaa).`
       : fin === MAL ? `Fecha fin: «${texto(r.c.fin)}» no es una fecha (usa dd/mm/aaaa).`
       : est === MAL ? 'Estado: pon Pendiente o Completada.'
-      : '';
+      : '');
     if (x.error) return x;
+    if (prev) {
+      // Ya la tienes: se sobrescribe lo que cambie (lo vacío se queda como estaba).
+      const estado = est || (fin ? 'completada' : prev.estado);
+      x.idApp = idApp;
+      x.prev = prev;
+      x.descripcion = x.descripcion || prev.descripcion;
+      x.data = {
+        ...prev,
+        descripcion: x.descripcion,
+        fechaPrevista: prevista === '' ? '' : prevista || prev.fechaPrevista || '',
+        estado,
+        fechaFin: estado === 'completada' ? fin || prev.fechaFin || ctx.hoy : '',
+      };
+      return x;
+    }
     const estado = est || (fin ? 'completada' : 'pendiente');
     x.link = link;
     x.data = {
       interaccionId: link.id,
       descripcion: x.descripcion,
-      fechaPrevista: prev || '',
+      fechaPrevista: prevista || '',
       estado,
       fechaFin: estado === 'completada' ? fin || '' : '',
       registradoPor: link.por,
     };
     return x;
   });
-  const rep = repetidas(filas, (x) => (x.error ? null : `${x.data.interaccionId}|${norm(x.descripcion)}`));
+  const rep = repetidas(filas, (x) => (x.error ? null : x.idApp || `${x.data.interaccionId}|${norm(x.descripcion)}`));
   for (const x of filas) {
     const et = x.descripcion || 'Tarea';
-    const motivo = x.error || rep.get(x) || '';
+    const motivo = x.error || (rep.get(x) || '').replace(/^Repetida/, x.idApp ? 'ID app repetido' : 'Repetida');
     if (motivo) {
       anotar(res, x.r.n, et, 'rechazada', motivo);
+      continue;
+    }
+    if (x.idApp) {
+      if (igual(x.data, x.prev)) anotar(res, x.r.n, et, 'igual');
+      else {
+        ctx.poner('tarea', x.idApp, x.data);
+        anotar(res, x.r.n, et, 'actualizado');
+      }
       continue;
     }
     const ya = [...ctx.tabla('tarea').values()].some((d) => d.interaccionId === x.data.interaccionId && norm(d.descripcion) === norm(x.descripcion));
@@ -1065,7 +1161,9 @@ function cargarIndicadores(h, cab, ctx, res, columnas) {
         cuenta.nuevo++;
         continue;
       }
-      if (prev.valor === v && !!prev.cierre === x.cierre && (prev.fechaCorte || '') === x.corte) {
+      // El mismo valor no cambia nada (salvo cerrar un provisional): así, subir la plantilla con tus datos sin
+      // tocarla no mueve las fechas de corte de los indicadores que se cargaron otro día.
+      if (prev.valor === v && (prev.cierre || !x.cierre)) {
         cuenta.igual++;
         continue;
       }
@@ -1199,15 +1297,62 @@ function filasDe(k) {
     case 'catalogo':
       return catalogo().map((i) => [i.code, i.nombre, i.unidad, siNoTxt(i.visible), i.acumula === 'ratio' ? 'Se recalcula' : ACUMULA[i.acumula], MEJOR[i.mejor] ?? 'Da igual', i.objetivo ?? null, i.def || '']);
     case 'indicadores': {
+      // Lo cargado: una fila por hotel (o BCN) y mes, con su estado y su corte; y el mes de ahora, para rellenar.
       const mesActual = hoy.slice(0, 7);
-      return [...listaHoteles().map((h) => [numCodigo(h.data.codigo), h.data.nombre, mesActual]), ['BCN', 'Total Barcelona', mesActual]];
+      const cols = columnasDe('indicadores').filter((c) => c.indicador);
+      const hs = [...listaHoteles().map((h) => ({ id: h.id, cod: numCodigo(h.data.codigo), nombre: h.data.nombre })), { id: 'bcn', cod: 'BCN', nombre: 'Total Barcelona' }];
+      const grupos = new Map(); // «hotel|mes» → { valores, cierre, corte }
+      list('indicador').forEach((r) => {
+        const d = r.data;
+        if (!hs.some((h) => h.id === d.hotelId) || d.valor == null) return;
+        const k = `${d.hotelId}|${d.periodo}`;
+        if (!grupos.has(k)) grupos.set(k, { valores: new Map(), cierre: true, corte: '' });
+        const g = grupos.get(k);
+        g.valores.set(d.indicador, d.valor);
+        // Si en un mes hay datos cerrados y provisionales, la fila va como provisional (lo cerrado no se toca).
+        g.cierre = g.cierre && !!d.cierre;
+        if ((d.fechaCorte || '') > g.corte) g.corte = d.fechaCorte || '';
+      });
+      const filas = [];
+      const meses = [...new Set([...grupos.keys()].map((k) => k.split('|')[1]))].sort().reverse();
+      if (!meses.includes(mesActual)) meses.unshift(mesActual);
+      meses.forEach((m) =>
+        hs.forEach((h) => {
+          const g = grupos.get(`${h.id}|${m}`);
+          if (!g && m !== mesActual) return;
+          filas.push([h.cod, h.nombre, m, g ? (g.cierre ? 'Cierre' : 'Provisional') : '', g?.corte ? fechaCelda(g.corte) : null, ...cols.map((c) => g?.valores.get(c.indicador.code) ?? null)]);
+        }),
+      );
+      return filas;
     }
+    case 'interacciones':
+      return interaccionesExportadas().map(({ i, ref }) => {
+        const d = i.data;
+        const h = get(d.hotelId);
+        const visita = tipoInteraccion(d.tipo) === TIPO_VISITA;
+        return [
+          i.id, ref, fechaCelda(d.fecha), d.hora || null, numCodigo(h.data.codigo), tipoInteraccion(d.tipo), d.titulo || '',
+          visita ? '' : (d.personaIds || []).map((id) => get(id)?.data.nombre).filter(Boolean).join('; '),
+          !visita && d.termometro ? TERMOMETRO.find(([k]) => k === d.termometro)?.[1] || '' : '',
+          unirNotas(i.id), d.registradoPor || '',
+        ];
+      });
+    case 'tareas':
+      return interaccionesExportadas().flatMap(({ i, ref }) =>
+        tareasDe(i.id).map((t) => [t.id, ref, t.data.descripcion, fechaCelda(t.data.fechaPrevista), t.data.estado === 'completada' ? 'Completada' : 'Pendiente', fechaCelda(t.data.fechaFin)]),
+      );
     default:
       return [];
   }
 }
 
-function hojaDatos(k) {
+/** Las interacciones de la plantilla (las de los hoteles que tienes), de la más reciente a la más antigua, con su Ref. */
+const interaccionesExportadas = () =>
+  interaccionesDe()
+    .filter((i) => get(i.data.hotelId)?.type === 'hotel')
+    .map((i, n) => ({ i, ref: n + 1 }));
+
+function hojaDatos(k, vacia = false) {
   const columnas = columnasDe(k);
   return {
     nombre: HOJAS[k].hoja,
@@ -1216,7 +1361,7 @@ function hojaDatos(k) {
       ancho: c.ancho,
       estilo: c.info || c.gris ? ESTILO.info : c.formato === 'fecha' ? ESTILO.fecha : c.formato === 'texto' ? ESTILO.texto : 0,
     })),
-    filas: [columnas.map((c) => ({ v: c.titulo, e: c.info || c.gris ? 'cabInfo' : 'cab' })), ...filasDe(k)],
+    filas: [columnas.map((c) => ({ v: c.titulo, e: c.info || c.gris ? 'cabInfo' : 'cab' })), ...(vacia ? [] : filasDe(k))],
     listas: columnas.map((c, j) => (c.lista ? { col: j, opciones: c.lista } : null)).filter(Boolean),
   };
 }
@@ -1224,6 +1369,7 @@ function hojaDatos(k) {
 const GENERALES = [
   'Súbela en BCN Radar: Ajustes (la ruedecita) → Cargas masivas → Subir Excel. Antes de guardar nada verás qué entra, qué no y por qué.',
   'Nunca se borra nada. Una celda vacía deja como está lo que ya hubiera.',
+  'Con la plantilla con tus datos: cambia lo que quieras y súbela; lo que cambies se sobrescribe (cada fila se reconoce por su ID app o su código).',
   'Subir dos veces el mismo archivo no duplica nada: lo que ya está igual sale como «sin cambios».',
   'No cambies los títulos de las columnas. Las columnas en gris son para que te orientes: la app no las lee (salvo el ID app y el código del catálogo, que no se tocan).',
   'Fechas: dd/mm/aaaa. Casillas: Sí o No.',
@@ -1244,10 +1390,13 @@ function hojaInstrucciones(claves) {
   return { nombre: 'Instrucciones', columnas: [{ ancho: 26 }, { ancho: 17 }, { ancho: 72, estilo: ESTILO.envolver }, { ancho: 26 }], filas };
 }
 
-/** La plantilla de un tipo (con tus datos actuales, C1) → { nombre, datos: Uint8Array } */
-export function plantilla(claveP) {
+/**
+ * La plantilla de un tipo → { nombre, datos: Uint8Array }. De serie, con tus datos de ahora (cada fila con su ID app
+ * o su código: lo que cambies se sobrescribe al subirla); con `vacia`, solo los títulos de las columnas.
+ */
+export function plantilla(claveP, { vacia = false } = {}) {
   const p = PLANTILLAS.find((x) => x.clave === claveP);
   if (!p) throw new Error('Esa plantilla no existe.');
-  const datos = escribirXlsx([...p.hojas.map(hojaDatos), hojaInstrucciones(p.hojas)]);
-  return { nombre: `bcn-radar_${claveP}_${hoyISO()}.xlsx`, datos };
+  const datos = escribirXlsx([...p.hojas.map((k) => hojaDatos(k, vacia)), hojaInstrucciones(p.hojas)]);
+  return { nombre: `bcn-radar_${claveP}${vacia ? '_vacia' : ''}_${hoyISO()}.xlsx`, datos };
 }

@@ -35,14 +35,26 @@ function sumar(resultado = {}) {
 
 // ── Bloque de Ajustes → Cargas masivas ──────────────────────────────────────
 
+/** Plantillas con tus datos (para cambiarlos y sobrescribirlos) o vacías (para dar de alta). Se recuerda mientras la app está abierta. */
+let modo = 'datos';
+const MODOS = {
+  datos: 'Vienen con lo que tienes ahora. Cambia lo que quieras y súbela: lo que cambies se sobrescribe (cada fila se reconoce por su ID app o su código) y lo nuevo se da de alta.',
+  vacia: 'Solo con los títulos de las columnas, para dar de alta desde cero.',
+};
+
 export function pintarCarga(el) {
   const hechas = cargasHechas().slice(0, 5);
   const yo = getMeta('device')?.name || '';
   el.innerHTML = `
     <h3>Carga desde Excel</h3>
-    <p class="hint">Descarga la plantilla, rellénala y súbela. Antes de guardar nada verás qué entra, qué no y por qué. Nunca borra nada, y antes de aplicar se hace una copia de seguridad.</p>
+    <p class="hint">Descarga la plantilla, rellénala o cámbiala y súbela. Antes de guardar nada verás qué entra, qué cambia y por qué. Nunca borra nada, y antes de aplicar se hace una copia de seguridad.</p>
     <div class="carga-bloque">
-      <span class="carga-tit">Plantillas <small>· vienen con tus datos de ahora</small></span>
+      <span class="carga-tit">Plantillas</span>
+      <div class="seg carga-modo" role="radiogroup" aria-label="Qué plantillas">
+        <label><input type="radio" name="carga-modo" value="datos" ${modo === 'datos' ? 'checked' : ''}><span>Con tus datos</span></label>
+        <label><input type="radio" name="carga-modo" value="vacia" ${modo === 'vacia' ? 'checked' : ''}><span>Vacías</span></label>
+      </div>
+      <p class="hint carga-modo-txt" aria-live="polite">${MODOS[modo]}</p>
       <div class="carga-plantillas">
         ${PLANTILLAS.map((p) => `<button type="button" class="btn ghost sm" data-plantilla="${esc(p.clave)}">${icon('download', 16)}${esc(p.titulo)}</button>`).join('')}
       </div>
@@ -73,7 +85,7 @@ export function engancharCarga(el) {
     const b = e.target.closest('[data-plantilla]');
     if (!b) return;
     try {
-      const p = plantilla(b.dataset.plantilla);
+      const p = plantilla(b.dataset.plantilla, { vacia: modo === 'vacia' });
       descargar(p.datos, p.nombre);
       toast(`Descargada ${p.nombre}`);
     } catch (x) {
@@ -82,6 +94,11 @@ export function engancharCarga(el) {
     }
   });
   el.addEventListener('change', async (e) => {
+    if (e.target.name === 'carga-modo') {
+      modo = e.target.value;
+      el.querySelector('.carga-modo-txt').textContent = MODOS[modo];
+      return;
+    }
     const input = e.target.closest('[data-carga-archivo]');
     const file = input?.files?.[0];
     if (!file) return;
