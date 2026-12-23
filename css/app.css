@@ -190,6 +190,9 @@ a { color: var(--accent-text); }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: calc(15px * var(--letra)); cursor: pointer; }
 .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex: none; }
 .check small { display: block; font-size: calc(13px * var(--letra)); color: var(--muted); }
+.check[hidden], .block[hidden] { display: none; }
+.seg.ht-tipo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.seg.ht-tipo span { text-align: center; }
 .opt { color: var(--muted); }
 .error { font-size: calc(14px * var(--letra)); color: var(--st-err); }
 .error:empty { display: none; }
@@ -350,6 +353,7 @@ form.dlg-body .btn.primary { justify-self: start; }
 .eh-main .nm { font-weight: 600; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .eh-dist { display: inline-flex; align-items: center; gap: 4px; font-size: calc(13px * var(--letra)); color: var(--muted); white-space: nowrap; }
 .eh-dist.aqui { color: var(--olive-text); font-weight: 600; }
+.eh-tipo { font-size: calc(13px * var(--letra)); color: var(--accent-text); font-weight: 600; }
 .eh-aviso {
   display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 8px 10px; border: 0; border-radius: 10px;
   background: var(--surface-2); color: var(--ink); font: inherit; font-size: calc(14px * var(--letra)); text-align: left;
@@ -647,6 +651,8 @@ button.chip:hover { background: var(--line); }
 .ni-ctx-txt { flex: 1; min-width: 0; font-weight: 600; font-size: calc(15px * var(--letra)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ni-mas:not([hidden]) { display: grid; gap: 12px; }
 .ni-tipos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ni-tipos.sin-visita { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* centro de operaciones: sin «Visita» */
+.ni-tipos label[hidden] { display: none; }
 .ni-tipos span { padding: 9px 4px; text-align: center; font-size: calc(14px * min(var(--letra), 1.12)); } /* cuatro en una fila: crece menos */
 .ni-chips:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; }
 .ni-chip { padding: 3px 2px 3px 3px; font-size: calc(14px * var(--letra)); background: var(--olive-soft); color: var(--olive-text); }
@@ -830,6 +836,9 @@ form.dlg-body .ni-pie .btn.primary { width: 100%; }
 /* ── Identidad del hotel: foto y logo de la marca ─────────────────────── */
 
 .foto { display: block; object-fit: cover; background: var(--surface-2); }
+/* Centro de operaciones sin foto: su icono sobre el color suave del acento */
+.foto.centro { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+.foto.centro svg { width: 50%; height: 50%; max-width: 40px; max-height: 40px; }
 .foto.patron {
   position: relative; overflow: hidden;
   background:

@@ -2,8 +2,11 @@
 // (un hotel o «Todos») y filtra Personas, Interacciones e Indicadores.
 //  · El botón grande dice dónde estás: la foto y el nombre del hotel, la última visita y quién lo dirige
 //    (con «Todos», cuántos hoteles llevan más de 15 días sin visita). Al tocarlo se abre la lista.
-//  · La lista: «Todos» y los hoteles (primero los foco y después los que más días llevan sin visita), con su
-//    foto, a cuánto está cada uno y sus días sin visita; desde cada uno se abre su ficha (lápiz). En el móvil
+//  · La lista: «Todos» y los hoteles (primero los centros de operaciones, luego los foco y después los que más
+//    días llevan sin visita), con su foto, a cuánto está cada uno y sus días sin visita; desde cada uno se abre
+//    su ficha (lápiz). Un centro de operaciones no se visita ni tiene sitio: dice «Centro de operaciones» en
+//    vez de la distancia y los días, no cuenta en «más de 15 días» y no tiene «Registrar visita» ni «Cómo
+//    llegar». En el móvil
 //    sube desde abajo; en el ordenador se despliega debajo del botón. Al abrirla se actualiza la distancia
 //    (sin pedir permiso); si no se sabe dónde estás, ofrece mirarlo.
 //  · A la derecha: «Registrar visita» (en el ordenador, si hoy aún no la tiene; en el móvil está encima de
@@ -13,7 +16,7 @@
 //  · Sin ningún hotel todavía: el selector invita a añadir el primero y, encima de la pestaña, una tarjeta
 //    ofrece también cargarlos desde Excel o traer los datos de otro dispositivo.
 
-import { UMBRAL_VISITA } from '../core/schema.js';
+import { UMBRAL_VISITA, NOMBRE_CENTRO, esCentro } from '../core/schema.js';
 import { hotelesPorVisita, ultimaVisita, direccionDe, hoteles } from '../core/consultas.js';
 import { RADIO_AQUI } from '../core/ubicacion.js';
 import { subscribe } from '../core/store.js';
@@ -23,10 +26,12 @@ import { hace } from './comun.js';
 import { fotoHotel } from './identidad.js';
 import { openNuevoHotel, openFichaHotel } from './hoteles.js';
 import { openAjustes } from './ajustes.js';
-import { registrarVisita, visitadoHoy } from './visita.js';
+import { registrarVisita, puedeVisitar } from './visita.js';
 import { importarDesdeArchivo } from './sincronizar.js';
 
 const tarde = (dias) => dias == null || dias > UMBRAL_VISITA;
+/** Hoteles que llevan más de 15 días sin visita (los centros de operaciones no se visitan: no cuentan). */
+const contarTarde = (hs) => hs.filter((x) => !esCentro(x.hotel) && tarde(x.dias)).length;
 const textoVisita = (dias) => (dias == null ? 'Sin visitas' : hace(dias));
 const aqui = () => new Set(cercania().filter((x) => x.d <= RADIO_AQUI).map((x) => x.h.id));
 const aviso = '<i class="sel-aviso" aria-hidden="true"></i>';
@@ -47,22 +52,23 @@ export function renderZona(el) {
 }
 
 function conHotel(h) {
+  const centro = esCentro(h);
   const { dias } = ultimaVisita(h.id);
   const dir = direccionDe(h.id);
-  const u = h.data.ubicacion;
+  const u = centro ? null : h.data.ubicacion;
   const meta = [
     aqui().has(h.id) ? 'Estás aquí' : '',
-    dias == null ? 'Sin visitas' : `Última visita ${hace(dias)}`,
+    centro ? NOMBRE_CENTRO : dias == null ? 'Sin visitas' : `Última visita ${hace(dias)}`,
     dir.length ? `Dirige ${dir.map((p) => p.data.nombre).join(', ')}` : '',
   ].filter(Boolean);
   return `<button class="sel-btn" data-elegir aria-haspopup="dialog" aria-label="${esc(h.data.nombre)}. ${esc(meta.join('. '))}. Cambiar de hotel">
       ${fotoHotel(h, 'sel-foto')}
       <span class="sel-txt">
         <span class="sel-nm"><span>${esc(h.data.nombre)}</span>${icon('chevron', 18)}</span>
-        <span class="sel-meta">${tarde(dias) ? aviso : ''}${esc(meta.join(' · '))}</span>
+        <span class="sel-meta">${!centro && tarde(dias) ? aviso : ''}${esc(meta.join(' · '))}</span>
       </span>
     </button>
-    ${visitadoHoy(h.id) ? '' : `<button class="sel-acc sel-visita only-desk" data-visita>${icon('pin', 20)}<span>Registrar visita</span></button>`}
+    ${!puedeVisitar(h.id) ? '' : `<button class="sel-acc sel-visita only-desk" data-visita>${icon('pin', 20)}<span>Registrar visita</span></button>`}
     ${
       u
         ? `<a class="sel-acc" href="https://www.google.com/maps/dir/?api=1&destination=${u.lat},${u.lon}" target="_blank" rel="noopener" aria-label="Cómo llegar a ${esc(h.data.nombre)}" title="Cómo llegar">${icon('route', 20)}<span class="only-desk">Cómo llegar</span></a>`
@@ -72,10 +78,13 @@ function conHotel(h) {
 
 function conTodos() {
   const hs = hotelesPorVisita();
-  const nTarde = hs.filter((x) => tarde(x.dias)).length;
+  const nTarde = contarTarde(hs);
+  const nHoteles = hs.filter((x) => !esCentro(x.hotel)).length;
   const meta = nTarde
     ? `${aviso}${plural(nTarde, 'lleva', 'llevan')} más de ${UMBRAL_VISITA} días sin visita`
-    : `${plural(hs.length, 'hotel', 'hoteles')}, todos visitados en los últimos ${UMBRAL_VISITA} días`;
+    : nHoteles
+      ? `${plural(nHoteles, 'hotel', 'hoteles')}, todos visitados en los últimos ${UMBRAL_VISITA} días`
+      : esc(hs.length === 1 ? NOMBRE_CENTRO : `${hs.length} centros de operaciones`);
   return `<button class="sel-btn" data-elegir aria-haspopup="dialog">
       <span class="sel-ico">${icon('grid', 22)}</span>
       <span class="sel-txt">
@@ -137,18 +146,21 @@ function pintarLista(el) {
   const estoy = aqui();
   const conPos = cercania().length > 0;
   const hs = hotelesPorVisita();
-  const nTarde = hs.filter((x) => tarde(x.dias)).length;
-  const fila = ({ hotel: h, dias }) => `<div class="eh-fila${h.id === actual ? ' on' : ''}">
+  const nTarde = contarTarde(hs);
+  const fila = ({ hotel: h, dias }) => {
+    const centro = esCentro(h);
+    return `<div class="eh-fila${h.id === actual ? ' on' : ''}${centro ? ' centro' : ''}">
       <button class="eh-row" data-ctx="${esc(h.id)}" aria-pressed="${h.id === actual}">
         ${fotoHotel(h, 'eh-foto')}
         <span class="eh-main">
-          <span class="eh-l1"><span class="nm">${esc(h.data.nombre)}</span>${h.data.foco ? '<span class="chip foco">Foco</span>' : ''}</span>
-          ${distancia(h, conPos, estoy)}
+          <span class="eh-l1"><span class="nm">${esc(h.data.nombre)}</span>${!centro && h.data.foco ? '<span class="chip foco">Foco</span>' : ''}</span>
+          ${centro ? `<span class="eh-tipo">${NOMBRE_CENTRO}</span>` : distancia(h, conPos, estoy)}
         </span>
-        <span class="visita${tarde(dias) ? ' late' : ''}">${esc(textoVisita(dias))}</span>
+        ${centro ? '' : `<span class="visita${tarde(dias) ? ' late' : ''}">${esc(textoVisita(dias))}</span>`}
       </button>
       <button class="icon-btn eh-ficha" data-ficha="${esc(h.id)}" aria-label="Ficha de ${esc(h.data.nombre)}" title="Ficha">${icon('edit', 18)}</button>
     </div>`;
+  };
   el.innerHTML = `${avisoDistancias(conPos)}
       <div class="eh-fila${actual ? '' : ' on'}">
         <button class="eh-row todos" data-ctx="" aria-pressed="${!actual}">

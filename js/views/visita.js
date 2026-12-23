@@ -7,8 +7,9 @@
 //  · Botón «Registrar visita»: con un hotel elegido y sin visita hoy. En el móvil, encima de «+ Interacción»;
 //    en el ordenador, en el selector de hotel. Desaparece en cuanto la registras.
 // Una web no puede vigilar la ubicación con la app cerrada: el aviso sale cuando la abres estando allí.
+// Un centro de operaciones no se visita: ni aviso ni botón.
 
-import { TYPES, TIPO_VISITA } from '../core/schema.js';
+import { TYPES, TIPO_VISITA, esCentro } from '../core/schema.js';
 import { ultimaVisita } from '../core/consultas.js';
 import { cambiarVarios, deshacer, get, getMeta, setMeta } from '../core/store.js';
 import { newId } from '../core/ids.js';
@@ -18,6 +19,9 @@ import { autor, hace } from './comun.js';
 
 /** ¿Ya hay una visita hoy en este hotel? */
 export const visitadoHoy = (hotelId) => !!hotelId && ultimaVisita(hotelId).dias === 0;
+
+/** ¿Toca ofrecer «Registrar visita»? Con un hotel (no un centro de operaciones) que hoy aún no la tiene. */
+export const puedeVisitar = (hotelId) => !!get(hotelId) && !esCentro(get(hotelId)) && !visitadoHoy(hotelId);
 
 // Hoteles por los que ya no hay que preguntar hoy (solo en este dispositivo).
 const META_NO = 'visitaNoPreguntar';
@@ -29,8 +33,8 @@ const dejarDePreguntar = (hotelId) => setMeta(META_NO, { fecha: hoyISO(), ids: [
 
 /** Registra la visita de hoy (si aún no la hay) y ofrece deshacerla. */
 export async function registrarVisita(hotelId) {
+  if (!puedeVisitar(hotelId)) return;
   const h = get(hotelId);
-  if (!h || visitadoHoy(hotelId)) return;
   const data = { tipo: TIPO_VISITA, fecha: hoyISO(), hora: ahoraHM(), hotelId, titulo: '', personaIds: [], registradoPor: autor() };
   const hecho = await cambiarVarios({ guardar: [{ type: 'interaccion', id: newId(TYPES.interaccion.prefix), data }] });
   if (!hecho) return;
@@ -55,7 +59,7 @@ let preguntando = false;
 export function avisoVisita() {
   if (preguntando || !getMeta('author') || document.querySelector('dialog[open]') || escribiendoEn(document.body)) return;
   const id = aquiIds()[0];
-  if (!id || visitadoHoy(id) || noPreguntar().includes(id)) return;
+  if (!id || !puedeVisitar(id) || noPreguntar().includes(id)) return;
   const h = get(id);
   if (!h) return;
   preguntando = true;

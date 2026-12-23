@@ -9,6 +9,7 @@
 
 import { getMeta, setMeta, get, notify } from './core/store.js';
 import { hoteles } from './core/consultas.js';
+import { esCentro } from './core/schema.js';
 import { distancia, permisoUbicacion, posicionActual, RADIO_AQUI } from './core/ubicacion.js';
 import { toast } from './ui.js';
 
@@ -25,7 +26,9 @@ export const hotelActual = () => {
   return id ? get(id) : null;
 };
 
-export const distanciaA = (h) => (pos && h?.data.ubicacion ? distancia(pos, h.data.ubicacion) : null);
+// Un centro de operaciones no tiene sitio: nunca está «cerca» ni se elige por la ubicación.
+const conSitio = (h) => !!h?.data.ubicacion && !esCentro(h);
+export const distanciaA = (h) => (pos && conSitio(h) ? distancia(pos, h.data.ubicacion) : null);
 
 /** Hoteles con ubicación, del más cercano al más lejano: [{ h, d }] */
 export function cercania() {
@@ -58,7 +61,7 @@ function decidir() {
   return id === (c.hotelId || null) && c.modo === 'auto' ? null : { hotelId: id, modo: 'auto', ancla: null };
 }
 
-export const hayUbicaciones = () => hoteles().some((h) => h.data.ubicacion);
+export const hayUbicaciones = () => hoteles().some(conSitio);
 
 /** Para el botón de ubicación: si está buscando y qué permiso hay. */
 export const estadoUbicacion = () => ({ buscando, permiso });

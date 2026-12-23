@@ -14,7 +14,7 @@ import { initContexto, hotelActualId } from './contexto.js';
 import { renderZona, renderVacia, clicZona } from './views/zona.js';
 import { renderPersonas } from './views/personas.js';
 import { renderInteracciones, openNuevaInteraccion } from './views/interacciones.js';
-import { registrarVisita, avisoVisita, visitadoHoy } from './views/visita.js';
+import { registrarVisita, avisoVisita, puedeVisitar } from './views/visita.js';
 import { renderIndicadores } from './views/indicadores.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
 import { deslizarPestanas } from './deslizar.js';
@@ -72,10 +72,9 @@ function shell() {
 function renderHotel() {
   renderZona(document.getElementById('zona'));
   renderVacia(document.getElementById('vacia'));
-  // «Registrar visita» (móvil): con un hotel elegido que hoy aún no tiene visita.
-  const id = hotelActualId();
+  // «Registrar visita» (móvil): con un hotel elegido (no un centro de operaciones) que hoy aún no tiene visita.
   const fv = document.getElementById('fab-visita');
-  fv.hidden = !id || visitadoHoy(id);
+  fv.hidden = !puedeVisitar(hotelActualId());
   document.body.classList.toggle('con-visita', !fv.hidden);
 }
 

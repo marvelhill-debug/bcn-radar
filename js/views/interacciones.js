@@ -6,7 +6,7 @@
 import { get, save, subscribe, notify, cambiarVarios } from '../core/store.js';
 import { newId } from '../core/ids.js';
 import { interaccionesDe, notasDe, tareasDe, resumenTareas, tareasPendientes, personasDe, nombrePersona, asignacionActual, hotelesDe, tituloInteraccion } from '../core/consultas.js';
-import { TYPES, TIPOS_INTERACCION, TIPO_POR_DEFECTO, tipoInteraccion } from '../core/schema.js';
+import { TYPES, TIPOS_INTERACCION, TIPO_POR_DEFECTO, TIPO_VISITA, tipoInteraccion, esCentro } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import {
   esc, icon, dialog, autosaveStatus, toast, vivo,
@@ -414,6 +414,19 @@ function camposTipo(tipo, { conTitulo = false } = {}) {
     </div>`;
 }
 
+/**
+ * Un centro de operaciones no se visita: con él elegido no se ofrece «Visita» (y si estaba marcada, pasa a
+ * «Individual»). `guardar`: al editar una visita que ya era de un centro, se deja tal cual.
+ */
+function ajustarTipos(d, hotelId, { guardar = false } = {}) {
+  const v = d.querySelector(`.ni-tipos input[value="${TIPO_VISITA}"]`);
+  if (!v) return;
+  const fuera = esCentro(get(hotelId)) && !(guardar && v.checked);
+  v.closest('label').hidden = fuera;
+  v.closest('.ni-tipos').classList.toggle('sin-visita', fuera);
+  if (fuera && v.checked) d.querySelector(`.ni-tipos input[value="${TIPO_POR_DEFECTO}"]`).checked = true;
+}
+
 function camposCuando(v) {
   return `<div class="two">
       <div class="field"><label for="ni-fecha">Fecha</label><input id="ni-fecha" class="input" type="date" value="${esc(v.fecha)}" required></div>
@@ -693,6 +706,8 @@ export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = nu
     },
   });
   pintarCtx();
+  ajustarTipos(d, sel.value);
+  sel.addEventListener('change', () => ajustarTipos(d, sel.value));
   cambiar.addEventListener('click', () => {
     abrirMas();
     d.querySelector('#ni-fecha').focus();
@@ -769,7 +784,12 @@ function openEditarInteraccion(id) {
     if (!err) saver.schedule(v);
   };
   const quien = selectorPersonas(d, { elegidas, hotelId: () => d.querySelector('#ni-hotel').value, alCambiar: cambio });
-  d.querySelector('#ni-hotel').addEventListener('change', () => quien.pintar());
+  ajustarTipos(d, i.data.hotelId, { guardar: true });
+  d.querySelector('#ni-hotel').addEventListener('change', () => {
+    quien.pintar();
+    ajustarTipos(d, d.querySelector('#ni-hotel').value);
+    cambio(); // por si «Visita» ha pasado a «Individual»
+  });
   d.addEventListener('input', (e) => {
     if (e.target.id !== 'ni-buscar' && e.target.type !== 'checkbox') cambio();
   });

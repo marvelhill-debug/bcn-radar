@@ -106,7 +106,7 @@ Una sola pantalla, pensada para apuntarla en plena conversación, con **Guardar*
 
 - **Arriba, una línea:** «Hotel Alfa · hoy, 20:56 · **Cambiar**». Cambiar despliega fecha, hora y hotel. Con
   Todos, el hotel lo pone la primera persona que marques.
-- **Tipo:** **Individual** (marcado de serie), **Briefing**, **Otro** y **Visita**.
+- **Tipo:** **Individual** (marcado de serie), **Briefing**, **Otro** y **Visita** (en un centro de operaciones, sin Visita).
 - **Con quién:** las personas marcadas suben arriba como chips (con su ✕); debajo, un buscador (por nombre o
   puesto, sin tildes) y una lista compacta con nombre y puesto. Desde la ficha de una persona, o su botón
   **Interacción**, ya viene puesta y la lista queda plegada tras «+ Añadir a alguien más».
@@ -189,6 +189,21 @@ departamentos en dos hoteles distintos.
   personas»; la confirmación dice dónde sigue.
 - Si deja uno de sus hoteles, sale en «Antes en este hotel» de ese, con «ahora en …».
 
+## Centro de operaciones
+
+Un tipo de hotel para lo que no es un hotel que se visita (la oficina desde la que se coordina todo). Se elige en
+la ficha, arriba del todo: **Tipo → Hotel · Centro de operaciones**.
+
+| | Hotel | Centro de operaciones |
+|---|---|---|
+| Lista para elegir | Por foco y días sin visita, con distancia | **Siempre el primero**, con su icono si no tiene foto y «Centro de operaciones» debajo |
+| Visitas | Aviso al llegar, botón «Registrar visita», días sin visita | **No se visita**: ni aviso, ni botón, ni «Sin visitas»; no cuenta en «más de 15 días» ni ofrece el tipo «Visita» |
+| Foco | Casilla «Hotel foco» | No hace falta: ya va siempre primero |
+| Ubicación | «Estoy aquí», coordenadas, «Cómo llegar» | No tiene (si tenía una, se guarda por si vuelve a ser hotel) |
+| Personas, interacciones, umbrales | Igual | Igual (90 días; 30 con la dirección, que sale como «Dirección del centro») |
+| Indicadores | Suma en el total BCN | Igual: suma como un hotel más |
+| Excel (columna **Tipo** de la hoja Hoteles) | «Hotel» (vacío también: o lo que ya tenía) | «Centro de operaciones» |
+
 ## Cada hotel con su cara
 
 - **Foto del hotel:** se sube desde su ficha (lápiz en la lista de hoteles). Se reduce en el propio dispositivo a
@@ -246,7 +261,7 @@ Reglas por tipo:
 | Hoja | Se reconoce por | Qué hace |
 |---|---|---|
 | Marcas | nombre | Solo crea las que faltan (también se crean al escribirlas en Hoteles). Los logos, en la app |
-| Hoteles | código (número) | Alta o actualización. BCN no es un hotel. La foto, en la app |
+| Hoteles | código (número) | Alta o actualización, con su tipo (Hotel o Centro de operaciones). BCN no es un hotel. La foto, en la app |
 | Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie |
 | Catálogo | código | Visible, acumulado, mejor si, objetivo y definición. Un código nuevo da de alta **un indicador propio**. No se borran: Visible = No. Un guion (-) quita el objetivo o vuelve a la definición de serie |
 | Datos de indicadores | código de hotel (o BCN) + mes | Una columna por indicador. Provisional (con fecha de corte) o cierre. Un cierre sustituye al provisional; un provisional no toca un mes cerrado ni un corte más antiguo. Corregir un cierre es volver a cargarlo: el valor anterior queda en el historial. La desviación no se carga: se calcula |
@@ -364,7 +379,7 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 | Entidad | Contenido |
 |---|---|
 | `marca` | nombre y logo (imagen reducida). Su ID sale del nombre (`mar_<nombre>`): dos dispositivos no la duplican |
-| `hotel` | código de hotel (número), nombre, marca (por su nombre), foco, contexto, ubicación (lat, lon), foto (imagen reducida) y encuadre. Su ID sale del número sin ceros a la izquierda (`hot_<número>`) |
+| `hotel` | código de hotel (número), nombre, marca (por su nombre), tipo (hotel o centro de operaciones), foco, contexto, ubicación (lat, lon), foto (imagen reducida) y encuadre. Su ID sale del número sin ceros a la izquierda (`hot_<número>`) |
 | `persona` | nombre, contacto, contexto |
 | `asignacion` | persona ↔ hotel con puesto, departamento y fechas: histórico de cambios de hotel. Una persona puede tener varias abiertas a la vez, una por hotel (cluster) |
 | `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra |
@@ -411,6 +426,7 @@ node tests/cluster.test.js
 node tests/visita.test.js
 node tests/ficha.test.js
 node tests/apariencia.test.js
+node tests/centro.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -476,6 +492,7 @@ colores en claro y oscuro, y el móvil con la letra muy grande sin desbordar.
 | **3.3 · Visitas e interacción rápida** ✅ | Registrar la visita (aviso al llegar y botón), una sola pantalla para la interacción, cuatro tipos, puesto en la lista, Ajustes por secciones |
 | **3.4 · Ficha de persona y tareas al momento** ✅ | Ficha nueva (perfil, estado del contacto, para recordar, línea de tiempo), tareas en la pantalla de nueva interacción y sin responsable, deslizar entre pestañas, Apariencia y Datos en Ajustes |
 | **3.5 · Apariencia** ✅ | Tamaño de letra, densidad, fotos de los hoteles, color de acento y animaciones, por dispositivo |
+| **3.6 · Centro de operaciones** ✅ | Tipo de hotel que no se visita ni tiene ubicación y va siempre primero; tarjeta de dirección sin botón propio |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

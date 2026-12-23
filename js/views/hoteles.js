@@ -1,9 +1,11 @@
-// Hoteles: alta y ficha (datos, contexto, foto, ubicación y borrar).
+// Hoteles: alta y ficha (tipo, datos, contexto, foto, ubicación y borrar).
+// Tipo: Hotel o Centro de operaciones. El centro no se visita ni tiene ubicación y sale siempre el primero:
+// en su ficha no salen «Hotel foco» ni «Ubicación» (si tenía, se conserva por si vuelve a ser hotel).
 // Ya no son una pestaña: el hotel se elige arriba, en el selector (zona.js), y su ficha se abre
 // desde allí. Los hoteles no vienen escritos en el código: los das de alta tú, uno a uno o desde Excel.
 
 import { get, save } from '../core/store.js';
-import { CODIGO_HOTEL, hotelId } from '../core/schema.js';
+import { CODIGO_HOTEL, hotelId, TIPOS_HOTEL, TIPO_CENTRO } from '../core/schema.js';
 import { marcasConHoteles, marcaLlamada } from '../core/consultas.js';
 import { comprimirFoto, esImagen, pesoDataURL } from '../core/imagenes.js';
 import { posicionActual, parseCoords, RADIO_AQUI } from '../core/ubicacion.js';
@@ -20,7 +22,16 @@ const distTexto = (h) => {
 
 // ── Alta y edición ──────────────────────────────────────────────────────────
 
-const campos = (h = {}) => `
+const campos = (h = {}) => {
+  const centro = h.tipo === TIPO_CENTRO;
+  return `
+  <div class="field">
+    <span class="lbl" id="ht-tipo-l">Tipo</span>
+    <div class="seg ht-tipo" role="radiogroup" aria-labelledby="ht-tipo-l">
+      ${TIPOS_HOTEL.map(([v, l]) => `<label><input type="radio" name="ht-tipo" value="${v}" ${(centro ? TIPO_CENTRO : 'hotel') === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}
+    </div>
+    <small class="hint" id="ht-tipo-hint" ${centro ? '' : 'hidden'}>No se visita ni tiene ubicación, y sale siempre el primero (sin marcarlo como foco).</small>
+  </div>
   <div class="field">
     <label for="ht-nombre">Nombre</label>
     <input id="ht-nombre" class="input" value="${esc(h.nombre)}" autocomplete="off" required>
@@ -31,16 +42,27 @@ const campos = (h = {}) => `
     <datalist id="ht-marcas">${marcasConHoteles().map((m) => `<option value="${esc(m.nombre)}"></option>`).join('')}</datalist>
     <div class="logo-marca" id="ht-logo"></div>
   </div>
-  <label class="check">
+  <label class="check" id="ht-foco-l" ${centro ? 'hidden' : ''}>
     <input type="checkbox" id="ht-foco" ${h.foco ? 'checked' : ''}>
     <span>Hotel foco <small>sale el primero en las listas</small></span>
   </label>`;
+};
 
 const leer = (d) => ({
   nombre: d.querySelector('#ht-nombre').value.trim(),
   marca: d.querySelector('#ht-marca').value.trim(),
+  tipo: d.querySelector('input[name="ht-tipo"]:checked')?.value || 'hotel',
   foco: d.querySelector('#ht-foco').checked,
 });
+
+/** Con «Centro de operaciones», fuera «Hotel foco» y «Ubicación» (y una línea que explica por qué). */
+function verTipo(d) {
+  const centro = leer(d).tipo === TIPO_CENTRO;
+  d.querySelector('#ht-tipo-hint').hidden = !centro;
+  d.querySelector('#ht-foco-l').hidden = centro;
+  const ubi = d.querySelector('#ht-ubi-blk');
+  if (ubi) ubi.hidden = centro;
+}
 
 export function openNuevoHotel() {
   const d = dialog(
@@ -65,6 +87,7 @@ export function openNuevoHotel() {
   codigo.addEventListener('input', () => {
     codigo.value = codigo.value.replace(/\s/g, '');
   });
+  d.querySelector('.ht-tipo').addEventListener('change', () => verTipo(d));
   d.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const err = d.querySelector('#ht-err');
@@ -119,7 +142,7 @@ export function openFichaHotel(id) {
         <p class="error" id="ht-foto-err" role="alert"></p>
         <small class="hint">Se reduce sola, a unos 200 KB, y viaja al sincronizar. Sale arriba, en el selector de hotel, y en la lista de hoteles.</small>
       </section>
-      <section class="block">
+      <section class="block" id="ht-ubi-blk" ${h.data.tipo === TIPO_CENTRO ? 'hidden' : ''}>
         <h3>Ubicación</h3>
         <p class="hint">Sirve para que BCN Radar sepa en qué hotel estás. Tu posición no se guarda: solo la del hotel.</p>
         <p class="ubi-estado" id="ht-ubi"></p>
@@ -146,6 +169,7 @@ export function openFichaHotel(id) {
   const ctxSaver = bindAutosave($('#hf-ctx'), $('#hf-ctx-st'), (contexto) => save('hotel', id, { ...get(id).data, contexto }));
   d.addEventListener('input', (e) => {
     if (e.target.id === 'ht-coords' || e.target.id === 'hf-ctx' || e.target.type === 'file' || e.target.name === 'ht-encuadre') return;
+    if (e.target.name === 'ht-tipo') verTipo(d);
     const data = leer(d);
     err.textContent = data.nombre ? '' : 'El nombre no puede quedar vacío.';
     if (data.nombre) saver.schedule(data);

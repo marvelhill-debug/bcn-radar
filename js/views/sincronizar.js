@@ -6,7 +6,7 @@ import {
   crearExportacion, nombreArchivo, textoArchivo, marcarExportado, leerArchivo, planificar, importar,
   listarCopias, crearCopia, restaurarCopia, copiaComoArchivo,
 } from '../core/sync.js';
-import { TYPES, tipoInteraccion } from '../core/schema.js';
+import { TYPES, tipoInteraccion, TIPO_CENTRO, NOMBRE_CENTRO } from '../core/schema.js';
 import { esImagen } from '../core/imagenes.js';
 import { ENCUADRE } from './identidad.js';
 import { esc, icon, dialog, toast, confirmar, fmtDateTime, fmtFecha, plural } from '../ui.js';
@@ -216,6 +216,7 @@ function abrirImportacion(pendiente, elecciones) {
     const v = d[g];
     if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '';
     if (typeof v === 'boolean') return v ? 'Sí' : 'No';
+    if (g === 'tipo' && src.type === 'hotel') return v === TIPO_CENTRO ? NOMBRE_CENTRO : 'Hotel';
     if (g === 'estado') return v === 'completada' ? 'Hecha' : 'Pendiente';
     if (g === 'hotelId' || g === 'personaId') return buscar(v)?.data.nombre || 'Eliminado';
     if (g === 'interaccionId') return titulo(buscar(v)) || 'Eliminada';

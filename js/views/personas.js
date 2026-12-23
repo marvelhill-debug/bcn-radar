@@ -7,7 +7,7 @@
 
 import { get, save, subscribe } from '../core/store.js';
 import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abiertasEn, hotelesDe, interaccionesDe, tareasConPersona, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn, tituloInteraccion, notasDe } from '../core/consultas.js';
-import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, tipoInteraccion } from '../core/schema.js';
+import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, tipoInteraccion, esCentro } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural, parseISODate } from '../ui.js';
 import { avatar, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace, fmtPuesto } from './comun.js';
@@ -136,7 +136,7 @@ function filaDireccion(p, hotelId) {
   return `<div class="per-row destacada">
     <button class="per-open" data-per="${esc(p.id)}">
       ${avatar(p.data.nombre, 'lg')}
-      <span class="per-main"><span class="etq">Dirección del hotel</span><span class="nm">${esc(p.data.nombre)}</span><span class="m">${esc(linea)}</span></span>
+      <span class="per-main"><span class="etq">${esCentro(get(hotelId)) ? 'Dirección del centro' : 'Dirección del hotel'}</span><span class="nm">${esc(p.data.nombre)}</span><span class="m">${esc(linea)}</span></span>
       <span class="per-side">${contactoDe(p)}${pend ? `<span class="st open">${plural(pend, 'pendiente', 'pendientes')}</span>` : ''}</span>
     </button>
   </div>`;

@@ -3,11 +3,13 @@
 
 import { list, get, dataVersion } from './store.js';
 import { slug } from './ids.js';
-import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel, tipoInteraccion } from './schema.js';
+import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel, tipoInteraccion, esCentro } from './schema.js';
 import { hoyISO, parseISODate, toISODate, diasDesdeHoy } from '../ui.js';
 
 const porNombre = (a, b) => a.data.nombre.localeCompare(b.data.nombre, 'es', { sensitivity: 'base' });
-const porFocoNombre = (a, b) => Number(!!b.data.foco) - Number(!!a.data.foco) || porNombre(a, b);
+// Primero los centros de operaciones (siempre foco), luego los foco y después el resto.
+const rango = (h) => (esCentro(h) ? 2 : h.data.foco ? 1 : 0);
+const porFocoNombre = (a, b) => rango(b) - rango(a) || porNombre(a, b);
 const cuando = (i) => `${i.data.fecha || ''}T${i.data.hora || '00:00'}`;
 const push = (map, k, v) => (map.has(k) ? map.get(k).push(v) : map.set(k, [v]));
 
@@ -185,11 +187,14 @@ export function ultimaVisita(hotelId) {
   return { interaccion: i, dias: diasDesde(i) };
 }
 
-/** Hoteles para el inicio: primero los foco y, dentro de cada grupo, los que llevan más días sin visita (nunca = primero). */
+/**
+ * Hoteles para el selector: primero los centros de operaciones (por nombre: no se visitan), luego los foco y,
+ * dentro de cada grupo, los que llevan más días sin visita (nunca = primero).
+ */
 export function hotelesPorVisita() {
   return hoteles()
     .map((hotel) => ({ hotel, ...ultimaVisita(hotel.id) }))
-    .sort((a, b) => Number(!!b.hotel.data.foco) - Number(!!a.hotel.data.foco) || masDias(b) - masDias(a) || porNombre(a.hotel, b.hotel));
+    .sort((a, b) => rango(b.hotel) - rango(a.hotel) || (esCentro(a.hotel) ? 0 : masDias(b) - masDias(a)) || porNombre(a.hotel, b.hotel));
 }
 
 /** Última interacción (de cualquier tipo) con una persona y días que han pasado (null = nunca). */

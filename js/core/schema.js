@@ -28,8 +28,8 @@ export const TYPES = {
 
 // Campos previstos por entidad (referencia para las fases 1 a 3).
 //  marca        nombre, logo (imagen reducida, data URL)
-//  hotel        codigo, nombre, marca (nombre de la marca), foco, contexto, ubicacion {lat, lon},
-//               foto (imagen reducida, data URL), encuadre ('arriba' | 'centro' | 'abajo')
+//  hotel        codigo, nombre, marca (nombre de la marca), tipo ('hotel' | 'centro'; vacío = hotel), foco,
+//               contexto, ubicacion {lat, lon}, foto (imagen reducida, data URL), encuadre ('arriba' | 'centro' | 'abajo')
 //  persona      nombre, contacto, contexto   (el hotel y el puesto van en asignacion)
 //  asignacion   personaId, hotelId, puesto, departamento, desde, hasta (vacío = actual)
 //  interaccion  fecha, hora, hotelId, personaIds[], tipo, titulo, registradoPor
@@ -49,6 +49,14 @@ export const TIPO_POR_DEFECTO = 'Individual';
 export const TIPOS_ANTIGUOS = { 'One-to-one': 'Individual', Llamada: 'Individual', Videollamada: 'Individual', Reunión: 'Otro' };
 /** El tipo tal como se ve hoy (los antiguos, con su equivalente). */
 export const tipoInteraccion = (t) => TIPOS_ANTIGUOS[t] || t || '';
+
+// Tipos de hotel. Un «Centro de operaciones» funciona como un hotel (personas, interacciones, indicadores, Excel,
+// sincronizar) salvo en que no se visita ni tiene ubicación y sale siempre el primero, sin marcarlo como foco.
+export const TIPO_CENTRO = 'centro';
+export const TIPOS_HOTEL = [['hotel', 'Hotel'], [TIPO_CENTRO, 'Centro de operaciones']];
+export const NOMBRE_CENTRO = 'Centro de operaciones';
+/** ¿Es un centro de operaciones? (acepta el registro o sus datos) */
+export const esCentro = (h) => (h?.data ?? h)?.tipo === TIPO_CENTRO;
 
 // Radar de contacto (días sin visita en el selector de hotel; «Sin contacto reciente» en Personas).
 //  · Visita a un hotel: interacción de tipo «Visita» en ese hotel.

@@ -16,7 +16,7 @@ import { list, get, getMeta, preparar, commit, nowISO } from './store.js';
 import { copia, podarCopias } from './sync.js';
 import { flushAll } from './autosave.js';
 import { newId, codeId, slug, sameContent } from './ids.js';
-import { hotelId as idHotel, marcaId, CODIGO_HOTEL, TIPOS_INTERACCION, TIPOS_ANTIGUOS, tipoInteraccion, BCN } from './schema.js';
+import { hotelId as idHotel, marcaId, CODIGO_HOTEL, TIPOS_INTERACCION, TIPOS_ANTIGUOS, tipoInteraccion, BCN, TIPO_CENTRO, NOMBRE_CENTRO, esCentro } from './schema.js';
 import { catalogo, ACUMULA, UNIDADES, acumulaDefecto, nombrePeriodo } from './indicadores.js';
 import { hoteles as listaHoteles, marcasConHoteles, asignacionesActuales, asignacionesDe } from './consultas.js';
 import { escribirXlsx, leerLibro, fechaDeSerie, ESTILO } from './xlsx.js';
@@ -71,7 +71,8 @@ export const HOJAS = {
       C('codigo', 'Código', { alias: ['codigo hotel', 'codigo del hotel', 'cod hotel', 'cod'], oblig: 'Sí', ancho: 10, ayuda: 'El número de código del hotel, solo cifras. Si ya lo tienes, se actualiza; si no, se da de alta.', ejemplo: '1234' }),
       C('nombre', 'Nombre', { alias: ['hotel', 'nombre del hotel', 'nombre hotel'], oblig: 'Para dar de alta', ancho: 32, ayuda: 'El nombre del hotel.', ejemplo: 'Hotel Ejemplo' }),
       C('marca', 'Marca', { ancho: 20, ayuda: 'Si no existe, se crea. El logo se sube en la app.', ejemplo: 'Marca Ejemplo' }),
-      C('foco', 'Foco', { lista: SI_NO, ancho: 8, ayuda: 'Sí o No. Los hoteles foco salen los primeros.', ejemplo: 'Sí' }),
+      C('tipo', 'Tipo', { lista: ['Hotel', NOMBRE_CENTRO], ancho: 22, ayuda: `Hotel o ${NOMBRE_CENTRO}. El centro no se visita ni tiene ubicación y sale siempre el primero. Vacío: Hotel (o el que ya tenía).`, ejemplo: 'Hotel' }),
+      C('foco', 'Foco', { lista: SI_NO, ancho: 8, ayuda: 'Sí o No. Los hoteles foco salen los primeros (un centro de operaciones ya lo es siempre).', ejemplo: 'Sí' }),
       C('latitud', 'Latitud', { alias: ['lat'], ancho: 12, ayuda: 'Opcional, junto con la longitud: sirve para «Cómo llegar» y para saber en qué hotel estás.', ejemplo: '41,3874' }),
       C('longitud', 'Longitud', { alias: ['lon', 'lng'], ancho: 12, ayuda: 'Opcional, junto con la latitud.', ejemplo: '2,1686' }),
     ],
@@ -487,6 +488,8 @@ function cargarHoteles(h, cab, ctx, res) {
       continue;
     }
     const avisos = [];
+    const tipo = opcion(r.c.tipo, OPC_TIPO_HOTEL);
+    if (tipo === MAL) avisos.push(`Tipo: pon Hotel o ${NOMBRE_CENTRO} (no se ha cambiado).`);
     const foco = siNo(r.c.foco);
     if (foco === MAL) avisos.push('Foco: pon Sí o No (no se ha cambiado).');
     let ubicacion;
@@ -505,13 +508,14 @@ function cargarHoteles(h, cab, ctx, res) {
         no('Falta el nombre del hotel para darlo de alta.');
         continue;
       }
-      ctx.poner('hotel', id, { codigo: cod, nombre, marca, foco: foco === true, contexto: '', ubicacion: ubicacion || null });
+      ctx.poner('hotel', id, { codigo: cod, nombre, marca, tipo: tipo === TIPO_CENTRO ? TIPO_CENTRO : 'hotel', foco: foco === true, contexto: '', ubicacion: ubicacion || null });
       anotar(res, r.n, et, 'nuevo', '', avisos);
       continue;
     }
     const d = { ...prev };
     if (nombre) d.nombre = nombre;
     if (marca) d.marca = marca;
+    if ((tipo === 'hotel' || tipo === TIPO_CENTRO) && (prev.tipo || 'hotel') !== tipo) d.tipo = tipo;
     if (typeof foco === 'boolean') d.foco = foco;
     if (ubicacion && (prev.ubicacion?.lat !== ubicacion.lat || prev.ubicacion?.lon !== ubicacion.lon)) d.ubicacion = ubicacion;
     if (igual(d, prev)) anotar(res, r.n, et, 'igual', '', avisos);
@@ -522,6 +526,7 @@ function cargarHoteles(h, cab, ctx, res) {
   }
 }
 
+const OPC_TIPO_HOTEL = { hotel: 'hotel', 'centro de operaciones': TIPO_CENTRO, 'centro operaciones': TIPO_CENTRO, centro: TIPO_CENTRO };
 const OPC_ACUMULA = { 'se suman': 'suma', 'se suma': 'suma', suma: 'suma', sumar: 'suma', media: 'media', promedio: 'media', 'dato de cierre': 'ultimo', cierre: 'ultimo', ultimo: 'ultimo', 'ultimo mes': 'ultimo', 'se recalcula': 'ratio', recalcula: 'ratio' };
 const OPC_MEJOR = { baja: 'baja', bajar: 'baja', 'mejor si baja': 'baja', sube: 'sube', subir: 'sube', 'mejor si sube': 'sube', 'da igual': '', igual: '', indiferente: '', informativo: '' };
 const OPC_UNIDAD = { '%': '%', porcentaje: '%', n: 'n', numero: 'n', personas: 'n', casos: 'n', dias: 'días', dia: 'días', pts: 'pts', puntos: 'pts', '€': '€', eur: '€', euros: '€' };
@@ -1132,7 +1137,7 @@ function filasDe(k) {
   const hoy = hoyISO();
   switch (k) {
     case 'hoteles':
-      return listaHoteles().map((h) => [numCodigo(h.data.codigo), h.data.nombre, h.data.marca || '', siNoTxt(h.data.foco), h.data.ubicacion?.lat ?? null, h.data.ubicacion?.lon ?? null]);
+      return listaHoteles().map((h) => [numCodigo(h.data.codigo), h.data.nombre, h.data.marca || '', esCentro(h) ? NOMBRE_CENTRO : 'Hotel', siNoTxt(h.data.foco), h.data.ubicacion?.lat ?? null, h.data.ubicacion?.lon ?? null]);
     case 'marcas':
       return marcasConHoteles().map((m) => [m.nombre]);
     case 'personas':
