@@ -12,6 +12,7 @@ import {
 } from '../core/reportes.js';
 import { esc, icon, logo, dialog, toast, hoyISO, fmtFecha } from '../ui.js';
 import { esEscritorio } from './comun.js';
+import { htmlGrafico } from './reportes-graficos.js';
 
 const LS_TIPO = 'bcn-rep-tipo';
 /** Lo que se guardó con otro nombre (el resumen de hotel es ahora «A hoy»). */
@@ -99,7 +100,7 @@ export function openReportes({ tipo } = {}) {
   };
 
   const pintarDoc = () => {
-    $('#rep-doc').innerHTML = htmlReporte(modelo(), getMeta('author') || '');
+    $('#rep-doc').innerHTML = htmlReporte(modelo(), getMeta('author') || '', { botones: true });
   };
 
   const pintarConfig = () => {
@@ -167,6 +168,7 @@ export function openReportes({ tipo } = {}) {
       toast('Reporte como viene de serie');
     } else if (b.hasAttribute('data-rep-imprimir')) imprimir(modelo());
     else if (b.hasAttribute('data-rep-copiar')) copiar(modelo());
+    else if (b.dataset.repCopiarSec) copiar(modelo(), b.dataset.repCopiarSec);
     else if (b.hasAttribute('data-rep-compartir')) compartir(modelo());
   });
 
@@ -211,17 +213,22 @@ function htmlBloque(b) {
         .map((f) => `<tr><th scope="row">${esc(typeof f[0] === 'object' ? f[0].v : f[0])}</th>${f.slice(1).map(celda).join('')}</tr>`)
         .join('')}</tbody></table></div>`;
     default:
-      return '';
+      return htmlGrafico(b) ?? '';
   }
 }
 
+/** Secciones que se pueden copiar solas (con bolitas de colores, para WhatsApp o Teams). */
+const COPIABLES = new Set(['animo']);
+
 /** El reporte como página (la vista previa y lo que se imprime). */
-export function htmlReporte(m, firma = '') {
+export function htmlReporte(m, firma = '', { botones = false } = {}) {
   const cuerpo = m.secciones.length
     ? m.secciones
         .map(
           (s) => `<section class="rep-sec" data-sec="${esc(s.id)}">
-            <h3>${esc(s.titulo)}${s.privado ? ' <span class="rep-priv">Solo para ti</span>' : ''}</h3>
+            <h3>${esc(s.titulo)}${s.privado ? ' <span class="rep-priv">Solo para ti</span>' : ''}${
+              botones && COPIABLES.has(s.id) ? `<button class="btn ghost xs rep-copiar-sec" type="button" data-rep-copiar-sec="${esc(s.id)}">${icon('copy', 16)}Copiar</button>` : ''
+            }</h3>
             ${s.bloques.map(htmlBloque).join('\n')}
           </section>`,
         )
@@ -267,8 +274,8 @@ function imprimir(m) {
   }
 }
 
-async function copiar(m) {
-  const texto = textoReporte(m, { autor: getMeta('author') || '' });
+async function copiar(m, seccion = '') {
+  const texto = textoReporte(m, { autor: getMeta('author') || '', seccion });
   try {
     await navigator.clipboard.writeText(texto);
   } catch {
@@ -281,7 +288,7 @@ async function copiar(m) {
     ta.remove();
     if (!ok) return toast('No se ha podido copiar. Prueba con «Imprimir o PDF».', { kind: 'error' });
   }
-  toast('Copiado: pégalo en un correo o en Teams');
+  toast(seccion ? 'Copiado con bolitas: pégalo en WhatsApp o en Teams' : 'Copiado: pégalo en un correo o en Teams');
 }
 
 async function compartir(m) {
