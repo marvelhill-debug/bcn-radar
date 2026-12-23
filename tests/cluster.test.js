@@ -64,6 +64,15 @@ const puestos = (page, pid) =>
   }, pid);
 const abiertos = async (page, pid) => (await puestos(page, pid)).filter((x) => x.endsWith('→')).map((x) => x.split(' ')[0]);
 
+/** Espera a que `fn` (asíncrona, en la página) devuelva algo cierto. waitForFunction no espera a las promesas. */
+async function hasta(page, fn) {
+  for (let i = 0; i < 160; i++) {
+    if (await page.evaluate(fn)) return true;
+    await page.waitForTimeout(50);
+  }
+  throw new Error(`Tiempo agotado esperando: ${fn}`);
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -172,7 +181,9 @@ const abiertos = async (page, pid) => (await puestos(page, pid)).filter((x) => x
   ok(limpio(await page.textContent('.antes .per-row:has(.nm:text-is("Jordi Puig")) .m')).endsWith('ahora en Hotel Alfa'), 'Gamma: Jordi en «Antes en este hotel», «ahora en Hotel Alfa»');
 
   // Nueva interacción en Gamma: salen Carla y Pau, con su puesto de allí
-  await page.click('.per-row.destacada [data-int-con]');
+  await page.click('.per-row.destacada [data-per]');
+  await page.waitForSelector('#dlg-per[open]');
+  await page.click('#dlg-per [data-nueva-int]');
   await page.waitForSelector('#dlg-nueva-int[open]');
   ok((await page.textContent('#ni-chips')).includes('Carla Vidal'), 'Interacción con Carla (dirección de Gamma): ya puesta');
   await page.click('[data-ni-otra]');
@@ -194,14 +205,14 @@ const abiertos = async (page, pid) => (await puestos(page, pid)).filter((x) => x
   await page.check('#dlg-confirmar [data-casilla]');
   await page.click('#dlg-confirmar [data-si]');
   await page.waitForSelector('#dlg-hotel', { state: 'detached' });
-  await page.waitForFunction(async () => !(await import('./js/core/store.js')).get('hot_22'));
+  await hasta(page, async () => !(await import('./js/core/store.js')).get('hot_22'));
   const tras = await page.evaluate(async () => {
     const s = await import('./js/core/store.js');
     return { lola: !!s.get('per_5'), carla: !!s.get('per_3') };
   });
   ok(!tras.lola && tras.carla && (await abiertos(page, 'per_3')).join('|') === 'hot_33', 'Con la casilla: Lola se borra; Carla no, y se queda con Gamma');
   await page.click('.toast.con-accion button');
-  await page.waitForFunction(async () => !!(await import('./js/core/store.js')).get('hot_22'));
+  await hasta(page, async () => !!(await import('./js/core/store.js')).get('hot_22'));
   ok((await abiertos(page, 'per_3')).join('|') === 'hot_22|hot_33' && (await page.evaluate(async () => !!(await import('./js/core/store.js')).get('per_5'))), '«Deshacer» lo deja todo como estaba');
 
   // ── Excel → Personas: una fila por persona y hotel ──────────────────────────

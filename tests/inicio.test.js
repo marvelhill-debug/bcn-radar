@@ -224,10 +224,13 @@ const legible = (page) =>
   await page.waitForSelector('#dlg-per[open]');
   ok(true, 'Tocar a quien te toca ver abre su ficha');
   await page.click('#dlg-per [data-close]');
-  await page.click('.per-row.destacada [data-int-con]');
+  ok((await page.locator('.per-row.destacada .btn').count()) === 0, 'La tarjeta de la dirección, sin botón propio (ya está el de «Interacción» de abajo)');
+  await page.click('.per-row.destacada [data-per]');
+  await page.waitForSelector('#dlg-per[open]');
+  await page.click('#dlg-per [data-nueva-int]');
   await page.waitForSelector('#dlg-nueva-int[open]');
   const marcadas = await page.$$eval('#ni-chips [data-ni-quitar]', (xs) => xs.map((x) => x.dataset.niQuitar));
-  ok(marcadas.join('|') === 'per_p1', '«Interacción» de la dirección abre una nueva con Marta ya marcada');
+  ok(marcadas.join('|') === 'per_p1', 'Desde su ficha, «Interacción» abre una nueva con Marta ya marcada');
   ok(!(await page.isVisible('#ni-buscador')) && (await page.isVisible('[data-ni-otra]')), 'Con Marta puesta, la lista queda plegada tras «Añadir a alguien más»');
   await page.waitForFunction(() => document.activeElement?.id === 'ni-nota');
   ok(true, 'Y el cursor, en la nota');

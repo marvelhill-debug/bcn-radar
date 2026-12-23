@@ -80,6 +80,15 @@ const tesela = (code) => `.ind-barra .kpi-t[data-ind-ir="${code}"]`;
 const fila = (code, hotel) => `${card(code)} tbody tr:has(button:text-is("${hotel}"))`;
 const limpio = (t) => t.replace(/\s+/g, ' ').trim();
 
+/** Espera a que `fn` (asíncrona, en la página) devuelva algo cierto. waitForFunction no espera a las promesas. */
+async function hasta(page, fn) {
+  for (let i = 0; i < 160; i++) {
+    if (await page.evaluate(fn)) return true;
+    await page.waitForTimeout(50);
+  }
+  throw new Error(`Tiempo agotado esperando: ${fn}`);
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -216,10 +225,10 @@ const limpio = (t) => t.replace(/\s+/g, ' ').trim();
   await page.click('#view [data-catalogo]');
   await page.waitForSelector('#dlg-catalogo[open]');
   await page.uncheck('#dlg-catalogo [data-cat="enps"] [data-cat-visible]');
-  await page.waitForFunction(async () => (await import('./js/core/indicadores.js')).visibles().length === 9);
+  await hasta(page, async () => (await import('./js/core/indicadores.js')).visibles().length === 9);
   ok(true, 'Quitar un visible lo quita de «Visibles»');
   await page.check('#dlg-catalogo [data-cat="absentismo"] input[data-cat-acum][value="ultimo"]');
-  await page.waitForFunction(async () => (await import('./js/core/indicadores.js')).indicador('absentismo').acumula === 'ultimo');
+  await hasta(page, async () => (await import('./js/core/indicadores.js')).indicador('absentismo').acumula === 'ultimo');
   await page.check('#dlg-catalogo [data-cat="absentismo"] input[data-cat-mejor][value="sube"]');
   await page.fill('#dlg-catalogo #cat-vacantes-obj', 'abc');
   await page.press('#dlg-catalogo #cat-vacantes-obj', 'Tab');

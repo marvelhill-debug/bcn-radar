@@ -22,8 +22,6 @@ export function renderPersonas(el) {
     if (e.target.closest('[data-per-nueva]')) return openNuevaPersona();
     const t = e.target.closest('[data-radar]');
     if (t) return alternarRadar(el, t.dataset.radar);
-    const n = e.target.closest('[data-int-con]');
-    if (n) return openNuevaInteraccion({ hotelId: hotelActualId(), personaId: n.dataset.intCon });
     const r = e.target.closest('[data-per]');
     if (r) openPersona(r.dataset.per);
   };
@@ -141,7 +139,6 @@ function filaDireccion(p, hotelId) {
       <span class="per-main"><span class="etq">Dirección del hotel</span><span class="nm">${esc(p.data.nombre)}</span><span class="m">${esc(linea)}</span></span>
       <span class="per-side">${contactoDe(p)}${pend ? `<span class="st open">${plural(pend, 'pendiente', 'pendientes')}</span>` : ''}</span>
     </button>
-    <button class="btn olive sm" data-int-con="${esc(p.id)}">${icon('plus', 16)}Interacción</button>
   </div>`;
 }
 

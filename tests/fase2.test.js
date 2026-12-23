@@ -98,6 +98,15 @@ async function aplicar(page) {
   await page.waitForSelector('#dlg-importar', { state: 'detached' });
 }
 
+/** Espera a que `fn` (asíncrona, en la página) devuelva algo cierto. waitForFunction no espera a las promesas. */
+async function hasta(page, fn) {
+  for (let i = 0; i < 160; i++) {
+    if (await page.evaluate(fn)) return true;
+    await page.waitForTimeout(50);
+  }
+  throw new Error(`Tiempo agotado esperando: ${fn}`);
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -279,7 +288,7 @@ async function aplicar(page) {
   ok(await pc.isVisible('#dlg-ajustes .copia-row'), 'Las copias de seguridad están en «Datos»');
   await pc.click('#dlg-ajustes .copia-row [data-copia-restaurar]');
   await pc.click('#dlg-confirmar [data-si]');
-  await pc.waitForFunction(async () => (await import('./js/core/store.js')).get('per_marta')?.data.contexto === 'Quiere formación en idiomas');
+  await hasta(pc, async () => (await import('./js/core/store.js')).get('per_marta')?.data.contexto === 'Quiere formación en idiomas');
   ok(true, 'Restaurar la copia deja los datos como antes de la última importación');
   await pc.waitForFunction(() => document.querySelector('#dlg-ajustes .copia-row')?.textContent.includes('Antes de restaurar'));
   ok(true, 'Antes de restaurar se guarda otra copia (se puede deshacer)');

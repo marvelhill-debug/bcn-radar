@@ -199,7 +199,7 @@ departamentos en dos hoteles distintos.
   (cambia en todos sus hoteles) y se borran. La marca se reconoce por el nombre, sin tildes ni mayúsculas.
 - **Quién dirige el hotel** sale solo, a partir del puesto en Personas; con ubicación guardada, **Cómo llegar**.
 - **Personas con un hotel elegido:** «A quién te toca ver» (quien pasa del umbral o no tiene ninguna interacción),
-  la dirección destacada con un botón directo de **Interacción**, los jefes y, plegado, **Antes en este hotel**.
+  la dirección destacada (para apuntar algo con ella, el botón **Interacción** de abajo o el de su ficha), los jefes y, plegado, **Antes en este hotel**.
 - Fotos y logos viajan en el archivo de sincronización; si chocan, se eligen viéndolos. **Nunca están en el código**:
   el repositorio es público, así que cada imagen la subes tú y se queda en tus dispositivos.
 
