@@ -10,7 +10,7 @@
 
 import { get, save, subscribe } from '../core/store.js';
 import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abiertasEn, hotelesDe, interaccionesDe, tareasConPersona, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn, tituloInteraccion, notasDe, termometroDe, preocupan, termometroHotel, aniversarios, semanaDe, diasEnPuesto } from '../core/consultas.js';
-import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, tipoInteraccion, esCentro } from '../core/schema.js';
+import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, tipoInteraccion, esCentro, GENEROS } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural, parseISODate, diasDesdeHoy } from '../ui.js';
 import { avatarPersona, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace, fmtPuesto, estrella, termo, etiquetaRadar } from './comun.js';
@@ -268,6 +268,10 @@ const camposPuesto = (v = {}) => `
     <div class="field"><label for="pp-dep">Departamento</label><input id="pp-dep" class="input" value="${esc(v.departamento)}" autocomplete="off" placeholder="Recepción"></div>
   </div>`;
 
+/** Opciones de género (para el reporte de género; vacío = sin indicar). */
+const opcionesGenero = (v = '') =>
+  `<option value="">Sin indicar</option>${GENEROS.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}`;
+
 export function openNuevaPersona({ hotelId = hotelActualId() } = {}) {
   const d = dialog(
     'dlg-nueva-per',
@@ -281,6 +285,7 @@ export function openNuevaPersona({ hotelId = hotelActualId() } = {}) {
       ${camposPuesto()}
       <div class="field"><label for="pp-desde">En este hotel y puesto desde</label><input id="pp-desde" class="input" type="date" value="${hoyISO()}"></div>
       <div class="field"><label for="pp-contacto">Contacto <span class="opt">(opcional)</span></label><input id="pp-contacto" class="input" autocomplete="off" placeholder="Teléfono o correo"></div>
+      <div class="field"><label for="pp-genero">Género <span class="opt">(opcional)</span></label><select id="pp-genero" class="input">${opcionesGenero('')}</select></div>
       <p class="error" id="pp-err" role="alert"></p>
       <button class="btn primary" type="submit">Añadir persona</button>
     </form>`,
@@ -299,7 +304,7 @@ export function openNuevaPersona({ hotelId = hotelActualId() } = {}) {
       $('#pp-err').dataset.avisado = '1';
       return;
     }
-    const p = await save('persona', null, { nombre, contacto: $('#pp-contacto').value.trim(), contexto: '' });
+    const p = await save('persona', null, { nombre, contacto: $('#pp-contacto').value.trim(), contexto: '', genero: $('#pp-genero').value });
     if ($('#pp-hotel').value) {
       await save('asignacion', null, {
         personaId: p.id,
@@ -332,6 +337,7 @@ export function openPersona(id) {
       <section class="per-editar" id="pf-editar" hidden aria-label="Sus datos">
         <div class="field"><label for="pf-nombre">Nombre y apellidos</label><input id="pf-nombre" class="input" value="${esc(p.data.nombre)}" autocomplete="off"><span class="saved" id="pf-nombre-st" aria-live="polite"></span></div>
         <div class="field"><label for="pf-contacto">Contacto</label><input id="pf-contacto" class="input" value="${esc(p.data.contacto)}" autocomplete="off" placeholder="Teléfono o correo"><span class="saved" id="pf-contacto-st" aria-live="polite"></span></div>
+        <div class="field"><label for="pf-genero">Género</label><select id="pf-genero" class="input">${opcionesGenero(p.data.genero)}</select><span class="saved" id="pf-genero-st" aria-live="polite"></span></div>
         <div class="field"><label for="pf-contexto">Para recordar</label><textarea id="pf-contexto" class="input area" rows="3" placeholder="Lo que conviene recordar de esta persona">${esc(p.data.contexto)}</textarea><span class="saved" id="pf-contexto-st" aria-live="polite"></span></div>
         <label class="check"><input type="checkbox" id="pf-clave" ${p.data.clave ? 'checked' : ''}><span>Persona clave</span></label>
         <div class="row-btns"><button class="btn primary sm" type="button" data-per-hecho>Hecho</button></div>
@@ -347,6 +353,10 @@ export function openPersona(id) {
       await save('persona', id, { ...get(id).data, [k]: v });
     });
   ['nombre', 'contacto', 'contexto'].forEach(campo);
+  $('#pf-genero').addEventListener('change', async (e) => {
+    await save('persona', id, { ...get(id).data, genero: e.target.value });
+    $('#pf-genero-st').textContent = 'Guardado';
+  });
   $('#pf-clave').addEventListener('change', async (e) => {
     await save('persona', id, { ...get(id).data, clave: e.target.checked });
     toast(e.target.checked ? 'Marcada como persona clave' : 'Ya no es persona clave');

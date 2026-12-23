@@ -212,7 +212,7 @@ async function sinDesborde(page) {
   ok(datos.alfa.marca === 'Alba' && datos.alfa.foco === true && datos.alfa.ubicacion?.lat === 41.3874 && datos.beta.marca === 'Costa' && datos.beta.foco === false, 'Hoteles: marca con la grafía que ya tenías («costa» → Costa), foco y ubicación');
   ok(datos.laura?.hotelId === 'hot_101' && datos.laura.puesto === 'Directora de hotel' && datos.laura.desde === '2025-01-01', 'Personas: hotel, puesto y «Desde» de una fecha de Excel');
   ok(!datos.nuria.actual && datos.nuria.todas[0]?.hasta === '2026-10-31' && datos.nuria.todas[0]?.desde === '', 'Personas: con fecha de salida queda en «Antes en este hotel», sin inventar «Desde»');
-  ok(datos.int1.hora === '10:30' && datos.int1.fecha === '2026-11-20' && igual(datos.int1.personas, ['Laura Ejemplo', 'Marc Ejemplo']) && datos.int1.nota === 'Todo en orden.' && datos.int1.registradoPor === 'Ana', 'Interacción: fecha, hora, personas (sin mirar mayúsculas), nota y firmada por ti');
+  ok(datos.int1.hora === '10:30' && datos.int1.fecha === '2026-11-20' && igual(datos.int1.personas, []) && datos.int1.nota === 'Todo en orden.' && datos.int1.registradoPor === 'Ana', 'Interacción: fecha, hora, nota y firmada por ti; una visita se carga sin personas (aunque el Excel las traiga)');
   ok(datos.int2?.fecha === '2026-12-05' && datos.int2.registradoPor === 'Otra Persona', 'Interacción: fecha escrita como texto y «Registrado por»');
   ok(datos.int2?.tipo === 'Individual', `El tipo antiguo «one-to-one» se acepta y se guarda como «Individual» (${datos.int2?.tipo})`);
   const tPlan = datos.tareas.find((x) => x.d === 'Mandar el plan de turnos');
@@ -300,6 +300,52 @@ async function sinDesborde(page) {
   ok((await page.locator('#view .ind-card[data-ind="horas_formacion"]').count()) === 1, 'La pestaña Indicadores enseña el indicador propio');
   ok((await page.locator('#view .ind-card[data-ind="coste_social"] .ind-tabla tbody').innerText()).includes('412 k€'), 'Coste social de Beta: 412 k€');
   await shot(page, 'carga-4-indicadores');
+
+  // ── Columnas de la 0.14: género, «Para recordar», «¿Cómo lo ves?» y visitas ─
+  const perCsv = path.join(TMP, 'personas-014.csv');
+  fs.writeFileSync(perCsv, 'Nombre;Código hotel;Puesto;Género;Para recordar\nMarc Ejemplo;;;Hombre;Le gusta el ciclismo\nNueva Ejemplo;101;Jefa de sala;femenino;\nOtra Ejemplo;101;Gobernanta;quizá;\n');
+  await subir(page, perCsv);
+  ok(igual(await cuentas(page, 'personas'), { nuevos: 2, actualizados: 1, iguales: 0, rechazadas: 0 }), 'Personas: género y «Para recordar» desde el Excel');
+  ok((await textoHoja(page, 'personas')).includes('Género: «quizá» no vale; pon Mujer, Hombre u Otro (no se ha cambiado).'), 'Un género que no está en la lista avisa y no se pone (nunca se adivina)');
+  await aplicar(page);
+  const g = await page.evaluate(async () => {
+    const s = await import('./js/core/store.js');
+    const per = (n) => s.list('persona').find((p) => p.data.nombre === n)?.data;
+    return { marc: per('Marc Ejemplo'), nueva: per('Nueva Ejemplo'), otra: per('Otra Ejemplo') };
+  });
+  ok(g.marc.genero === 'hombre' && g.marc.contexto === 'Le gusta el ciclismo' && g.nueva.genero === 'mujer' && g.otra.genero === '', `Se guardan (femenino → Mujer) (${g.marc.genero}, ${g.nueva.genero}, «${g.otra.genero}»)`);
+  const tp = await descargar(page, 'personas');
+  const lp = await leer(page, tp.destino);
+  ok(lp[0].cab.includes('Género') && lp[0].cab.includes('Para recordar'), 'La plantilla de Personas trae «Género» y «Para recordar»');
+  await subir(page, tp.destino);
+  ok((await page.locator('#dlg-carga .imp-nada').count()) === 1, 'Y subirla sin tocarla no cambia nada');
+  await cerrarCarga(page);
+  const intCsv = path.join(TMP, 'interacciones-014.csv');
+  fs.writeFileSync(
+    intCsv,
+    [
+      'Fecha;Código hotel;Tipo;Asunto;Personas;¿Cómo lo ves?',
+      '10/12/2026;101;Individual;Charla de turnos;Marc Ejemplo;Me preocupa',
+      '11/12/2026;101;Grupal;Reunión de equipo;"Marc Ejemplo; nueva ejemplo";bien',
+      '12/12/2026;101;Visita;Ronda;Marc Ejemplo;Regular',
+      '12/12/2026;101;Visita;Otra ronda;;',
+      '13/12/2026;101;Individual;Sin semáforo claro;Marc Ejemplo;Fatal',
+    ].join('\n'),
+  );
+  await subir(page, intCsv);
+  ok(igual(await cuentas(page, 'interacciones'), { nuevos: 4, actualizados: 0, iguales: 0, rechazadas: 1 }), 'Interacciones: 4 nuevas y 1 rechazada');
+  t = await textoHoja(page, 'interacciones');
+  ok(t.includes('Una visita no lleva personas: se ha cargado sin ellas') && t.includes('Una visita no lleva «¿Cómo lo ves?»: se ha cargado sin él.'), 'Una visita con personas o semáforo: se carga sin ellos y lo dice');
+  ok(t.includes('Ese hotel ya tiene visita ese día: solo hay una por hotel y día.'), 'Dos visitas al mismo hotel el mismo día: la segunda, no');
+  ok(t.includes('¿Cómo lo ves?: «Fatal» no vale'), 'Un «¿Cómo lo ves?» que no está en la lista: se carga sin él y avisa');
+  await aplicar(page);
+  const ti = await page.evaluate(async () => {
+    const s = await import('./js/core/store.js');
+    const it = (t) => s.list('interaccion').find((i) => i.data.titulo === t)?.data;
+    return { a: it('Charla de turnos'), b: it('Reunión de equipo'), v: it('Ronda'), f: it('Sin semáforo claro') };
+  });
+  ok(ti.a.termometro === 'preocupa' && ti.b.termometro === 'bien' && ti.b.personaIds.length === 2, '«¿Cómo lo ves?» desde el Excel, para todas sus personas (nombres sin mirar mayúsculas)');
+  ok(ti.v.personaIds.length === 0 && !ti.v.termometro && ti.f.termometro === '', 'La visita, sin personas ni semáforo; el que no vale, vacío');
 
   // ── Archivos que no se pueden leer ────────────────────────────────────────
   const viejo = path.join(TMP, 'viejo.xls');

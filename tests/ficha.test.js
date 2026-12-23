@@ -139,6 +139,11 @@ async function cerrarFicha(page) {
   await page.fill('#pf-contacto', 'lola@ejemplo.org');
   await page.waitForFunction(() => document.querySelector('#pf-contacto-st')?.textContent === 'Guardado');
   ok(true, 'Guardado automático al escribir');
+  const gens = await page.$$eval('#pf-genero option', (xs) => xs.map((x) => x.textContent).join('|'));
+  ok(gens === 'Sin indicar|Mujer|Hombre|Otro' && (await page.inputValue('#pf-genero')) === '', `Género: Sin indicar de serie, nunca se adivina por el nombre (${gens})`);
+  await page.selectOption('#pf-genero', 'mujer');
+  await page.waitForFunction(() => document.querySelector('#pf-genero-st')?.textContent === 'Guardado');
+  ok((await page.evaluate(async () => (await import('./js/core/store.js')).list('persona').find((p) => p.data.nombre.startsWith('Lola'))?.data.genero)) === 'mujer', 'Y se guarda al elegirlo');
   await page.click('#dlg-per [data-per-hecho]');
   ok((await page.isVisible('#dlg-per .per-hero')) && !(await page.isVisible('#pf-contacto')), '«Hecho» vuelve a la ficha');
   const accs = await page.$$eval('#dlg-per .per-acc a', (xs) => xs.map((x) => x.getAttribute('href')));

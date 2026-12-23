@@ -178,19 +178,22 @@ const legible = (page) =>
   // ── Personas (en contexto Alfa) ─────────────────────────────────────────
   await page.click('.tabs a[data-tab=personas]');
   await page.waitForSelector('.view-head h1:has-text("Personas")');
-  const altaPersona = async (nombre, hotelId, puesto, dep) => {
+  const altaPersona = async (nombre, hotelId, puesto, dep, genero = '') => {
     await page.click('.view-head [data-per-nueva]');
     await page.waitForSelector('#dlg-nueva-per[open]');
     await page.fill('#pp-nombre', nombre);
     if (hotelId) await page.selectOption('#pp-hotel', hotelId);
     await page.fill('#pp-puesto', puesto);
     await page.fill('#pp-dep', dep);
+    if (genero) await page.selectOption('#pp-genero', genero);
     await page.click('#dlg-nueva-per button[type=submit]');
   };
-  await altaPersona('Marta Soler', null, 'Jefa de recepción', 'Recepción');
+  await altaPersona('Marta Soler', null, 'Jefa de recepción', 'Recepción', 'mujer');
   await page.waitForSelector('#dlg-nueva-per', { state: 'detached' });
   await altaPersona('Jordi Puig', 'hot_202', 'Jefe de mantenimiento', 'Mantenimiento');
   await page.waitForSelector('#dlg-nueva-per', { state: 'detached' });
+  const gAlta = await page.evaluate(async () => (await import('./js/core/store.js')).list('persona').map((p) => `${p.data.nombre}=${p.data.genero || '-'}`).sort().join(' '));
+  ok(gAlta === 'Jordi Puig=- Marta Soler=mujer', `Alta de persona: el género es opcional (${gAlta})`);
   await altaPersona('marta soler', null, '', '');
   ok((await page.textContent('#pp-err')).includes('Ya tienes a Marta Soler'), 'Nombre repetido: avisa antes de duplicar');
   await page.click('#dlg-nueva-per [data-close]');

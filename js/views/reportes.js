@@ -1,20 +1,21 @@
-// Reportes (icono de arriba, junto a la ruedecita): resumen de un hotel, actividad semanal y actividad mensual.
-// Vista previa con el periodo (flechas), el ámbito (un hotel o todos), «Imprimir o PDF», «Copiar texto» y, en el
-// móvil, «Compartir». «Configurar» enseña las secciones de cada reporte para marcarlas (viajan al sincronizar).
+// Reportes (icono de arriba, junto a la ruedecita): situación a hoy, actividad semanal, actividad mensual y género.
+// Vista previa con el periodo (flechas; «A hoy» y «Género» son de hoy), el ámbito (un hotel o todos), «Imprimir o
+// PDF», «Copiar texto» y, en el móvil, «Compartir». «Configurar» enseña las secciones de cada reporte para marcarlas
+// (y, en el de género, el objetivo); viaja al sincronizar.
 
 import { getMeta, subscribe } from '../core/store.js';
 import { hoteles } from '../core/consultas.js';
 import { hotelActualId } from '../contexto.js';
 import {
-  REPORTES, SECCIONES, PRIVADAS, configReporte, ponerSeccion, reporteDeSerie, esDeSerie, periodo, moverPeriodo,
-  reporte, textoReporte, mesDe,
+  REPORTES, SECCIONES, PRIVADAS, SIN_PERIODO, configReporte, ponerSeccion, reporteDeSerie, esDeSerie, periodo, moverPeriodo,
+  reporte, textoReporte, mesDe, objetivoGenero, ponerObjetivoGenero,
 } from '../core/reportes.js';
 import { esc, icon, logo, dialog, toast, hoyISO, fmtFecha } from '../ui.js';
 import { esEscritorio } from './comun.js';
-import { esCentro } from '../core/schema.js';
 
 const LS_TIPO = 'bcn-rep-tipo';
-const LS_HOTEL = 'bcn-rep-hotel';
+/** Lo que se guardó con otro nombre (el resumen de hotel es ahora «A hoy»). */
+const ANTES = { hotel: 'hoy' };
 const ls = {
   get: (k) => {
     try {
@@ -32,15 +33,16 @@ const ls = {
   },
 };
 
-/** Abre los reportes. `tipo`: 'hotel', 'semanal' o 'mensual' (si no, el último que viste; de serie, el semanal). */
+/** Abre los reportes. `tipo`: 'hoy', 'semanal', 'mensual' o 'genero' (si no, el último que viste; de serie, el semanal). */
 export function openReportes({ tipo } = {}) {
   const ctx = hotelActualId();
+  const existe = (k) => REPORTES.some(([r]) => r === k);
+  const guardado = ANTES[ls.get(LS_TIPO)] || ls.get(LS_TIPO);
   const st = {
-    tipo: REPORTES.some(([k]) => k === tipo) ? tipo : REPORTES.some(([k]) => k === ls.get(LS_TIPO)) ? ls.get(LS_TIPO) : 'semanal',
+    tipo: existe(tipo) ? tipo : existe(guardado) ? guardado : 'semanal',
     semana: hoyISO(),
     mes: mesDe(),
-    hotelId: ctx || ls.get(LS_HOTEL) || null, // el del resumen de hotel
-    ambito: ctx || '', // el de la actividad: '' = todos los hoteles
+    ambito: ctx || '', // '' = todos los hoteles
     config: false,
   };
   const d = dialog(
@@ -75,40 +77,29 @@ export function openReportes({ tipo } = {}) {
   const $ = (s) => d.querySelector(s);
   $('[data-rep-compartir]').hidden = !(navigator.share && !esEscritorio());
 
-  const ref = () => (st.tipo === 'semanal' ? st.semana : st.mes);
-  const hotelDelResumen = () => {
-    const hs = hoteles();
-    // Sin hotel elegido, el primero que se visita (el centro de operaciones, solo si no hay otro).
-    if (!hs.some((h) => h.id === st.hotelId)) st.hotelId = (hs.find((h) => !esCentro(h)) || hs[0])?.id || null;
-    return st.hotelId;
-  };
-  const modelo = () => reporte(st.tipo, { ref: ref(), hotelId: st.tipo === 'hotel' ? hotelDelResumen() : st.ambito || null });
+  const ref = () => (st.tipo === 'semanal' ? st.semana : st.tipo === 'mensual' ? st.mes : hoyISO());
+  const modelo = () => reporte(st.tipo, { ref: ref(), hotelId: st.ambito || null });
 
   const pintar = () => {
     d.querySelectorAll('input[name="rep-tipo"]').forEach((r) => (r.checked = r.value === st.tipo));
     const per = periodo(st.tipo, ref());
+    const fijo = SIN_PERIODO.has(st.tipo);
     $('#rep-periodo').textContent = per.etiqueta;
+    d.querySelectorAll('[data-rep-mover]').forEach((b) => (b.hidden = fijo));
     $('[data-rep-mover="1"]').disabled = per.actual || per.futuro;
-    // Ámbito: en el resumen, qué hotel; en la actividad, todos o uno.
+    // Ámbito: todos los hoteles o uno (si el que estaba ya no existe, todos).
     const hs = hoteles();
+    if (st.ambito && !hs.some((h) => h.id === st.ambito)) st.ambito = '';
     const sel = $('#rep-ambito');
-    const esHotel = st.tipo === 'hotel';
-    $('#rep-ambito-l').textContent = esHotel ? 'Hotel' : 'Hoteles';
-    const valor = esHotel ? hotelDelResumen() || '' : st.ambito;
-    sel.innerHTML = (esHotel ? '' : '<option value="">Todos los hoteles</option>') + hs.map((h) => `<option value="${esc(h.id)}">${esc(h.data.nombre)}</option>`).join('');
-    sel.value = valor;
-    sel.disabled = esHotel && !hs.length;
+    $('#rep-ambito-l').textContent = 'Hoteles';
+    sel.innerHTML = '<option value="">Todos los hoteles</option>' + hs.map((h) => `<option value="${esc(h.id)}">${esc(h.data.nombre)}</option>`).join('');
+    sel.value = st.ambito;
     pintarConfig();
     pintarDoc();
   };
 
   const pintarDoc = () => {
-    const doc = $('#rep-doc');
-    if (st.tipo === 'hotel' && !hotelDelResumen()) {
-      doc.innerHTML = `<p class="rep-nada">Añade un hotel para ver su resumen.</p>`;
-      return;
-    }
-    doc.innerHTML = htmlReporte(modelo(), getMeta('author') || '');
+    $('#rep-doc').innerHTML = htmlReporte(modelo(), getMeta('author') || '');
   };
 
   const pintarConfig = () => {
@@ -126,6 +117,12 @@ export function openReportes({ tipo } = {}) {
             `<label class="check"><input type="checkbox" data-rep-sec="${id}" ${cfg[id] ? 'checked' : ''}><span>${esc(l)}${PRIVADAS.has(id) ? ' <small class="rep-priv">Solo para ti</small>' : ''}</span></label>`,
         )
         .join('')}</div>
+      ${
+        st.tipo === 'genero'
+          ? `<div class="field rep-obj"><label for="rep-objetivo">Objetivo de mujeres en dirección, jefaturas y cada departamento</label>
+              <span class="rep-obj-in"><input id="rep-objetivo" class="input" type="number" inputmode="numeric" min="0" max="100" step="1" value="${objetivoGenero()}"><span>%</span></span></div>`
+          : ''
+      }
       <p class="hint">Se guarda solo y viaja a tus otros dispositivos al sincronizar.</p>
       <div class="row-btns">
         <button class="btn ghost sm" type="button" data-rep-serie ${esDeSerie(st.tipo) ? 'disabled' : ''}>Volver a lo de serie</button>
@@ -140,11 +137,11 @@ export function openReportes({ tipo } = {}) {
       ls.set(LS_TIPO, st.tipo);
       pintar();
     } else if (t.id === 'rep-ambito') {
-      if (st.tipo === 'hotel') {
-        st.hotelId = t.value;
-        ls.set(LS_HOTEL, t.value);
-      } else st.ambito = t.value;
+      st.ambito = t.value;
       pintarDoc();
+    } else if (t.id === 'rep-objetivo') {
+      if (t.value === '' || Number.isNaN(Number(t.value))) t.value = objetivoGenero();
+      else await ponerObjetivoGenero(t.value);
     } else if (t.dataset.repSec) {
       await ponerSeccion(st.tipo, t.dataset.repSec, t.checked);
     }
@@ -178,8 +175,10 @@ export function openReportes({ tipo } = {}) {
   const parar = subscribe((x) => {
     if (x.meta || x.ui) return;
     const foco = document.activeElement?.dataset?.repSec;
+    const enObjetivo = document.activeElement?.id === 'rep-objetivo';
     pintar();
     if (foco) d.querySelector(`[data-rep-sec="${foco}"]`)?.focus();
+    if (enObjetivo) d.querySelector('#rep-objetivo')?.focus();
   });
   d.addEventListener('close', parar);
   return d;
@@ -198,7 +197,7 @@ function htmlBloque(b) {
     case 'nota':
       return `<p class="rep-nota">${esc(b.txt)}</p>`;
     case 'kv':
-      return `<dl class="rep-kv">${b.items.map(([k, v]) => `<div><dt>${esc(k)}</dt> <dd>${esc(v)}</dd></div> `).join('')}</dl>`;
+      return `<dl class="rep-kv">${b.items.map(([k, v, cls]) => `<div><dt>${esc(k)}</dt> <dd${cls ? ` class="${esc(cls)}"` : ''}>${esc(v)}</dd></div> `).join('')}</dl>`;
     case 'cifras':
       return `<div class="rep-cifras">${b.items
         .map((x) => `<div class="rep-cifra"><b>${esc(x.v)}</b> <span>${esc(x.l)}</span>${x.d ? ` <small class="d s${x.d.signo}">${esc(`${x.d.txt} ${x.d.vs}`)}</small>` : ''}</div> `)

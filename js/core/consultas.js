@@ -268,6 +268,15 @@ export function termometroDe(personaId) {
   return i ? { valor: i.data.termometro, interaccion: i, dias: diasDesde(i) } : null;
 }
 
+/** Lo último marcado en «¿Cómo lo ves?» hasta un día (incluido), para ver cómo cambia. → { valor, fecha } | null */
+export function termometroA(personaId, fecha) {
+  const i = (idx().intsPorPersona.get(personaId) || []).find((x) => x.data.termometro && x.data.fecha && x.data.fecha <= fecha);
+  return i ? { valor: i.data.termometro, fecha: i.data.fecha } : null;
+}
+
+/** Las interacciones de una persona, de la más reciente a la más antigua. */
+export const intsDePersona = (personaId) => idx().intsPorPersona.get(personaId) || [];
+
 /** Quién está ahora (en el hotel o en alguno) y te preocupa: lo último marcado es «Me preocupa». Lo más reciente arriba. */
 export function preocupan(hotelId = null) {
   return gente(hotelId)

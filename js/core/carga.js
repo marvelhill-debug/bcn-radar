@@ -16,7 +16,7 @@ import { list, get, getMeta, preparar, commit, nowISO } from './store.js';
 import { copia, podarCopias } from './sync.js';
 import { flushAll } from './autosave.js';
 import { newId, codeId, slug, sameContent } from './ids.js';
-import { hotelId as idHotel, marcaId, CODIGO_HOTEL, TIPOS_INTERACCION, TIPOS_ANTIGUOS, tipoInteraccion, BCN, TIPO_CENTRO, NOMBRE_CENTRO, esCentro } from './schema.js';
+import { hotelId as idHotel, marcaId, CODIGO_HOTEL, TIPOS_INTERACCION, TIPOS_ANTIGUOS, tipoInteraccion, BCN, TIPO_CENTRO, NOMBRE_CENTRO, esCentro, GENEROS, nombreGenero, TERMOMETRO, TIPO_VISITA } from './schema.js';
 import { catalogo, ACUMULA, UNIDADES, acumulaDefecto, nombrePeriodo } from './indicadores.js';
 import { hoteles as listaHoteles, marcasConHoteles, asignacionesActuales, asignacionesDe } from './consultas.js';
 import { escribirXlsx, leerLibro, fechaDeSerie, ESTILO } from './xlsx.js';
@@ -92,6 +92,8 @@ export const HOJAS = {
       C('desde', 'Desde', { formato: 'fecha', ancho: 12, ayuda: 'Desde cuándo está en ese hotel y puesto (cuenta para los primeros 90 días y los aniversarios). Vacía: hoy.', ejemplo: '01/03/2025' }),
       C('contacto', 'Contacto', { alias: ['email', 'correo', 'telefono'], ancho: 26, ayuda: 'Email o teléfono.', ejemplo: 'laura@ejemplo.com' }),
       C('clave', 'Clave', { alias: ['persona clave'], lista: SI_NO, ancho: 8, ayuda: 'Sí o No: persona clave (sale con ★ y antes en «A quién te toca ver»). Vacía: no se cambia.', ejemplo: 'No' }),
+      C('genero', 'Género', { alias: ['genero', 'sexo'], lista: GENEROS.map(([, l]) => l), ancho: 10, ayuda: 'Mujer, Hombre u Otro (para el reporte de género). Vacía: no se cambia.', ejemplo: 'Mujer' }),
+      C('contexto', 'Para recordar', { alias: ['contexto', 'observaciones', 'a recordar'], ancho: 40, ayuda: 'Lo que conviene recordar de esta persona (sale en su ficha). Vacía: no se cambia.', ejemplo: 'Viene de otro hotel de la cadena' }),
       C('salida', 'Fecha de salida', { alias: ['salida', 'hasta', 'fecha salida', 'baja'], formato: 'fecha', ancho: 14, ayuda: 'Cierra su puesto en el hotel de esa fila y la persona pasa a «Antes en este hotel». Nunca se borra a nadie.', ejemplo: '' }),
     ],
     notas: [
@@ -146,13 +148,15 @@ export const HOJAS = {
       C('hotel', 'Código hotel', { alias: ['codigo', 'codigo del hotel', 'cod hotel'], oblig: 'Sí', ancho: 12, ejemplo: '1234' }),
       C('tipo', 'Tipo', { lista: TIPOS_INTERACCION, oblig: 'Sí', ancho: 14, ayuda: `${TIPOS_INTERACCION.join(', ')}. También vale lo de antes: One-to-one, Llamada y Videollamada entran como Individual; Reunión y Otro, como Grupal.`, ejemplo: 'Individual' }),
       C('titulo', 'Asunto', { alias: ['titulo', 'tema'], ancho: 30, ayuda: 'Opcional.', ejemplo: 'Revisión de plantilla' }),
-      C('personas', 'Personas', { ancho: 34, ayuda: 'Nombres separados por punto y coma (;), escritos tal como están en Personas.', ejemplo: 'Laura Ejemplo; Marc Ejemplo' }),
+      C('personas', 'Personas', { ancho: 34, ayuda: 'Nombres separados por punto y coma (;), escritos tal como están en Personas. Una visita no lleva personas.', ejemplo: 'Laura Ejemplo; Marc Ejemplo' }),
+      C('termometro', '¿Cómo lo ves?', { alias: ['como lo ves', 'termometro', 'semaforo', 'estado de animo', 'animo'], lista: TERMOMETRO.map(([, l]) => l), ancho: 14, ayuda: 'Opcional: Bien, Regular o Me preocupa. Vale para todas sus personas. Una visita no lo lleva.', ejemplo: 'Bien' }),
       C('nota', 'Lo importante', { alias: ['nota', 'notas'], ancho: 50, ayuda: 'La nota de la interacción.', ejemplo: 'Quiere reforzar el turno de noche.' }),
       C('por', 'Registrado por', { alias: ['registrada por', 'autor'], ancho: 16, ayuda: 'Vacío: tu nombre.', ejemplo: '' }),
     ],
     notas: [
       'Desde el Excel solo se dan de alta: las que ya tienes se cambian en la app.',
       'Una interacción con la misma fecha, hora, hotel, tipo y asunto que otra que ya tienes no se duplica.',
+      'Una visita es solo estar en el hotel: sin personas ni «¿Cómo lo ves?» (si los pones, se carga sin ellos) y una por hotel y día.',
     ],
   },
   tareas: {
@@ -308,6 +312,9 @@ function opcion(c, mapa) {
   if (!s) return null;
   return Object.prototype.hasOwnProperty.call(mapa, s) ? mapa[s] : MAL;
 }
+// Género: lo de la lista y lo que se suele escribir (sin tildes ni mayúsculas).
+const OPC_TERMO = { bien: 'bien', regular: 'regular', 'me preocupa': 'preocupa', preocupa: 'preocupa' };
+const OPC_GENERO = { mujer: 'mujer', hombre: 'hombre', otro: 'otro', otra: 'otro', femenino: 'mujer', masculino: 'hombre', f: 'mujer', h: 'hombre', 'no binario': 'otro' };
 const QUITAR = new Set(['-', '—', '–', 'sin objetivo', 'ninguno', 'ninguna']);
 const esQuitar = (c) => c?.t === 's' && QUITAR.has(norm(c.v));
 
@@ -706,7 +713,13 @@ function cargarPersonas(h, cab, ctx, res) {
     const dep = texto(r.c.departamento);
     const contacto = texto(r.c.contacto);
     const esClave = siNo(r.c.clave);
-    const avisoClave = esClave === MAL ? ['Clave: pon Sí o No (no se ha cambiado).'] : [];
+    const genero = opcion(r.c.genero, OPC_GENERO);
+    const avisoClave = [
+      ...(esClave === MAL ? ['Clave: pon Sí o No (no se ha cambiado).'] : []),
+      ...(genero === MAL ? [`Género: «${texto(r.c.genero)}» no vale; pon Mujer, Hombre u Otro (no se ha cambiado).`] : []),
+    ];
+    const conGenero = genero && genero !== MAL;
+    const recordar = texto(r.c.contexto);
     const desde = fecha(r.c.desde);
     const salida = fecha(r.c.salida);
     if (desde === MAL) {
@@ -733,12 +746,14 @@ function cargarPersonas(h, cab, ctx, res) {
       }
       let pid = nuevas.get(x.clave);
       if (!pid) {
-        pid = ctx.poner('persona', newId('per'), { nombre: x.nombre, contacto, contexto: '', clave: esClave === true });
+        pid = ctx.poner('persona', newId('per'), { nombre: x.nombre, contacto, contexto: recordar, clave: esClave === true, genero: conGenero ? genero : '' });
         nuevas.set(x.clave, pid);
       } else {
         const dN = { ...ctx.ver(pid) };
         if (contacto) dN.contacto = contacto;
         if (typeof esClave === 'boolean') dN.clave = esClave;
+        if (conGenero) dN.genero = genero;
+        if (recordar) dN.contexto = recordar;
         if (!igual(dN, ctx.ver(pid))) ctx.poner('persona', pid, dN);
       }
       ctx.poner('asignacion', newId('asg'), { personaId: pid, hotelId: hid, puesto, departamento: dep, desde: desde || (salida ? '' : ctx.hoy), hasta: salida || '' });
@@ -752,6 +767,8 @@ function cargarPersonas(h, cab, ctx, res) {
     if (x.idApp && x.nombre && x.nombre !== prevP.nombre) dP.nombre = x.nombre;
     if (contacto && contacto !== (prevP.contacto || '')) dP.contacto = contacto;
     if (typeof esClave === 'boolean' && esClave !== !!prevP.clave) dP.clave = esClave;
+    if (conGenero && genero !== (prevP.genero || '')) dP.genero = genero;
+    if (recordar && recordar !== (prevP.contexto || '')) dP.contexto = recordar;
     const asgs = ctx.asignacionesDe(pid);
     const etapas = []; // [{ id | null, data }]
     let problema = '';
@@ -867,13 +884,24 @@ function cargarInteracciones(h, cab, ctx, res) {
       }
       if (!personaIds.includes(p.id)) personaIds.push(p.id);
     }
-    x.data = { fecha: f, hora: hr || '', hotelId: hh.id, personaIds, tipo, titulo: x.titulo, registradoPor: texto(r.c.por) || ctx.autor };
+    const termo = opcion(r.c.termometro, OPC_TERMO);
+    x.avisos = termo === MAL ? [`¿Cómo lo ves?: «${texto(r.c.termometro)}» no vale; pon Bien, Regular o Me preocupa (se ha cargado sin él).`] : [];
+    const visita = tipo === TIPO_VISITA;
+    if (visita && personaIds.length) x.avisos.push('Una visita no lleva personas: se ha cargado sin ellas (van en las interacciones de ese día).');
+    if (visita && termo && termo !== MAL) x.avisos.push('Una visita no lleva «¿Cómo lo ves?»: se ha cargado sin él.');
+    x.data = {
+      fecha: f, hora: hr || '', hotelId: hh.id, personaIds: visita ? [] : personaIds, tipo, titulo: x.titulo, registradoPor: texto(r.c.por) || ctx.autor,
+      termometro: !visita && personaIds.length && termo && termo !== MAL ? termo : '',
+    };
     x.nota = texto(r.c.nota);
     x.clave = claveInteraccion(x.data);
     return x;
   });
   const rep = repetidas(filas, (x) => (x.error ? null : x.clave));
   const repRef = repetidas(filas, (x) => x.ref || null);
+  // Una visita por hotel y día (las que ya tienes y las del archivo)
+  const visitaDia = (d) => `${d.hotelId}|${d.fecha}`;
+  const conVisita = new Set([...ctx.tabla('interaccion')].map(([, d]) => d).filter((d) => d.tipo === TIPO_VISITA).map(visitaDia));
   for (const x of filas) {
     const { r } = x;
     const hotel = x.data ? ctx.ver(x.data.hotelId)?.nombre : '';
@@ -890,11 +918,17 @@ function cargarInteracciones(h, cab, ctx, res) {
       anotar(res, r.n, et, 'igual', '', ['Ya la tenías: no se toca.']);
       continue;
     }
+    if (x.data.tipo === TIPO_VISITA && conVisita.has(visitaDia(x.data))) {
+      if (x.ref) ctx.refs.set(x.ref, { estado: 'rechazada', fila: r.n });
+      anotar(res, r.n, et, 'rechazada', 'Ese hotel ya tiene visita ese día: solo hay una por hotel y día.');
+      continue;
+    }
+    if (x.data.tipo === TIPO_VISITA) conVisita.add(visitaDia(x.data));
     const id = ctx.poner('interaccion', newId('int'), x.data);
     existentes.set(x.clave, id);
     if (x.nota) ctx.poner('nota', newId('not'), { interaccionId: id, texto: x.nota, registradoPor: x.data.registradoPor });
     if (x.ref) ctx.refs.set(x.ref, { estado: 'nueva', id, fila: r.n, por: x.data.registradoPor });
-    anotar(res, r.n, et, 'nuevo');
+    anotar(res, r.n, et, 'nuevo', '', x.avisos);
   }
 }
 
@@ -1158,7 +1192,7 @@ function filasDe(k) {
           const refs = curs.length ? curs : [asignacionesDe(p.id)[0] || null];
           return refs.map((ref) => {
             const h = ref ? get(ref.data.hotelId) : null;
-            return [p.id, p.data.nombre, h ? numCodigo(h.data.codigo) : '', h?.data.nombre || '', ref?.data.puesto || '', ref?.data.departamento || '', fechaCelda(ref?.data.desde), p.data.contacto || '', siNoTxt(p.data.clave), fechaCelda(ref && !curs.length ? ref.data.hasta : '')];
+            return [p.id, p.data.nombre, h ? numCodigo(h.data.codigo) : '', h?.data.nombre || '', ref?.data.puesto || '', ref?.data.departamento || '', fechaCelda(ref?.data.desde), p.data.contacto || '', siNoTxt(p.data.clave), p.data.genero ? nombreGenero(p.data.genero) : '', p.data.contexto || '', fechaCelda(ref && !curs.length ? ref.data.hasta : '')];
           });
         })
         .flat();

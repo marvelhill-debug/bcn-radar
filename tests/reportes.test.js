@@ -1,5 +1,6 @@
-// Reportes (v0.13.0): resumen de hotel, actividad semanal y mensual, con su configuración (que viaja al
-// sincronizar), periodo con flechas, ámbito, imprimir o PDF, copiar texto, compartir en el móvil y atajo del icono.
+// Reportes (v0.14.0): situación a hoy, actividad semanal y mensual y género, con su configuración (que viaja al
+// sincronizar), el ánimo como sección «Solo para ti», periodo con flechas, ámbito, imprimir o PDF, copiar texto,
+// compartir en el móvil y atajo del icono.
 // Uso: node tests/reportes.test.js [carpeta-capturas]   (con el servidor en 127.0.0.1:8765 o BASE_URL)
 const { chromium, devices } = require('playwright');
 const path = require('path');
@@ -66,6 +67,8 @@ const neutro = (anios) => menosAnios(mas(HOY, -150), anios); // un «desde» cuy
 // Hotel Alfa (foco): Marta (dirección), Lola (clave, me preocupa), Nil (llega al día 30 la semana próxima) y Jordi
 // (sin contacto desde hace 170 días). Hotel Beta: Carla (clave, aniversario la semana próxima), Xavi (clave, nunca
 // visto, aniversario el mes después del reporte mensual) y Rita (día 60 ese mismo mes). Oficina Central (centro): Eva.
+// Género: Marta, Lola y Carla, mujeres; Nil, Jordi y Xavi, hombres; Rita y Eva, sin indicar.
+// Ánimo: Lola, bien (M3) → regular (M2) → me preocupa (esta semana); Marta, regular (M2) → bien (esta semana).
 const F = {
   HOY, LUNES, LUNES_ANT, LUNES_PROX, M1, M2, M3,
   marta: neutro(7), lola: neutro(4), jordi: neutro(5), eva: neutro(8), carlaFake: neutro(2),
@@ -85,17 +88,17 @@ const sembrar = (page) =>
     await s.save('hotel', 'hot_1', { codigo: '101', nombre: 'Hotel Alfa', marca: '', foco: true, contexto: '', ubicacion: null });
     await s.save('hotel', 'hot_2', { codigo: '202', nombre: 'Hotel Beta', marca: '', foco: false, contexto: '', ubicacion: null });
     await s.save('hotel', 'hot_9', { codigo: '900', nombre: 'Oficina Central', marca: '', tipo: 'centro', foco: false, contexto: '', ubicacion: null });
-    const per = async (id, nombre, hotelId, puesto, desde, extra = {}) => {
+    const per = async (id, nombre, hotelId, puesto, desde, extra = {}, departamento = '') => {
       await s.save('persona', id, { nombre, contacto: '', contexto: '', ...extra });
-      await s.save('asignacion', null, { personaId: id, hotelId, puesto, departamento: '', desde, hasta: '' });
+      await s.save('asignacion', null, { personaId: id, hotelId, puesto, departamento, desde, hasta: '' });
     };
-    await per('per_m', 'Marta Soler', 'hot_1', 'Directora de hotel', F.marta);
-    await per('per_l', 'Lola Gil', 'hot_1', 'JEFA DE COCINA', F.lola, { clave: true });
-    await per('per_n', 'Nil Soto', 'hot_1', 'F&B manager', F.nil);
-    await per('per_j', 'Jordi Puig', 'hot_1', 'Jefe de recepción', F.jordi);
-    await per('per_c', 'Carla Vidal', 'hot_2', 'Chief engineer', F.carla, { clave: true });
-    await per('per_x', 'Xavi Ros', 'hot_2', 'Jefe de sala', F.xavi, { clave: true });
-    await per('per_r', 'Rita Font', 'hot_2', 'Revenue manager', F.rita);
+    await per('per_m', 'Marta Soler', 'hot_1', 'Directora de hotel', F.marta, { genero: 'mujer' });
+    await per('per_l', 'Lola Gil', 'hot_1', 'JEFA DE COCINA', F.lola, { clave: true, genero: 'mujer' }, 'Cocina');
+    await per('per_n', 'Nil Soto', 'hot_1', 'F&B manager', F.nil, { genero: 'hombre' }, 'Alimentos y bebidas');
+    await per('per_j', 'Jordi Puig', 'hot_1', 'Jefe de recepción', F.jordi, { genero: 'hombre' }, 'Recepción');
+    await per('per_c', 'Carla Vidal', 'hot_2', 'Chief engineer', F.carla, { clave: true, genero: 'mujer' }, 'mantenimiento');
+    await per('per_x', 'Xavi Ros', 'hot_2', 'Jefe de sala', F.xavi, { clave: true, genero: 'hombre' }, 'ALIMENTOS Y BEBIDAS');
+    await per('per_r', 'Rita Font', 'hot_2', 'Revenue manager', F.rita, {}, 'Revenue');
     await per('per_e', 'Eva Ruiz', 'hot_9', 'Directora general', F.eva);
     const int = (id, fecha, hotelId, personaIds, tipo = 'Individual', titulo = '', termometro = '') =>
       s.save('interaccion', id, { fecha, hora: '10:00', hotelId, personaIds, tipo, titulo, registradoPor: 'Ana', termometro });
@@ -103,7 +106,7 @@ const sembrar = (page) =>
     await int('v_w', F.LUNES, 'hot_1', [], 'Visita');
     await int('v_lw', F.LUNES_ANT, 'hot_2', [], 'Visita');
     await int('i_w1', F.LUNES, 'hot_1', ['per_l'], 'Individual', 'Turnos de cocina', 'preocupa');
-    await int('i_w2', F.LUNES, 'hot_1', ['per_m', 'per_n'], 'Briefing', 'Previsión de ocupación');
+    await int('i_w2', F.LUNES, 'hot_1', ['per_m', 'per_n'], 'Briefing', 'Previsión de ocupación', 'bien');
     await int('i_w3', F.LUNES, 'hot_9', ['per_e'], 'Otro', 'Comité de dirección');
     await int('i_lw', F.LUNES_ANT, 'hot_2', ['per_c'], 'Individual', 'Plan de mantenimiento');
     await int('i_old', F.jordiVisto, 'hot_1', ['per_j'], 'Individual');
@@ -112,10 +115,10 @@ const sembrar = (page) =>
     await int('vm1', `${F.M2}-03`, 'hot_1', [], 'Visita');
     await int('vm2', `${F.M2}-20`, 'hot_1', [], 'Visita');
     await int('vm3', `${F.M2}-25`, 'hot_2', [], 'Visita');
-    await int('im1', `${F.M2}-03`, 'hot_1', ['per_l'], 'Individual', 'Revisión de turnos');
-    await int('im2', `${F.M2}-03`, 'hot_1', ['per_m'], 'Briefing');
+    await int('im1', `${F.M2}-03`, 'hot_1', ['per_l'], 'Individual', 'Revisión de turnos', 'regular');
+    await int('im2', `${F.M2}-03`, 'hot_1', ['per_m'], 'Briefing', '', 'regular');
     await int('im3', `${F.M2}-12`, 'hot_2', ['per_c'], 'Individual', 'Seguimiento de obra');
-    await int('im4', `${F.M3}-05`, 'hot_1', ['per_l'], 'Individual');
+    await int('im4', `${F.M3}-05`, 'hot_1', ['per_l'], 'Individual', '', 'bien');
     await s.save('nota', null, { interaccionId: 'im1', texto: 'Turnos de verano muy justos en cocina.', registradoPor: 'Ana' });
     const tarea = (id, interaccionId, descripcion, fechaPrevista, estado = 'pendiente', fechaFin = '') =>
       s.save('tarea', id, { interaccionId, descripcion, fechaPrevista, estado, fechaFin, registradoPor: 'Ana' });
@@ -169,7 +172,9 @@ const cifra = (page, l) =>
       sem, mes,
       prev: r.moverPeriodo('semanal', F.HOY, -1),
       mesPrev: r.moverPeriodo('mensual', F.M2, -1),
-      cfg: r.configReporte('hotel'),
+      cfg: r.configReporte('hoy'),
+      hoy: r.periodo('hoy'),
+      hoyMover: r.moverPeriodo('hoy', F.HOY, -1),
       cfgM: r.configReporte('mensual'),
       cifSem: r.cifras(sem.desde, sem.hasta),
       cifM2: r.cifras(mes.desde, mes.hasta),
@@ -187,11 +192,9 @@ const cifra = (page, l) =>
   ok(n.prev === LUNES_ANT && n.mesPrev === M3, 'Las flechas mueven una semana o un mes');
   ok(n.etiq === 'Semana del 28 dic 2026 al 3 ene 2027' && n.etiq2 === 'Semana del 21 al 27 dic 2026', 'Etiqueta de la semana, también entre dos años');
   ok(n.mes.desde === `${M2}-01` && n.mes.hasta === `${M2}-${ultimoDia(M2)}` && !n.mes.actual, 'Mensual: del día 1 al último del mes');
-  ok(
-    n.cfg.cabecera && n.cfg.indicadores && n.cfg.pendiente && n.cfg.actividad && n.cfg.personas && !n.cfg.clave && !n.cfg.notas && !n.cfg.termometro,
-    'Resumen de hotel de serie: cabecera, indicadores, pendiente, actividad y personas (clave, notas y termómetro, no)',
-  );
-  ok(n.cfgM.comparacion && n.cfgM.cobertura && n.cfgM.indicadores && !n.cfgM.claveSin && !n.cfgM.preocupan && !n.cfgM.interacciones, 'Mensual de serie: comparación, cobertura e indicadores (clave sin contacto, preocupan e interacciones, no)');
+  ok(JSON.stringify(n.cfg) === JSON.stringify({ situacion: true, animo: true, personas: true, pendiente: true, indicadores: true, anio: true }), `A hoy de serie: todo (${JSON.stringify(n.cfg)})`);
+  ok(n.cfgM.comparacion && n.cfgM.cobertura && n.cfgM.indicadores && n.cfgM.animo && !n.cfgM.claveSin && !n.cfgM.interacciones, 'Mensual de serie: comparación, cobertura, indicadores y ánimo (clave sin contacto e interacciones, no)');
+  ok(n.hoy.desde === `${HOY.slice(0, 4)}-01-01` && n.hoy.hasta === HOY && n.hoy.actual && /^A \d{1,2} \S+ \d{4}$/.test(n.hoy.etiqueta) && n.hoyMover === HOY, `A hoy: hoy (y el año, del 1 de enero), sin moverse (${n.hoy.etiqueta})`);
   ok(JSON.stringify(n.cifSem) === JSON.stringify({ visitas: 1, interacciones: 3, personas: 4 }), `Cifras de la semana: 1 visita, 3 interacciones, 4 personas; lo de mañana no cuenta (${JSON.stringify(n.cifSem)})`);
   ok(JSON.stringify(n.cifM2) === JSON.stringify({ visitas: 3, interacciones: 3, personas: 3 }), `Cifras de un mes pasado (${JSON.stringify(n.cifM2)})`);
   ok(n.cifM3.visitas === 0 && n.cifM3.interacciones === 1 && n.cifM3.personas === 1, 'Y las de su mes anterior');
@@ -234,7 +237,11 @@ const cifra = (page, l) =>
   ok(vi.includes('Revisar turnos de recepción'), 'Tareas que vencen la semana próxima');
   ok(vi.includes('Día 30 · Nil Soto'), 'Quién llega al día 30, 60 o 90');
   ok(vi.includes('Carla Vidal ★ · 3 años en Hotel Beta'), 'Aniversarios de la semana próxima');
-  ok(!(await sec(page, 'interacciones')) && !(await sec(page, 'preocupan')), 'La lista de interacciones y «Te preocupan» no salen de serie');
+  ok(!(await sec(page, 'interacciones')), 'La lista de interacciones no sale de serie');
+  const an = await sec(page, 'animo');
+  ok(an.startsWith('Ánimo Solo para ti') && an.includes('A hoy 2 bien · 0 regular · 1 me preocupa · 5 sin marcar'), `Ánimo (Solo para ti): cómo acaba la semana (${an})`);
+  ok(/Empeoran · 1 Lola Gil ★ Jefa de cocina · Hotel Alfa · Regular → Me preocupa · \S+ \d+ \S+ Mejoran · 1 Marta Soler Directora de hotel · Hotel Alfa · Regular → Bien/.test(an), 'Quién empeora y quién mejora en la semana (Nil, marcado por primera vez y bien, no sale)');
+  ok(an.includes('Te preocupan · 1 Lola Gil ★') && (await page.$$eval('#rep-doc [data-sec="animo"] li.mal', (xs) => xs.length)) === 2 && (await page.$$eval('#rep-doc [data-sec="animo"] li.ok', (xs) => xs.length)) === 1, 'Y quién te preocupa; empeora y preocupa, en rojo; mejora, en verde');
   ok(!d1.includes('Cosa de mañana') && limpio(await page.textContent('#rep-doc .rep-pie')).endsWith('· Ana'), 'Lo de mañana no sale; al pie, la fecha y quién lo genera');
   await shot(page, 'rep-semanal');
 
@@ -285,74 +292,80 @@ const cifra = (page, l) =>
   const mesM1 = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][Number(M1.slice(5)) - 1];
   ok(vm.startsWith(`Lo que viene en ${mesM1}`) && vm.includes('Preparar evaluación anual') && vm.includes('Día 60 · Rita Font') && vm.includes('Xavi Ros ★ · 2 años en Hotel Beta'), 'Lo que viene el mes próximo: tareas, días 30/60/90 y aniversarios');
   ok((await sec(page, 'tareas')).includes('Cerrar presupuesto de obra'), 'Tareas cerradas en el mes');
+  const anM = await page.$$eval('#rep-doc [data-sec="animo"] tr', (trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.trim()).join('|')));
+  ok(
+    anM.join(' / ') === 'Hotel|Bien|Regular|Me preocupa|Sin marcar / Oficina Central|0|0|0|1 / Hotel Alfa|0 ▼1|2 ▲2|0|2 / Hotel Beta|0|0|0|3 / Total BCN|0 ▼1|2 ▲2|0|6',
+    `Ánimo del mes: el semáforo por hotel a fin de mes, con ▲▼ frente al mes anterior y total (${anM.join(' / ')})`,
+  );
+  ok((await page.$$eval('#rep-doc [data-sec="animo"] td.mal', (xs) => xs.length)) === 2, 'Menos «bien» que el mes anterior, en rojo');
+  const anMt = await sec(page, 'animo');
+  ok(/Empeoran · 1 Lola Gil ★ .*Bien → Regular .*Mejoran · 0 Nadie\. Te preocupan a \d+ \S+( \d{4})? · 0 Nadie\./.test(anMt), `En un mes pasado: quién empeora y quién te preocupaba al acabar el mes (${anMt})`);
   await shot(page, 'rep-mensual');
 
-  // ── Resumen de hotel ──────────────────────────────────────────────────────
-  await tipo(page, 'hotel');
-  ok((await page.inputValue('#rep-ambito')) === 'hot_1', 'Resumen de hotel sin hotel elegido: el primero que se visita (no el centro)');
-  ok((await doc(page)).includes(`Resumen de Hotel Alfa ${nombreMes(M2)}`), 'Mensual y hotel comparten el mes: al cambiar de uno a otro, se queda');
-  await hasta(page, () => document.querySelector('#rep-doc [data-sec="indicadores"] table'));
-  const ih = await page.$$eval('#rep-doc [data-sec="indicadores"] tr', (trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.trim()).join('|')));
-  ok(ih[0] === 'Indicador|Valor|Objetivo|Mes anterior|Total BCN' && ih.some((r) => /^Absentismo\|4,6 %\|4,5 %\|4,0 %\|4,9 %$/.test(r)), `Indicadores de un hotel: valor, objetivo, mes anterior y total BCN (${ih.join(' / ')})`);
-  ok((await page.$$eval('#rep-doc [data-sec="indicadores"] td.mal', (xs) => xs.length)) === 1, 'El valor que no llega al objetivo, en rojo');
-  await page.selectOption('#rep-ambito', 'hot_9');
-  await hasta(page, () => document.querySelector('#rep-doc h1').textContent.includes('Oficina Central'));
-  const cc9 = await sec(page, 'cabecera');
-  ok(cc9.startsWith('Centro de operaciones') && cc9.includes('Dirige el centro Eva Ruiz') && !cc9.includes('Última visita') && !(await sec(page, 'actividad')).includes('Visitas'), 'Centro de operaciones: sin visitas');
+  // ── A hoy ─────────────────────────────────────────────────────────────────
+  await tipo(page, 'hoy');
+  ok((await page.inputValue('#rep-ambito')) === '' && limpio(await page.textContent('#rep-periodo')) === n.hoy.etiqueta, `A hoy: todos los hoteles y la fecha de hoy (${n.hoy.etiqueta})`);
+  ok((await page.isHidden('[data-rep-mover="-1"]')) && (await page.isHidden('[data-rep-mover="1"]')), 'Sin flechas de periodo: es una foto de hoy');
+  ok((await doc(page)).includes(`Situación a hoy ${n.hoy.etiqueta} · Todos los hoteles`), 'Título y subtítulo');
+  const sit = await page.$$eval('#rep-doc [data-sec="situacion"] tr', (trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.trim()).join('|')));
+  ok(sit[0] === 'Hotel|Última visita|Cobertura|Vencidas' && sit[1] === 'Oficina Central|no se visita|100 %|0', `Con todos: una fila por hotel (${sit.slice(0, 2).join(' / ')})`);
+  ok(/^Hotel Alfa\|(hoy|ayer|hace \d días)\|75 %\|2$/.test(sit[2]) && /^Hotel Beta\|hace \d+ días\|33 %\|0$/.test(sit[3]), `Última visita, cobertura a hoy y tareas vencidas (${sit.slice(2).join(' / ')})`);
+  ok((await page.$$eval('#rep-doc [data-sec="situacion"] td.mal', (xs) => xs.map((x) => x.textContent).join('|'))) === '2|33 %', 'En rojo: vencidas y cobertura por debajo del 50 %');
+  const anH = await page.$$eval('#rep-doc [data-sec="animo"] tr', (trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.trim()).join('|')));
+  ok(anH.includes('Hotel Alfa|2|0|1|1') && anH.includes('Total BCN|2|0|1|5') && (await sec(page, 'animo')).includes('Te preocupan · 1 Lola Gil'), `Ánimo: el semáforo de cada hotel y quién te preocupa (${anH.join(' / ')})`);
+  const peT = await sec(page, 'personas');
+  ok(peT.includes('Personas clave sin contacto · 1 Xavi Ros ★ Jefe de sala · Hotel Beta · sin contacto') && !/A quién te toca ver · \d+ .*Xavi Ros/.test(peT), `Personas clave sin contacto (y no se repiten en «A quién te toca ver») (${peT})`);
+  ok(peT.includes('Aniversarios de los próximos 30 días · 1 Carla Vidal ★ Hotel Beta · 3 años'), 'Aniversarios de los próximos 30 días');
+  ok((await sec(page, 'anio')).startsWith(`El año ${HOY.slice(0, 4)} hasta hoy`) && (await page.$$eval('#rep-doc [data-sec="anio"] .rep-cifra', (xs) => xs.length)) === 3, 'El año hasta hoy: visitas, interacciones y personas');
+  const ib = await page.$$eval('#rep-doc [data-sec="indicadores"] tr', (trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.trim()).join('|')));
+  ok(ib[0] === `Indicador|Total BCN · ${MESES_C[Number(M2.slice(5)) - 1]}|Objetivo|Año ${M2.slice(0, 4)}` && ib[1].startsWith('Absentismo|4,9 %|4,5 %|'), `Indicadores con todos: el total BCN del último mes cargado (${ib.join(' / ')})`);
+  await shot(page, 'rep-hoy');
+
   await page.selectOption('#rep-ambito', 'hot_1');
-  await hasta(page, () => document.querySelector('#rep-doc h1').textContent.includes('Hotel Alfa'));
-  await page.click('[data-rep-mover="1"]');
-  await page.click('[data-rep-mover="1"]');
-  await hasta(page, () => document.querySelector('#rep-doc .rep-sub').textContent.includes('en curso'));
-  ok(await page.isDisabled('[data-rep-mover="1"]'), 'El mes en curso, sin ir al siguiente');
-  ok((await doc(page)).includes('Resumen de Hotel Alfa') && (await doc(page)).includes('· en curso'), 'Título con el hotel y el mes en curso');
-  const cab = await sec(page, 'cabecera');
-  ok(cab.includes('Dirige Marta Soler') && cab.includes('Última visita') && cab.includes('Visitas en el mes') && cab.includes('Personas 4'), `Cabecera: quién lo dirige, última visita y visitas del mes (${cab})`);
-  const pen = await sec(page, 'pendiente');
-  ok(pen.startsWith('Lo pendiente · 3') && pen.includes('Pedir refuerzo para cocina') && pen.includes('Revisar turnos de recepción'), 'Lo pendiente del hotel');
-  ok((await page.$$eval('#rep-doc [data-sec="pendiente"] li.mal .t', (xs) => xs.map((x) => x.textContent))).includes('Pedir refuerzo para cocina'), 'Las vencidas, en rojo');
-  const act = await sec(page, 'actividad');
-  ok(['Visitas', 'Individual', 'Briefing', 'Grupal', 'Personas vistas'].every((l) => act.includes(l)) && / de 4 Personas vistas$/.test(act), `Actividad: visitas, interacciones por tipo y «N de 4» personas vistas (${act})`);
+  await hasta(page, () => document.querySelector('#rep-doc .rep-sub').textContent.includes('Hotel Alfa'));
+  const cab = await sec(page, 'situacion');
+  ok(cab.startsWith('El hotel') && cab.includes('Dirige Marta Soler') && /Última visita \d+ \S+ \((hoy|ayer|hace \d días)\)/.test(cab) && cab.includes('Cobertura a hoy 75 % · 3 de 4 vistas dentro de su umbral'), `Un hotel: quién lo dirige, última visita y cobertura a hoy (${cab})`);
+  ok((await sec(page, 'animo')).includes('Lo último marcado 2 bien · 0 regular · 1 me preocupa · 1 sin marcar'), 'Ánimo del hotel');
   const pe = await sec(page, 'personas');
-  ok(pe.includes('A quién te toca ver') && pe.includes('Jordi Puig Jefe de recepción · hace 170 días'), 'Personas: a quién te toca ver, con su puesto');
-  ok(/Primeros 90 días · 1 Nil Soto F&B manager · día \d+ de 90/.test(pe) && pe.includes('Aniversarios del mes'), `Primeros 90 días y aniversarios del mes (${pe})`);
-  ok(!(await sec(page, 'indicadores')).includes('Absentismo'), 'Indicadores del mes en curso: sin datos, lo dice');
-  // La configuración, en el mes del reporte mensual (sus notas)
-  await page.click('[data-rep-mover="-1"]');
-  await page.click('[data-rep-mover="-1"]');
-  await hasta(page, () => !document.querySelector('#rep-doc .rep-sub').textContent.includes('en curso'));
+  ok(pe.includes('A quién te toca ver · 1 Jordi Puig Jefe de recepción · hace 170 días'), 'Personas: a quién te toca ver, con su puesto');
+  ok(/Primeros 90 días · 1 Nil Soto F&B manager · día \d+ de 90/.test(pe) && pe.includes('Personas clave sin contacto · 0'), `Primeros 90 días (${pe})`);
+  const pen = await sec(page, 'pendiente');
+  ok(pen.startsWith('Lo pendiente · 3 (2 vencidas)') && pen.includes('Pedir refuerzo para cocina') && pen.includes('Revisar turnos de recepción'), `Lo pendiente del hotel (${pen})`);
+  const penO = await page.$$eval('#rep-doc [data-sec="pendiente"] li', (xs) => xs.map((x) => x.className));
+  ok(penO.join(' ') === 'mal mal ', 'Las vencidas, primero y en rojo');
+  const ih = await page.$$eval('#rep-doc [data-sec="indicadores"] tr', (trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.trim()).join('|')));
+  const anio = M3.slice(0, 4) === M2.slice(0, 4) ? '4,3 %' : '4,6 %';
+  ok(ih[0] === `Indicador|Último · ${MESES_C[Number(M2.slice(5)) - 1]}|Objetivo|Total BCN|Año ${M2.slice(0, 4)}` && ih[1] === `Absentismo|4,6 %|4,5 %|4,9 %|${anio}`, `Indicadores de un hotel: último dato, objetivo, total BCN y el año (${ih.join(' / ')})`);
+  ok((await page.$$eval('#rep-doc [data-sec="indicadores"] td.mal', (xs) => xs.length)) === 1 && (await sec(page, 'indicadores')).includes('(cierre de mes)'), 'El dato que no llega al objetivo, en rojo; y si es cierre o provisional');
+  await page.selectOption('#rep-ambito', 'hot_9');
+  await hasta(page, () => document.querySelector('#rep-doc .rep-sub').textContent.includes('Oficina Central'));
+  const cc9 = await sec(page, 'situacion');
+  ok(cc9.startsWith('Centro de operaciones') && cc9.includes('Dirige el centro Eva Ruiz') && !cc9.includes('Última visita'), 'Centro de operaciones: sin visitas');
+  await page.selectOption('#rep-ambito', 'hot_1');
+  await hasta(page, () => document.querySelector('#rep-doc .rep-sub').textContent.includes('Hotel Alfa'));
 
   // ── Configurar ────────────────────────────────────────────────────────────
   await page.click('[data-rep-config]');
   await page.waitForSelector('#rep-config:not([hidden])');
   const checks = await page.$$eval('#rep-config [data-rep-sec]', (xs) => xs.map((x) => `${x.dataset.repSec}=${x.checked ? 1 : 0}`).join(' '));
-  ok(checks === 'cabecera=1 indicadores=1 pendiente=1 actividad=1 personas=1 clave=0 notas=0 termometro=0', `Configurar: las secciones del resumen con sus casillas (${checks})`);
-  ok(limpio(await page.textContent('#rep-config')).includes('Termómetro y «Te preocupan» Solo para ti') && (await page.isDisabled('[data-rep-serie]')), 'El termómetro va marcado «Solo para ti»; «Volver a lo de serie», apagado');
+  ok(checks === 'situacion=1 animo=1 personas=1 pendiente=1 indicadores=1 anio=1', `Configurar: las secciones de «A hoy» con sus casillas (${checks})`);
+  ok(limpio(await page.textContent('#rep-config')).includes('Ánimo: el semáforo y quién te preocupa Solo para ti') && (await page.isDisabled('[data-rep-serie]')), 'El ánimo va marcado «Solo para ti»; «Volver a lo de serie», apagado');
+  ok(!(await page.$('#rep-objetivo')), 'El objetivo de género solo sale en el reporte de género');
   await shot(page, 'rep-config');
-  await page.click('#rep-config [data-rep-sec="clave"]');
-  await page.waitForSelector('#rep-doc [data-sec="clave"]');
-  const cl = await sec(page, 'clave');
-  ok(cl.startsWith('Personas clave · 1') && cl.includes('Lola Gil ★') && cl.includes('Jefa de cocina') && cl.includes('último contacto'), `Personas clave con su último contacto (${cl})`);
-  ok((await q(page, async () => (await import('./js/core/store.js')).get('rep_hotel')?.data)).s_clave === true, 'Se guarda en su registro (rep_hotel)');
-  ok((await q(page, () => document.activeElement?.dataset?.repSec)) === 'clave', 'La casilla no pierde el foco al repintar');
-  await page.click('#rep-config [data-rep-sec="notas"]');
-  await page.waitForSelector('#rep-doc [data-sec="notas"]');
-  ok((await sec(page, 'notas')).includes('Turnos de verano muy justos en cocina.'), 'Notas del mes');
-  await page.click('#rep-config [data-rep-sec="termometro"]');
-  await page.waitForSelector('#rep-doc [data-sec="termometro"]');
-  const te = await sec(page, 'termometro');
-  ok(te.startsWith('Termómetro Solo para ti') && te.includes('1 te preocupa') && te.includes('Te preocupan · 1') && te.includes('Lola Gil'), 'Termómetro y «Te preocupan», marcado «Solo para ti»');
-  await page.click('#rep-config [data-rep-sec="indicadores"]');
-  await hasta(page, () => !document.querySelector('#rep-doc [data-sec="indicadores"]'));
-  ok(true, 'Quitar una sección de serie la quita del reporte');
-  ok(!(await page.isDisabled('[data-rep-serie]')), '«Volver a lo de serie», ya disponible');
   const txt = await q(page, async () => {
     const r = await import('./js/core/reportes.js');
-    return r.textoReporte(r.reporte('hotel', { hotelId: 'hot_1' }), { autor: 'Ana' });
+    return r.textoReporte(r.reporte('hoy', { hotelId: 'hot_1' }), { autor: 'Ana' });
   });
-  ok(txt.includes('TERMÓMETRO (solo para ti)') && txt.includes('· Lola Gil ★ — Jefa de cocina'), 'En el texto, el termómetro también va marcado');
+  ok(txt.includes('ÁNIMO (solo para ti)') && /· Lola Gil ★ — Jefa de cocina · marcado (hoy|ayer|hace \d días)/.test(txt), 'En el texto, el ánimo también va marcado');
+  await page.click('#rep-config [data-rep-sec="animo"]');
+  await hasta(page, () => !document.querySelector('#rep-doc [data-sec="animo"]'));
+  ok((await q(page, async () => (await import('./js/core/store.js')).get('rep_hoy')?.data)).s_animo === false, 'Quitar una sección la quita del reporte y se guarda en su registro (rep_hoy)');
+  ok((await q(page, () => document.activeElement?.dataset?.repSec)) === 'animo', 'La casilla no pierde el foco al repintar');
+  await page.click('#rep-config [data-rep-sec="indicadores"]');
+  await hasta(page, () => !document.querySelector('#rep-doc [data-sec="indicadores"]'));
+  ok(!(await page.isDisabled('[data-rep-serie]')), '«Volver a lo de serie», ya disponible');
   // La configuración de un reporte no toca la de otro
-  ok(JSON.stringify(await q(page, async () => (await import('./js/core/reportes.js')).configReporte('semanal'))) === JSON.stringify({ cifras: true, visitas: true, hoteles: true, tareas: true, viene: true, interacciones: false, preocupan: false }), 'Cada reporte tiene su configuración');
+  ok(JSON.stringify(await q(page, async () => (await import('./js/core/reportes.js')).configReporte('semanal'))) === JSON.stringify({ cifras: true, visitas: true, hoteles: true, tareas: true, animo: true, viene: true, interacciones: false }), 'Cada reporte tiene su configuración');
 
   // ── Sincronizar la configuración ──────────────────────────────────────────
   const archivo = await q(page, async () => {
@@ -373,11 +386,11 @@ const cifra = (page, l) =>
       return { nuevos: plan.nuevos, combinados: plan.combinados, aqui: plan.aqui, conflictos: plan.conflictos.length };
     }, texto);
   await imp(pb, archivo);
-  const cfgB = await q(pb, async () => (await import('./js/core/reportes.js')).configReporte('hotel'));
-  ok(cfgB.clave && cfgB.notas && cfgB.termometro && !cfgB.indicadores && cfgB.cabecera, 'La configuración viaja al sincronizar');
+  const cfgB = await q(pb, async () => (await import('./js/core/reportes.js')).configReporte('hoy'));
+  ok(!cfgB.animo && !cfgB.indicadores && cfgB.situacion && cfgB.personas, 'La configuración viaja al sincronizar');
   // Cada dispositivo cambia una casilla distinta: se juntan sin conflicto
-  await q(page, async () => (await import('./js/core/reportes.js')).ponerSeccion('hotel', 'notas', false));
-  await q(pb, async () => (await import('./js/core/reportes.js')).ponerSeccion('hotel', 'personas', false));
+  await q(page, async () => (await import('./js/core/reportes.js')).ponerSeccion('hoy', 'pendiente', false));
+  await q(pb, async () => (await import('./js/core/reportes.js')).ponerSeccion('hoy', 'anio', false));
   const archivo2 = await q(page, async () => {
     const s = await import('./js/core/sync.js');
     const f = await s.crearExportacion();
@@ -385,11 +398,11 @@ const cifra = (page, l) =>
     return s.textoArchivo(f);
   });
   const r2 = await imp(pb, archivo2);
-  const cfgB2 = await q(pb, async () => (await import('./js/core/reportes.js')).configReporte('hotel'));
-  ok(r2.conflictos === 0 && !cfgB2.notas && !cfgB2.personas && cfgB2.clave, `Dos casillas cambiadas en dos dispositivos: se juntan, sin conflicto (${JSON.stringify(r2)})`);
+  const cfgB2 = await q(pb, async () => (await import('./js/core/reportes.js')).configReporte('hoy'));
+  ok(r2.conflictos === 0 && !cfgB2.pendiente && !cfgB2.anio && !cfgB2.animo && cfgB2.personas, `Dos casillas cambiadas en dos dispositivos: se juntan, sin conflicto (${JSON.stringify(r2)})`);
   // La misma casilla en los dos: conflicto con nombres que se entienden
-  await q(page, async () => (await import('./js/core/reportes.js')).ponerSeccion('hotel', 'cabecera', false));
-  await q(pb, async () => (await import('./js/core/reportes.js')).ponerSeccion('hotel', 'cabecera', true));
+  await q(page, async () => (await import('./js/core/reportes.js')).ponerSeccion('hoy', 'situacion', false));
+  await q(pb, async () => (await import('./js/core/reportes.js')).ponerSeccion('hoy', 'situacion', true));
   const archivo3 = await q(page, async () => {
     const s = await import('./js/core/sync.js');
     const f = await s.crearExportacion();
@@ -404,7 +417,7 @@ const cifra = (page, l) =>
   await pb.evaluate(async (texto) => (await import('./js/views/sincronizar.js')).prepararImportacion(texto, 'movil.json'), archivo3);
   await pb.waitForSelector('#dlg-importar[open]');
   const conf = limpio(await pb.textContent('#dlg-importar'));
-  ok(conf.includes('Reporte hotel') && conf.includes('Cabecera: quién lo dirige, última visita y visitas del mes') && conf.includes('Sí') && conf.includes('No'), 'El conflicto dice qué reporte y qué sección, con Sí y No');
+  ok(conf.includes('Reporte a hoy') && conf.includes('El hotel: quién lo dirige, última visita y cobertura a hoy') && conf.includes('Sí') && conf.includes('No'), `El conflicto dice qué reporte y qué sección, con Sí y No`);
   await pb.close();
   await ctxB.close();
   // Un archivo de una versión más nueva (con tipos que esta no conoce)
@@ -426,11 +439,54 @@ const cifra = (page, l) =>
 
   // Volver a lo de serie
   await page.click('[data-rep-serie]');
-  await hasta(page, () => !document.querySelector('#rep-doc [data-sec="termometro"]') && document.querySelector('#rep-doc [data-sec="indicadores"]'));
-  ok(JSON.stringify(await q(page, async () => (await import('./js/core/store.js')).get('rep_hotel')?.data)) === '{"reporte":"hotel"}', '«Volver a lo de serie»: quita lo cambiado y el reporte vuelve a ser el de serie');
+  await hasta(page, () => document.querySelector('#rep-doc [data-sec="animo"]') && document.querySelector('#rep-doc [data-sec="indicadores"]'));
+  ok(JSON.stringify(await q(page, async () => (await import('./js/core/store.js')).get('rep_hoy')?.data)) === '{"reporte":"hoy"}', '«Volver a lo de serie»: quita lo cambiado y el reporte vuelve a ser el de serie');
   ok((await page.isDisabled('[data-rep-serie]')) && (await page.isChecked('#rep-config [data-rep-sec="indicadores"]')), 'Y las casillas, como de serie');
   await page.click('[data-rep-hecho]');
   ok(await page.isHidden('#rep-config'), '«Hecho» cierra la configuración');
+
+  // ── Género ────────────────────────────────────────────────────────────────
+  await page.selectOption('#rep-ambito', '');
+  await tipo(page, 'genero');
+  ok((await page.isHidden('[data-rep-mover="-1"]')) && limpio(await page.textContent('#rep-periodo')) === n.hoy.etiqueta, 'Género: una foto de hoy, sin flechas');
+  const tabla = (id, i = 0) => page.$$eval(`#rep-doc [data-sec="${id}"] table`, (ts, i) => [...ts[i].querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => c.textContent.trim()).join('|')), i);
+  const gh = await tabla('hoteles');
+  ok(
+    gh.join(' / ') === 'Hotel|Mujeres|Hombres|Sin indicar|% mujeres / Oficina Central|0|0|1|— / Hotel Alfa|2|2|0|— / Hotel Beta|1|1|1|— / Total BCN|3|3|2|50 %',
+    `Por hotel: mujeres, hombres, sin indicar y % de mujeres (sin % con menos de 5) (${gh.join(' / ')})`,
+  );
+  ok((await sec(page, 'hoteles')).includes('2 personas sin género indicado'), 'Avisa de cuántas personas no tienen el género puesto');
+  const gn = await tabla('niveles');
+  ok(gn.join(' / ') === 'Nivel|Mujeres|Hombres|% mujeres / Dirección de hotel|1|0|— / Jefaturas|2|3|40 %', `Por nivel: dirección y jefaturas (${gn.join(' / ')})`);
+  const gd = await tabla('niveles', 1);
+  ok(gd[1] === 'Alimentos y bebidas|0|2|—' && gd.includes('Mantenimiento|1|0|—') && gd.includes('Sin departamento|1|0|—') && gd.length === 7, `Por departamento (se juntan aunque estén escritos distinto) (${gd.join(' / ')})`);
+  ok((await page.$$eval('#rep-doc [data-sec="niveles"] td.mal', (xs) => xs.length)) === 0 && (await sec(page, 'niveles')).includes('Objetivo: 40 % de mujeres'), 'Objetivo de serie: 40 % (el 40 % llega)');
+  const ga = await tabla('atencion');
+  ok(ga[0] === 'Género|Personas|Interacciones por persona (90 días)|Vistas a tiempo' && /^Mujer\|3\|[\d,]+\|3 de 3$/.test(ga[1]) && /^Hombre\|3\|[\d,]+\|1 de 3$/.test(ga[2]) && /^Sin indicar\|2\|[\d,]+\|1 de 2$/.test(ga[3]), `Tu atención por género: contacto y umbral (${ga.join(' / ')})`);
+  const gs = await tabla('atencion', 1);
+  ok(gs.join(' / ') === 'Género|Clave|Bien|Regular|Me preocupa / Mujer|2|1|0|1 / Hombre|1|1|0|0 / Sin indicar|0|0|0|0', `Y personas clave y semáforo por género (${gs.join(' / ')})`);
+  ok((await sec(page, 'atencion')).startsWith('Tu atención por género Solo para ti'), 'Tu atención, «Solo para ti»');
+  const gTodo = await doc(page);
+  ok(!['Marta', 'Lola', 'Nil', 'Jordi', 'Carla', 'Xavi', 'Rita', 'Eva'].some((x) => gTodo.includes(x)), 'Sin ningún nombre: solo cifras');
+  await shot(page, 'rep-genero');
+  // El objetivo, en «Configurar»
+  await page.click('[data-rep-config]');
+  await page.waitForSelector('#rep-config:not([hidden]) #rep-objetivo');
+  ok((await page.inputValue('#rep-objetivo')) === '40' && (await page.isDisabled('[data-rep-serie]')), 'Configurar: el objetivo, 40 % de serie');
+  await page.fill('#rep-objetivo', '50');
+  await page.press('#rep-objetivo', 'Tab');
+  await hasta(page, () => document.querySelector('#rep-doc [data-sec="niveles"] td.mal'));
+  ok((await page.$$eval('#rep-doc [data-sec="niveles"] td.mal', (xs) => xs.map((x) => x.textContent).join('|'))) === '40 %' && (await sec(page, 'niveles')).includes('Objetivo: 50 %'), 'Por debajo del objetivo, en rojo');
+  ok((await q(page, async () => (await import('./js/core/store.js')).get('rep_genero')?.data.objetivo)) === 50 && !(await page.isDisabled('[data-rep-serie]')), 'El objetivo se guarda (y viaja al sincronizar)');
+  await page.selectOption('#rep-ambito', 'hot_1');
+  await hasta(page, () => document.querySelector('#rep-doc .rep-sub').textContent.includes('Hotel Alfa'));
+  const gh1 = await tabla('hoteles');
+  ok(gh1.join(' / ') === 'Hotel|Mujeres|Hombres|% mujeres / Hotel Alfa|2|2|—', `Con un hotel, solo el suyo (y sin «Sin indicar» si no hay) (${gh1.join(' / ')})`);
+  await page.selectOption('#rep-ambito', '');
+  await page.click('[data-rep-serie]');
+  await hasta(page, () => !document.querySelector('#rep-doc [data-sec="niveles"] td.mal'));
+  ok((await page.inputValue('#rep-objetivo')) === '40', '«Volver a lo de serie» deja el objetivo en 40 %');
+  await page.click('[data-rep-hecho]');
 
   // ── Copiar e imprimir ─────────────────────────────────────────────────────
   await tipo(page, 'semanal');
@@ -481,10 +537,17 @@ const cifra = (page, l) =>
   await page.waitForSelector('#dlg-reportes[open] #rep-doc h1');
   ok((await q(page, () => document.querySelector('#dlg-reportes input[name=rep-tipo]:checked').value)) === 'mensual', 'Recuerda el último reporte que viste');
   ok((await page.inputValue('#rep-ambito')) === 'hot_2' && (await doc(page)).includes('Hotel Beta'), 'Con un hotel elegido, el reporte es de ese hotel');
-  await tipo(page, 'hotel');
-  ok((await page.inputValue('#rep-ambito')) === 'hot_2' && (await doc(page)).includes('Resumen de Hotel Beta'), 'Y el resumen de hotel, también');
+  await tipo(page, 'hoy');
+  ok((await page.inputValue('#rep-ambito')) === 'hot_2' && (await doc(page)).includes('Situación a hoy') && (await doc(page)).includes('Hotel Beta'), 'Y «A hoy», también');
   await page.click('#dlg-reportes .dlg-head [data-close]');
+  await page.waitForSelector('#dlg-reportes', { state: 'detached' });
   await elegirHotel(page, null);
+  // Quien tenía guardado el resumen de hotel (antes de la 0.14) abre «A hoy»
+  await q(page, () => localStorage.setItem('bcn-rep-tipo', 'hotel'));
+  await page.click('.top .rep-btn');
+  await page.waitForSelector('#dlg-reportes[open] #rep-doc h1');
+  ok((await q(page, () => document.querySelector('#dlg-reportes input[name=rep-tipo]:checked').value)) === 'hoy', 'El antiguo resumen de hotel abre «A hoy»');
+  await page.click('#dlg-reportes .dlg-head [data-close]');
   await ctx.close();
 
   // ── Móvil ─────────────────────────────────────────────────────────────────
@@ -523,12 +586,19 @@ const cifra = (page, l) =>
   ok(sh.title.startsWith('Actividad semanal · Semana del') && sh.text.startsWith('ACTIVIDAD SEMANAL'), 'Compartir manda el reporte en texto (a WhatsApp, correo…)');
   const sinDesborde = await q(mp, () => document.querySelector('#dlg-reportes .dlg-body').scrollWidth <= document.querySelector('#dlg-reportes .dlg-body').clientWidth + 1);
   ok(sinDesborde, 'Nada se sale de lado en el móvil');
-  await tipo(mp, 'hotel');
-  await mp.click('[data-rep-mover="-1"]');
-  await mp.click('[data-rep-mover="-1"]');
-  await hasta(mp, () => document.querySelector('#rep-doc [data-sec="indicadores"] table'));
-  const tablaM = await q(mp, () => [...document.querySelectorAll('#rep-doc .rep-tabla-w')].map((x) => x.scrollWidth - x.clientWidth));
-  ok(tablaM.length && tablaM.every((d) => d <= 1), `La tabla de indicadores (cinco columnas) cabe sin desplazarse de lado (${tablaM})`);
+  const pest = await q(mp, () => [...document.querySelectorAll('#dlg-reportes .rep-tipos label')].map((l) => Math.round(l.getBoundingClientRect().top)));
+  ok(pest.length === 4 && new Set(pest).size === 1, `Las cuatro pestañas caben en una fila (${pest})`);
+  for (const t of ['hoy', 'genero']) {
+    await tipo(mp, t);
+    if (t === 'hoy') {
+      await mp.selectOption('#rep-ambito', 'hot_1');
+      await hasta(mp, () => document.querySelector('#rep-doc [data-sec="indicadores"] table'));
+    }
+    const tablaM = await q(mp, () => [...document.querySelectorAll('#rep-doc .rep-tabla-w')].map((x) => x.scrollWidth - x.clientWidth));
+    ok(tablaM.length && tablaM.every((d) => d <= 1), `${t === 'hoy' ? 'A hoy (indicadores, cinco columnas)' : 'Género'}: las tablas caben sin desplazarse de lado (${tablaM})`);
+    if (t === 'hoy') await shot(mp, 'rep-hoy-movil');
+  }
+  await mp.selectOption('#rep-ambito', '');
   await tipo(mp, 'semanal');
   await mp.click('#dlg-reportes .dlg-head [data-close]');
 

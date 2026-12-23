@@ -99,6 +99,7 @@ Cuatro cosas pequeñas, sin formularios nuevos:
 | **Primeros 90 días** | Los días 30, 60 y 90 desde el «Desde» de su puesto más reciente (un cambio de puesto o de hotel cuenta). Si no has hablado con ella en los 15 días antes de ese día, sale en «A quién te toca ver» como **Día 30** (60, 90) hasta que registres una interacción. Pasado el día 120 deja de salir | «A quién te toca ver» y «Sin contacto reciente»; en la ficha, «día 32 de 90» |
 | **Aniversarios** | Años en el hotel (un cambio de puesto dentro del mismo hotel no los reinicia), desde el primer año. Semana de lunes a domingo | **Aniversarios esta semana** en Personas; en la ficha, «Cumple 5 años en Hotel Alfa el jueves» |
 | **Persona clave** | Casilla en la ficha (lápiz) o columna **Clave** del Excel de Personas. Mismo umbral de 90 días | ★ junto al nombre y, en «A quién te toca ver», justo después de la dirección |
+| **Género** | Mujer · Hombre · Otro · Sin indicar (de serie), en la ficha (lápiz), al dar de alta o en la columna **Género** del Excel de Personas. Nunca se deduce del nombre | Solo en el reporte de género, en cifras |
 
 **Fechas «Desde» de carga:** una carga desde Excel sin «Desde» pone la fecha del día. Si una misma fecha la
 comparten **5 o más personas**, se toma como fecha de carga y no cuenta para los 90 días ni para los aniversarios
@@ -195,22 +196,32 @@ cambiarlos (se guardan solos; **Hecho** vuelve). De arriba abajo:
 ## Reportes
 
 El icono del **documento con barras**, arriba junto a la ruedecita (en el móvil ocupa el sitio de tu inicial, que
-pasa a **Ajustes → General**), abre tres reportes. Todos con vista previa, el periodo con flechas ‹ ›,
-**Imprimir o PDF**, **Copiar texto** (para pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
+pasa a **Ajustes → General**), abre cuatro reportes, en pestañas: **A hoy · Semanal · Mensual · Género**. Todos con
+vista previa, el ámbito (todos los hoteles o uno; de serie, el elegido), **Imprimir o PDF**, **Copiar texto** (para
+pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
 
-| Reporte | Periodo y ámbito | Qué sale de serie | Se puede añadir |
+| Reporte | Periodo | Qué sale de serie | Se puede añadir |
 |---|---|---|---|
-| **Hotel** | Un mes; el hotel elegido (sin ninguno, el primero que se visita) | Cabecera (quién lo dirige, última visita, visitas del mes) · indicadores visibles del mes (valor, objetivo, mes anterior y total BCN) · lo pendiente (las vencidas, en rojo) · actividad del mes (visitas, interacciones por tipo, «12 de 18» personas vistas) · personas (a quién te toca ver, primeros 90 días, aniversarios del mes) | Personas clave con su último contacto · notas del mes · termómetro y «Te preocupan» (marcado **Solo para ti**) |
-| **Semanal** | De lunes a domingo (de serie, la de hoy); todos los hoteles o el elegido | Cifras (visitas, interacciones y personas distintas) · visitas (qué hotel y qué día) · por hotel (interacciones y a quién viste) · tareas cerradas y vencidas · lo que viene la semana próxima (tareas, días 30/60/90 y aniversarios) | Lista de interacciones con su asunto · «Te preocupan» |
-| **Mensual** | Un mes; todos los hoteles o el elegido | Lo del semanal (con «lo que viene» del mes próximo) · comparación con el mes anterior (▲▼) · cobertura por hotel (% de personas vistas dentro de su umbral y máximo de días seguidos sin visita) · indicadores del mes (total BCN frente al objetivo) | Personas clave sin contacto · «Te preocupan» |
+| **A hoy** | Hoy, sin flechas (y el año, del 1 de enero a hoy) | El hotel (quién lo dirige, última visita, cobertura a hoy; con todos, una fila por hotel con las vencidas) · ánimo · personas (clave sin contacto, a quién te toca ver, primeros 90 días, aniversarios de los próximos 30 días; las listas largas, cortadas con «y N más») · lo pendiente (las vencidas primero, en rojo) · indicadores (último dato cargado frente al objetivo y al total BCN, y el año) · el año hasta hoy (visitas, interacciones y personas) | — |
+| **Semanal** | De lunes a domingo, con flechas ‹ › (de serie, la de hoy) | Cifras (visitas, interacciones y personas distintas) · visitas (qué hotel y qué día) · por hotel (interacciones y a quién viste) · tareas cerradas y vencidas · ánimo · lo que viene la semana próxima (tareas, días 30/60/90 y aniversarios) | Lista de interacciones con su asunto |
+| **Mensual** | Un mes, con flechas ‹ › | Lo del semanal (con «lo que viene» del mes próximo) · comparación con el mes anterior (▲▼) · cobertura por hotel (% de personas vistas dentro de su umbral y máximo de días seguidos sin visita) · indicadores del mes (total BCN frente al objetivo) | Personas clave sin contacto · lista de interacciones |
+| **Género** | Hoy, sin flechas | Por hotel (mujeres, hombres, otro y sin indicar si los hay, % de mujeres; total BCN contando a cada persona una vez) · por nivel (dirección de hotel y jefaturas) y por departamento, frente al **objetivo** (de serie 40 %; en rojo, por debajo) · tu atención por género (interacciones por persona en 90 días, vistas a tiempo, personas clave y semáforo) | — |
 
-- **Configurar** enseña las secciones de cada reporte con su casilla. Se guarda solo y **viaja al sincronizar**
-  (cada casilla por separado: dos dispositivos que cambian casillas distintas se juntan sin conflicto).
-  **Volver a lo de serie** lo deja como venía.
+- **Ánimo** (el semáforo de «¿Cómo lo ves?»), en A hoy, semanal y mensual, marcado **Solo para ti**: en A hoy, el
+  reparto bien · regular · me preocupa (con todos, por hotel) y quién te preocupa; en el semanal, cómo acaba la
+  semana y quién **empeora** (en rojo, también quien pasa a «Me preocupa» por primera vez) o **mejora** (en verde);
+  en el mensual, el semáforo por hotel a fin de mes con ▲▼ frente al mes anterior (menos «bien» o más «me preocupa»,
+  en rojo) y quién empeora o mejora. En un periodo pasado, quién te preocupaba al acabar. Se apaga en «Configurar».
+- **Género:** solo cifras, ningún nombre. Con menos de 5 personas con género indicado, el % no se da (sale «—»;
+  en «Vistas a tiempo», «2 de 3»). El % es sobre quien tiene el género indicado; cuántas no lo tienen sale aparte.
+  El género se pone en la ficha (lápiz) o en la columna **Género** del Excel de Personas, y nunca se deduce del nombre.
+  «Tu atención por género» también va marcado **Solo para ti**.
+- **Configurar** enseña las secciones de cada reporte con su casilla (y, en el de género, el objetivo). Se guarda solo
+  y **viaja al sincronizar** (cada casilla por separado: dos dispositivos que cambian casillas distintas se juntan sin
+  conflicto). **Volver a lo de serie** lo deja como venía.
 - Solo cuenta lo que ya ha pasado: una interacción con fecha de mañana no es visita ni contacto. El periodo en curso
   sale como «en curso, hasta hoy» y no se puede ir más allá. Las vencidas son las de a día de hoy.
-- Mensual y Hotel comparten el mes: al pasar de uno a otro, te quedas en el mismo. Recuerda el último reporte que
-  viste.
+- Recuerda el último reporte que viste (quien venía del antiguo resumen de hotel abre «A hoy»).
 - **Imprimir o PDF** imprime solo la hoja del reporte, en blanco; en el diálogo de imprimir, «Guardar como PDF».
   El PDF propone un nombre con el reporte y el periodo.
 
@@ -329,10 +340,10 @@ Reglas por tipo:
 |---|---|---|
 | Marcas | nombre | Solo crea las que faltan (también se crean al escribirlas en Hoteles). Los logos, en la app |
 | Hoteles | código (número) | Alta o actualización, con su tipo (Hotel o Centro de operaciones). BCN no es un hotel. La foto, en la app |
-| Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie. **Clave**: Sí o No (vacía, no cambia) |
+| Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie. **Clave**: Sí o No; **Género**: Mujer, Hombre u Otro (también femenino o masculino; otra cosa avisa y no se pone); **Para recordar**: el texto de la ficha. Vacías, no cambian |
 | Catálogo | código | Visible, acumulado, mejor si, objetivo y definición. Un código nuevo da de alta **un indicador propio**. No se borran: Visible = No. Un guion (-) quita el objetivo o vuelve a la definición de serie |
 | Datos de indicadores | código de hotel (o BCN) + mes | Una columna por indicador. Provisional (con fecha de corte) o cierre. Un cierre sustituye al provisional; un provisional no toca un mes cerrado ni un corte más antiguo. Corregir un cierre es volver a cargarlo: el valor anterior queda en el historial. La desviación no se carga: se calcula |
-| Interacciones y Tareas | fecha, hora, hotel, tipo y asunto | Solo altas (lo que ya está se cambia en la app). Tipo: Individual, Briefing, Grupal o Visita (también los antiguos: One-to-one, Llamada y Videollamada entran como Individual; Reunión y Otro, como Grupal). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
+| Interacciones y Tareas | fecha, hora, hotel, tipo y asunto | Solo altas (lo que ya está se cambia en la app). Tipo: Individual, Briefing, Grupal o Visita (también los antiguos: One-to-one, Llamada y Videollamada entran como Individual; Reunión y Otro, como Grupal). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. **¿Cómo lo ves?**: Bien, Regular o Me preocupa, para todas sus personas (otra cosa avisa y se carga sin él). **Una visita es solo una visita**: si trae personas o «¿Cómo lo ves?», se carga sin ellos y lo dice; una segunda visita al mismo hotel el mismo día se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
 
 Los datos de indicadores no se editan a mano en la app: se corrigen volviendo a cargarlos. Al sincronizar, dos
 versiones del mismo dato nunca son un conflicto: gana el cierre y, si no, el corte más reciente; la otra va al historial.
@@ -447,7 +458,7 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 |---|---|
 | `marca` | nombre y logo (imagen reducida). Su ID sale del nombre (`mar_<nombre>`): dos dispositivos no la duplican |
 | `hotel` | código de hotel (número), nombre, marca (por su nombre), tipo (hotel o centro de operaciones), foco, contexto, ubicación (lat, lon), foto (imagen reducida) y encuadre. Su ID sale del número sin ceros a la izquierda (`hot_<número>`) |
-| `persona` | nombre, contacto, contexto, clave (persona clave) |
+| `persona` | nombre, contacto, contexto («Para recordar»), clave (persona clave) y género (`mujer`, `hombre`, `otro` o vacío: sin indicar) |
 | `asignacion` | persona ↔ hotel con puesto, departamento y fechas: histórico de cambios de hotel. Una persona puede tener varias abiertas a la vez, una por hotel (cluster) |
 | `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra y termómetro («¿Cómo lo ves?»: bien, regular o preocupa; vale para todas sus personas) |
 | `nota` | **Lo importante**: interacción, texto, autor, fecha. Sin estado |
@@ -455,7 +466,7 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 | `indicador` | hotel (o `bcn`, el total de Barcelona) · indicador · mes (`AAAA-MM`), valor, fecha de corte, provisional o cierre, e historial de valores anteriores |
 | `catalogo` | tus cambios a un indicador: visible, cómo se acumula, mejor si sube o baja, objetivo y definición. Los indicadores propios (dados de alta desde Excel) llevan además nombre y unidad |
 | `importacion` | archivo, fecha, tipo (Excel o JSON) y resultado |
-| `reporte` | qué secciones salen en cada reporte (`rep_hotel`, `rep_semanal`, `rep_mensual`): una casilla por sección (`s_<sección>`); lo que no está, como viene de serie |
+| `reporte` | qué secciones salen en cada reporte (`rep_hoy`, `rep_semanal`, `rep_mensual`, `rep_genero`): una casilla por sección (`s_<sección>`) y, en el de género, el objetivo (`objetivo`, %); lo que no está, como viene de serie |
 
 **Indicadores (mensuales):** rotación voluntaria e involuntaria, absentismo, bajas de larga duración,
 vacantes abiertas, tiempo medio de selección, cobertura interna, eNPS, coste social, presupuesto de coste social
@@ -521,7 +532,8 @@ gráfico con ratón y teclado, y el móvil.
 La de carga descarga las 7 plantillas y sube archivos hechos con openpyxl (como los de Excel), con LibreOffice y en CSV
 (`tests/fixtures/generar-carga.py` los vuelve a generar): filas buenas y malas de cada tipo con su motivo, nada
 guardado antes de aplicar, resubir sin duplicar, cambio de hotel y salida, cierre sobre provisional con historial,
-corrección, indicador propio, sincronización sin conflictos y el móvil.
+corrección, indicador propio, sincronización sin conflictos, las columnas Género, «Para recordar» y «¿Cómo lo ves?»
+(con lo que no vale), la visita sin personas y una por hotel y día, y el móvil.
 La de borrar recorre cada borrado con lo que arrastra y su «Deshacer», el hotel con y sin su gente, dos personas
 borradas que compartían una interacción, el borrado que viaja y choca con un cambio en el otro dispositivo,
 y «Empezar de cero».
@@ -554,12 +566,15 @@ ya está vista, el cambio de puesto y las fechas de carga), los aniversarios (co
 hotel), el orden con la persona clave y su casilla, Ajustes → Datos, la columna «Clave» del Excel, el buscador de
 Interacciones (tildes, varias palabras, en todos los hoteles y el trozo resaltado), el `.ics` y el enlace de Outlook
 web, y los atajos del icono.
-La de reportes siembra datos relativos a hoy (vale cualquier día) y comprueba los tres reportes: periodos (también la
+La de reportes siembra datos relativos a hoy (vale cualquier día) y comprueba los cuatro reportes: periodos (también la
 semana entre dos años), cifras, lo de mañana que no cuenta, la comparación ▲▼, la cobertura y los días sin visita,
-los indicadores, «lo que viene», el ámbito, las flechas, que la vista previa se pone al día, «Configurar» (cada
-casilla, «Solo para ti», volver a lo de serie), la sincronización de la configuración (sin conflicto y con conflicto
-legible), el archivo de una versión más nueva, copiar, imprimir (solo la hoja, en blanco), el móvil con «Compartir»
-y tu inicial en Ajustes, y el atajo del icono.
+los indicadores (del mes y el último dato con el año), «lo que viene», A hoy con todos y con un hotel (y el centro),
+el ánimo (quién empeora o mejora en la semana, el semáforo por hotel con ▲▼ en el mes, quién te preocupaba al acabar
+un mes pasado), el de género (por hotel, nivel y departamento, sin % con menos de 5, sin nombres, el objetivo en rojo
+y tu atención), el ámbito, las flechas, que la vista previa se pone al día, «Configurar» (cada casilla, «Solo para
+ti», el objetivo, volver a lo de serie), la sincronización de la configuración (sin conflicto y con conflicto
+legible), el archivo de una versión más nueva, copiar, imprimir (solo la hoja, en blanco), el móvil (las cuatro
+pestañas en una fila, tablas sin desbordar, «Compartir» y tu inicial en Ajustes) y el atajo del icono.
 
 ## Plan
 
@@ -580,6 +595,7 @@ y tu inicial en Ajustes, y el atajo del icono.
 | **3.6 · Centro de operaciones** ✅ | Tipo de hotel que no se visita ni tiene ubicación y va siempre primero; tarjeta de dirección sin botón propio |
 | **3.7 · Seguimiento de personas** ✅ | Termómetro «¿Cómo lo ves?», primeros 90 días, aniversarios, persona clave, buscador en Interacciones, «Añadir a Outlook» y atajos del icono |
 | **3.8 · Reportes** ✅ | Resumen de hotel, semanal y mensual, configurables (y sincronizados), para imprimir o PDF, copiar o compartir |
+| **3.9 · A hoy, ánimo y género** ✅ | «A hoy» en lugar del resumen de hotel, el ánimo como sección en cada reporte, el reporte de género y el campo género en la persona; el Excel con Género, «Para recordar» y «¿Cómo lo ves?» |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

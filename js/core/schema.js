@@ -31,7 +31,8 @@ export const TYPES = {
 //  marca        nombre, logo (imagen reducida, data URL)
 //  hotel        codigo, nombre, marca (nombre de la marca), tipo ('hotel' | 'centro'; vacío = hotel), foco,
 //               contexto, ubicacion {lat, lon}, foto (imagen reducida, data URL), encuadre ('arriba' | 'centro' | 'abajo')
-//  persona      nombre, contacto, contexto, clave (bool: persona clave)   (el hotel y el puesto van en asignacion)
+//  persona      nombre, contacto, contexto, clave (bool: persona clave), genero ('mujer' | 'hombre' | 'otro' | '':
+//               sin indicar)   (el hotel y el puesto van en asignacion)
 //  asignacion   personaId, hotelId, puesto, departamento, desde, hasta (vacío = actual)
 //  interaccion  fecha, hora, hotelId, personaIds[], tipo, titulo, registradoPor, termometro ('bien' | 'regular' |
 //               'preocupa' | ''; vale para todas las personas de la interacción)
@@ -54,6 +55,10 @@ export const TIPO_POR_DEFECTO = 'Individual';
 export const TIPOS_ANTIGUOS = { 'One-to-one': 'Individual', Llamada: 'Individual', Videollamada: 'Individual', Reunión: 'Grupal', Otro: 'Grupal' };
 /** El tipo tal como se ve hoy (los antiguos, con su equivalente). */
 export const tipoInteraccion = (t) => TIPOS_ANTIGUOS[t] || t || '';
+
+// Género (para el reporte de género): se elige en la ficha o se carga desde Excel; nunca se deduce del nombre.
+export const GENEROS = [['mujer', 'Mujer'], ['hombre', 'Hombre'], ['otro', 'Otro']];
+export const nombreGenero = (v) => GENEROS.find(([k]) => k === v)?.[1] || 'Sin indicar';
 
 // Termómetro: cómo ves a la persona (opcional). Con varias, vale para todas. Manda lo último marcado.
 export const TERMOMETRO = [['bien', 'Bien'], ['regular', 'Regular'], ['preocupa', 'Me preocupa']];
