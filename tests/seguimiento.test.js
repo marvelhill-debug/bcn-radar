@@ -227,6 +227,7 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   await abrirFicha('per_xavi');
   await page.click('#dlg-per [data-per-editar]');
   await page.check('#pf-clave');
+  ok(limpio(await page.$eval('#pf-clave', (x) => x.closest('label').textContent)) === 'Persona clave', 'La casilla dice solo «Persona clave»');
   await hasta(page, async () => (await import('./js/core/store.js')).get('per_xavi').data.clave === true);
   ok(limpio(await page.textContent('.toast')).includes('Marcada como persona clave'), 'Casilla «Persona clave»: se guarda y lo dice');
   await page.uncheck('#pf-clave');

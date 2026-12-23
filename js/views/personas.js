@@ -333,7 +333,7 @@ export function openPersona(id) {
         <div class="field"><label for="pf-nombre">Nombre y apellidos</label><input id="pf-nombre" class="input" value="${esc(p.data.nombre)}" autocomplete="off"><span class="saved" id="pf-nombre-st" aria-live="polite"></span></div>
         <div class="field"><label for="pf-contacto">Contacto</label><input id="pf-contacto" class="input" value="${esc(p.data.contacto)}" autocomplete="off" placeholder="Teléfono o correo"><span class="saved" id="pf-contacto-st" aria-live="polite"></span></div>
         <div class="field"><label for="pf-contexto">Para recordar</label><textarea id="pf-contexto" class="input area" rows="3" placeholder="Lo que conviene recordar de esta persona">${esc(p.data.contexto)}</textarea><span class="saved" id="pf-contexto-st" aria-live="polite"></span></div>
-        <label class="check"><input type="checkbox" id="pf-clave" ${p.data.clave ? 'checked' : ''}><span>Persona clave <small>Sale con ★ y, en «A quién te toca ver», justo después de la dirección</small></span></label>
+        <label class="check"><input type="checkbox" id="pf-clave" ${p.data.clave ? 'checked' : ''}><span>Persona clave</span></label>
         <div class="row-btns"><button class="btn primary sm" type="button" data-per-hecho>Hecho</button></div>
       </section>
       <div id="pf-vivo"></div>
