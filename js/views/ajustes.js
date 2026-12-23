@@ -11,7 +11,10 @@ import { esc, icon, fmtBytes, dialog, bindAutosave, vivo, toast, fmtFecha, plura
 import { fechasDeCarga } from '../core/consultas.js';
 import { empezarDeCero } from '../core/sync.js';
 import { getThemePref, setThemePref, APARIENCIA, getApariencia, setApariencia, resetApariencia } from '../theme.js';
-import { APP_VERSION, APP_PHASE } from '../core/version.js';
+import { APP_VERSION, APP_PHASE, VERSION_CORTA } from '../core/version.js';
+import { VERSIONES, DIAS } from '../core/historia.js';
+import { anioPorDefecto } from '../core/anio.js';
+import { openEstreno, openAnio, openHistoria, darPorVisto } from './estreno.js';
 import { pintarSync, pintarCopias, clicSync } from './sincronizar.js';
 import { pintarMarcas, engancharMarcas } from './marcas.js';
 import { pintarCarga, engancharCarga } from './carga.js';
@@ -25,6 +28,9 @@ const SECCIONES = [
   ['apariencia', 'Apariencia'],
   ['info', 'Datos'],
 ];
+
+let toques = 0;
+let ultimoToque = 0;
 
 /** `seccion`: 'sync' (por defecto), 'carga', 'general', 'apariencia' o 'info' (Datos). */
 export function openAjustes({ seccion = 'sync' } = {}) {
@@ -101,7 +107,17 @@ export function openAjustes({ seccion = 'sync' } = {}) {
         <button class="btn ghost danger-txt" type="button" data-cero>${icon('trash', 18)}Empezar de cero</button>
       </section>
 
-      <p class="foot">BCN Radar ${esc(APP_VERSION)} · ${esc(APP_PHASE)}</p>
+      <section class="block aj-acerca">
+        <h3>Acerca de BCN Radar</h3>
+        <div class="sello-fila">
+          <span class="sello" aria-hidden="true"><b>${esc(VERSION_CORTA)}</b></span>
+          <p class="foot"><button type="button" class="aj-version" data-aj-version>BCN Radar ${esc(APP_VERSION)}</button><small>${esc(APP_PHASE)} · ${VERSIONES} versiones en ${DIAS} días</small></p>
+        </div>
+        <div class="row-btns">
+          <button class="btn ghost sm" type="button" data-aj-historia>${icon('list', 18)}Cómo hemos llegado aquí</button>
+          <button class="btn ghost sm" type="button" data-aj-anio>${icon('star', 18)}Tu ${anioPorDefecto()}</button>
+        </div>
+      </section>
      </div>
     </div>`,
   );
@@ -158,6 +174,19 @@ export function openAjustes({ seccion = 'sync' } = {}) {
     const tab = e.target.closest('[data-aj-sec]');
     if (tab) return verSeccion(d, tab.dataset.ajSec);
     if (e.target.closest('[data-cero]')) return openEmpezarDeCero();
+    if (e.target.closest('[data-aj-historia]')) return openHistoria();
+    if (e.target.closest('[data-aj-anio]')) return openAnio();
+    // Huevo de pascua: 5 toques seguidos en la versión repiten el estreno.
+    if (e.target.closest('[data-aj-version]')) {
+      const ahora = Date.now();
+      toques = ahora - ultimoToque < 1500 ? toques + 1 : 1;
+      ultimoToque = ahora;
+      if (toques >= 5) {
+        toques = 0;
+        return openEstreno({ repetir: true });
+      }
+      return;
+    }
     clicSync(e, { copiasEl });
   });
   // Flechas entre pestañas, como en cualquier lista de pestañas.
@@ -293,8 +322,9 @@ export function openBienvenida() {
   d.querySelector('form').addEventListener('submit', async () => {
     const name = d.querySelector('#bv-autor').value.trim();
     const dev = d.querySelector('#bv-disp').value.trim();
-    if (name) await setMeta('author', name);
     if (dev) await setMeta('device', { ...getMeta('device'), name: dev });
+    await darPorVisto(); // quien empieza ahora no tiene nada que estrenar ni que resumir
+    if (name) await setMeta('author', name);
   });
   d.querySelector('#bv-autor').focus();
 }

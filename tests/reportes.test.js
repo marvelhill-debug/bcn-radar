@@ -589,7 +589,7 @@ const cifra = (page, l) =>
   const lin = cop.split('\n');
   ok(lin[0] === 'ACTIVIDAD SEMANAL' && lin[1] === `${n.sem.etiqueta} · en curso · Todos los hoteles` && lin.includes('CIFRAS') && lin.includes('· Visitas: 1') && lin.includes('· Interacciones: 3'), 'Copiar texto: título, periodo y cifras');
   ok(lin.includes('· Hotel Alfa — 2 interacciones · 1 visita') && lin.includes('  Viste a: Lola Gil ★, Marta Soler, Nil Soto') && lin.includes('· Hotel Beta — sin tocar esta semana') && lin.includes('Vencidas, a día de hoy · 2:'), 'Con las listas en líneas');
-  ok(/^BCN Radar · .+ · Ana$/.test(lin.at(-1)), 'Y al final, la fecha y quién lo genera');
+  ok(/^BCN Radar 1\.0 · .+ · Ana$/.test(lin.at(-1)), 'Y al final, la fecha y quién lo genera');
   await hasta(page, () => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Copiado')));
   ok(true, 'Avisa de que está copiado');
   ok((await page.$$eval('#rep-doc [data-rep-copiar-sec]', (xs) => xs.map((x) => x.dataset.repCopiarSec).join())) === 'animo', 'Un botón «Copiar» en la sección de ánimo');
@@ -598,7 +598,7 @@ const cifra = (page, l) =>
   await hasta(page, () => window.__copiado);
   const ca = (await q(page, () => window.__copiado)).split('\n');
   ok(ca[0] === 'ÁNIMO · Actividad semanal' && ca.includes('· Índice de ánimo: 67/100 (▲17 vs semana anterior)') && ca.includes('  🟢 2 · 🟡 0 · 🔴 1 · ⚪ 5 sin marcar'), `«Copiar» en el ánimo: solo esa sección, con bolitas (${ca.slice(0, 5).join(' | ')})`);
-  ok(ca.includes('Te preocupan · 1:') && ca.some((l) => l.startsWith('· Lola Gil ★ — ')) && !ca.includes('CIFRAS') && /^BCN Radar · .+ · Ana$/.test(ca.at(-1)), 'Con quién te preocupa y sin el resto del reporte');
+  ok(ca.includes('Te preocupan · 1:') && ca.some((l) => l.startsWith('· Lola Gil ★ — ')) && !ca.includes('CIFRAS') && /^BCN Radar 1\.0 · .+ · Ana$/.test(ca.at(-1)), 'Con quién te preocupa y sin el resto del reporte');
   await hasta(page, () => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Copiado con bolitas')));
   ok(true, 'Avisa: «Copiado con bolitas», para pegarlo en WhatsApp o en Teams');
 

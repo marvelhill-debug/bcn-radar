@@ -13,6 +13,9 @@ import {
 import { esc, icon, logo, dialog, toast, hoyISO, fmtFecha } from '../ui.js';
 import { esEscritorio } from './comun.js';
 import { htmlGrafico, miniBarras } from './reportes-graficos.js';
+import { openAnio } from './estreno.js';
+import { anioPorDefecto } from '../core/anio.js';
+import { VERSION_CORTA } from '../core/version.js';
 
 const LS_TIPO = 'bcn-rep-tipo';
 /** Lo que se guardó con otro nombre (el resumen de hotel es ahora «A hoy»). */
@@ -50,6 +53,7 @@ export function openReportes({ tipo } = {}) {
     'dlg-reportes',
     `<div class="dlg-head rep-head">
       <h2>${icon('report', 22)}Reportes</h2>
+      <button class="btn ghost sm rep-anio" type="button" data-rep-anio aria-label="Tu ${anioPorDefecto()} en BCN Radar">${icon('star', 18)}<span>Tu ${anioPorDefecto()}</span></button>
       <button class="btn ghost sm" type="button" data-rep-config aria-pressed="false">${icon('gear', 18)}Configurar</button>
       <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
     </div>
@@ -150,6 +154,7 @@ export function openReportes({ tipo } = {}) {
   d.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.hasAttribute('data-rep-anio')) return openAnio();
     if (b.dataset.repMover) {
       const n = Number(b.dataset.repMover);
       const nuevo = moverPeriodo(st.tipo, ref(), n);
@@ -240,7 +245,7 @@ export function htmlReporte(m, firma = '', { botones = false } = {}) {
       <p class="rep-sub">${esc(m.sub)}</p>
     </header>
     ${cuerpo}
-    <footer class="rep-pie">BCN Radar · ${esc(fmtFecha(hoyISO()))}${firma ? ` · ${esc(firma)}` : ''}</footer>`;
+    <footer class="rep-pie">BCN Radar ${esc(VERSION_CORTA)} · ${esc(fmtFecha(hoyISO()))}${firma ? ` · ${esc(firma)}` : ''}</footer>`;
 }
 
 // ── Imprimir, copiar y compartir ────────────────────────────────────────────

@@ -14,6 +14,7 @@ import {
 import { TIPO_VISITA, tipoInteraccion, esCentro, HITOS_NUEVO, fmtPuesto, nombreTermometro, GENEROS } from './schema.js';
 import { visibles, comparar, infoPeriodo, fmt, fmtDelta, juicio, series, comparaConBcn, periodos, nombreMes } from './indicadores.js';
 import { hoyISO, parseISODate, toISODate, fmtFecha, plural } from '../ui.js';
+import { VERSION_CORTA } from './version.js';
 
 // ── Secciones de cada reporte (id, nombre en «Configurar», de serie) ─────────
 
@@ -327,6 +328,8 @@ export function indiceAnimo(r) {
   const n = r.bien + r.regular + r.preocupa;
   return n ? Math.round((r.bien * 100 + r.regular * 50) / n) : null;
 }
+/** El índice de ánimo de todo el equipo (o de un hotel) a un día: lo último marcado hasta ese día. */
+export const indiceEn = (fecha, hotelId = null) => indiceAnimo(repartoAnimo(genteDe(hotelId), fecha));
 /** Las fechas de 8 semanas que acaban en `ref` (la última, `ref`; las otras, de 7 en 7 días hacia atrás). */
 const ochoSemanas = (ref, n = 8) => Array.from({ length: n }, (_, k) => sumarDias(ref, -7 * (n - 1 - k)));
 
@@ -1481,7 +1484,7 @@ export function textoReporte(m, { autor: firma = '', seccion: soloSec = '' } = {
     s.bloques.forEach((b, k) => !(b.t === 'sub' && omitido(s.bloques[k + 1], s)) && textoBloque(b, L, s));
     L.push('');
   });
-  L.push(`BCN Radar · ${fmtFecha(hoyISO())}${firma ? ` · ${firma}` : ''}`);
+  L.push(`BCN Radar ${VERSION_CORTA} · ${fmtFecha(hoyISO())}${firma ? ` · ${firma}` : ''}`);
   return L.join('\n');
 }
 

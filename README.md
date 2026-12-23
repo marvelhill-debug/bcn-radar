@@ -4,9 +4,9 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **fase 3 · visitas e interacción rápida** (v0.9.0): registrar la visita con un toque (o cuando la app
-> ve que estás en el hotel), una sola pantalla para apuntar una interacción, cuatro tipos y Ajustes por secciones.
-> Ver el plan más abajo.
+> Estado: **1.0 · primera versión estable** (v1.0.0). Ya no está en construcción: los datos y la sincronización
+> no cambiarán de forma que rompa lo que tienes. Las novedades llegan como 1.1, 1.2…; los arreglos, como 1.0.1.
+> Ver «La 1.0» y el plan más abajo.
 
 ## Probarla en local
 
@@ -263,6 +263,35 @@ pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
 - **Imprimir o PDF** imprime solo la hoja del reporte, en blanco y con los gráficos en color; en el diálogo de
   imprimir, «Guardar como PDF». El PDF propone un nombre con el reporte y el periodo.
 
+## La 1.0
+
+Con la 1.0, BCN Radar deja de estar en construcción. Para celebrarlo:
+
+| Qué | Cuándo sale | Qué hace |
+|---|---|---|
+| **El estreno** | La primera vez que abres la 1.0 (una vez por dispositivo; quien empieza de cero no lo ve) | El radar barre la pantalla y enciende tus hoteles, colocados según su ubicación (los que no la tienen, en el anillo de fuera; el centro de operaciones es el punto del centro). Luego el «1.0», confeti y tres botones: tu año, cómo hemos llegado aquí y cerrar. Con las animaciones apagadas, todo quieto y sin confeti |
+| **Tu año en BCN Radar** | En **Reportes → ⭐ Tu 2026** y en Ajustes → Datos. Se abre solo una vez al año, del 15 de diciembre en adelante, si el año tiene 10 apuntes o más | Pantallas a pantalla completa que se pasan tocando (izquierda, atrás; derecha, adelante), deslizando o con las flechas del teclado. En diciembre, el año que acaba; el resto del año, el anterior; con flechas en la portada para ver otros años |
+| **Cómo hemos llegado aquí** | Ajustes → Datos y el estreno | De la 0.1 a la 1.0, por días: 35 versiones en 5 días, 18 grandes pasos |
+| **El sello 1.0** | Ajustes → Datos, el pie de los reportes («BCN Radar 1.0 · fecha · firma») y la tarjeta del año | Y un huevo de pascua: **cinco toques seguidos en la versión** repiten el estreno |
+
+Las pantallas del año, cada una solo si hay algo que contar:
+
+| Pantalla | Qué cuenta |
+|---|---|
+| Portada | El año, hasta hoy si está en curso, y desde cuándo usas la app |
+| Números | Visitas, interacciones, personas distintas y días con algo apuntado (y la media por semana) |
+| El hotel que más pisaste | El primero y los cinco con más visitas; cuántos de tus hoteles visitaste |
+| Tu mejor mes | Barras de enero a diciembre (con dos meses o más con datos) |
+| Tu día | El día de la semana con más apuntes y tu franja horaria (con 10 apuntes con hora) |
+| De hotel en hotel | **≈ km en línea recta** entre los hoteles visitados un mismo día, en el orden de sus horas. Es aproximado: la calle nunca va recta. Y cuántas veces la Diagonal (11 km) |
+| Con quien más hablaste | **Solo para ti**: la persona con más conversaciones y las dos siguientes (con dos o más). No sale en la tarjeta |
+| Tareas | Las cerradas en el año, las pendientes y las vencidas |
+| Tu termómetro | **Solo para ti**: semáforos marcados, el reparto y el índice de ánimo de hoy frente al de tu primer mes con semáforo |
+| El indicador del año | El indicador del total BCN que más ha mejorado, del primer mes con dato al último, con su línea |
+| La tarjeta | Una imagen de 1080 × 1350 para compartir (o se descarga como `BCN-Radar-2026.png`): cifras, hotel más visitado, mejor mes, día favorito y km. **Nunca lleva nombres de personas.** Debajo, la copia de seguridad: en el dispositivo y el archivo para OneDrive |
+
+Todo se calcula en el dispositivo con tus datos: sin conexión y sin que salga nada de la app.
+
 ## Ajustes
 
 La **ruedecita** de arriba abre **Ajustes**, con cinco secciones (en el móvil, dos arriba y tres debajo):
@@ -273,7 +302,7 @@ La **ruedecita** de arriba abre **Ajustes**, con cinco secciones (en el móvil, 
 | **Cargas masivas** | Plantillas y subir Excel, últimas cargas | «Cargarlos desde Excel» |
 | **General** | Tu nombre (con tu inicial), este dispositivo y marcas | Tu inicial, arriba (en el ordenador) |
 | **Apariencia** | Tema, tamaño de letra, densidad, fotos de los hoteles, color y animaciones | |
-| **Datos** | Fechas «Desde» de carga (si las hay), copias de seguridad, almacenamiento, empezar de cero y versión | |
+| **Datos** | Fechas «Desde» de carga (si las hay), copias de seguridad, almacenamiento, empezar de cero y «Acerca de BCN Radar» (el sello 1.0, la versión, «Cómo hemos llegado aquí» y tu año) | |
 
 ### Apariencia
 
@@ -551,6 +580,7 @@ node tests/apariencia.test.js
 node tests/centro.test.js
 node tests/seguimiento.test.js
 node tests/reportes.test.js
+node tests/estreno.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -624,6 +654,12 @@ datos» de ánimo, género, semana y mes, y el titular (con datos a propósito e
 ti», el objetivo, volver a lo de serie), la sincronización de la configuración (sin conflicto y con conflicto
 legible), el archivo de una versión más nueva, copiar, imprimir (solo la hoja, en blanco, con los gráficos en color y sin el botón de copiar), el móvil (las cuatro
 pestañas en una fila, tablas y gráficos de los cuatro reportes sin desbordar, «Compartir» y tu inicial en Ajustes) y el atajo del icono.
+La de la 1.0 fija la fecha (20 de diciembre de 2026) y comprueba que quien empieza de cero no ve el estreno y quien
+viene de una 0.x sí (una vez), los puntos del radar según la ubicación, las cuentas del año hechas a mano (visitas,
+mejor mes, día y hora, ≈ 22 km en línea recta, personas, tareas, ánimo e indicador), las once pantallas con su
+color, moverse con toques, flechas y deslizando, los años, la tarjeta de 1080 × 1350 sin nombres de personas, la
+copia, cuándo se abre solo (del 15 de diciembre, una vez, con 10 apuntes o más), la historia, el sello, el huevo
+de pascua, el pie de los reportes, sin animaciones y el móvil sin salirse ni hacer scroll.
 
 ## Plan
 
@@ -648,7 +684,8 @@ pestañas en una fila, tablas y gráficos de los cuatro reportes sin desbordar, 
 | **3.10 · Plantillas para editar** ✅ | Plantillas vacías o con tus datos; interacciones, tareas y datos de indicadores salen en el Excel y se editan subiéndolo (por ID app) |
 | **3.11 · Ánimo y género en gráficos** ✅ | Índice de ánimo, semáforo por hotel, el equipo en bolitas, mapa de calor; pirámides y barras de género; «Lo que dicen los datos» con reglas fijas; copiar el ánimo con bolitas |
 | **3.12 · A hoy, semanal y mensual en gráficos** ✅ | Tablero de hoteles, personas con su bolita, pista de 90 días, tira de aniversarios, vencidas por antigüedad, tarjetas de indicadores, el año en barras; los 7 días y los hoteles tocados, por hotel con bolitas, agenda día a día; titular del mes, barritas de 6 meses, calendario, cobertura en barras; «Lo que dicen los datos» de la semana y del mes |
-| 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
+| **1.0 · Primera versión estable** ✅ | El estreno (radar con tus hoteles y confeti), tu año en BCN Radar con su tarjeta para compartir y la copia de seguridad, «Cómo hemos llegado aquí», el sello 1.0 y su huevo de pascua |
+| 1.x · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con
 OneDrive, autenticación corporativa, bases de datos externas y sincronización automática.

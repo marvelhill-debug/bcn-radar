@@ -18,6 +18,7 @@ import { registrarVisita, avisoVisita, puedeVisitar, visitadoHoy } from './views
 import { renderIndicadores } from './views/indicadores.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
 import { openReportes } from './views/reportes.js';
+import { alArrancar } from './views/estreno.js';
 import { deslizarPestanas } from './deslizar.js';
 
 // Tres pestañas, debajo del selector de hotel. La app abre en Personas («A quién te toca ver»).
@@ -226,8 +227,11 @@ async function boot() {
   matchMedia('(min-width: 900px)').addEventListener('change', renderView);
   matchMedia('(min-width: 1280px)').addEventListener('change', renderView);
   initContexto();
+  // Primera vez: la bienvenida. Con un atajo del icono, a lo que se pidió. Si no, el estreno de la 1.0 (una vez)
+  // o tu año (del 15 de diciembre en adelante, una vez).
   if (!getMeta('author')) openBienvenida();
-  else atajo();
+  else if (new URLSearchParams(location.search).has('atajo')) atajo();
+  else alArrancar();
   requestPersistence();
   registerSW();
 }
