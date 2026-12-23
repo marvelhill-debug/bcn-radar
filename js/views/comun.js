@@ -1,7 +1,7 @@
 // Piezas compartidas por las vistas: avatares, filas de tareas y selector de hotel.
 
 import { get, save, getMeta } from '../core/store.js';
-import { hoteles, hotelDeTarea, gruposPendientes, asignacionActual, asignacionesActuales, tituloInteraccion, nombrePersona } from '../core/consultas.js';
+import { hoteles, hotelDeTarea, gruposPendientes, asignacionActual, asignacionesActuales, tituloInteraccion, nombrePersona, termometroDe } from '../core/consultas.js';
 import { icsEvento, enlaceOutlook, nombreIcs, HORA_EVENTO } from '../core/calendario.js';
 import { esc, icon, iniciales, fmtFecha, hoyISO, dialog, autosaveStatus, toast } from '../ui.js';
 import { nombreTermometro, fmtPuesto } from '../core/schema.js';
@@ -17,6 +17,18 @@ export function avatar(nombre, cls = '') {
   let h = 0;
   for (const c of String(nombre)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return `<span class="av ${TONOS[h % TONOS.length]} ${cls}" aria-hidden="true">${esc(iniciales(nombre))}</span>`;
+}
+
+/**
+ * El avatar de una persona con la bolita del semáforo en la esquina: lo último marcado en «¿Cómo lo ves?»
+ * (verde bien, ámbar regular, rojo me preocupa). Sin nada marcado, el avatar solo.
+ */
+export function avatarPersona(p, cls = '') {
+  const av = avatar(p.data.nombre, cls);
+  const t = termometroDe(p.id);
+  if (!t) return av;
+  const txt = `${nombreTermometro(t.valor)}, ${hace(t.dias)}`;
+  return `<span class="av-sem ${esc(cls)}">${av}<span class="bolita t-${esc(t.valor)}" role="img" aria-label="¿Cómo lo ves?: ${esc(txt)}" title="${esc(txt)}"><i></i></span></span>`;
 }
 
 /** «hoy» · «ayer» · «hace 12 días» */
@@ -38,7 +50,7 @@ export function filaRadar({ persona: p, dias, fuera, hito }, { conHotel = false 
   const cuando = etiquetaRadar({ dias, hito });
   const motivo = hito ? `Primeros 90 días: día ${hito}` : `Último contacto: ${cuando}`;
   return `<button class="rad-row" data-per="${esc(p.id)}" aria-label="${esc(p.data.nombre)}. ${esc(motivo)}">
-    ${avatar(p.data.nombre)}
+    ${avatarPersona(p)}
     <span class="rad-main"><span class="nm">${esc(p.data.nombre)}${estrella(p)}</span>${linea ? `<span class="m">${esc(linea)}</span>` : ''}</span>
     <span class="dias${dias == null || fuera ? ' late' : ''}">${esc(cuando)}</span>
   </button>`;

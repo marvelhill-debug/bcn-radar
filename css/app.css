@@ -174,6 +174,15 @@ a { color: var(--accent-text); }
 .termo.estado.t-bien { background: var(--olive-soft); color: var(--olive-text); }
 .termo.estado.t-regular { background: color-mix(in srgb, var(--mustard) 24%, var(--surface)); color: var(--ink); }
 .termo.estado.t-preocupa { background: var(--accent-soft); color: var(--accent-text); }
+/* La bolita del semáforo en la esquina del avatar, separada por un anillo del color de lo que hay detrás. */
+.av-sem { position: relative; display: inline-flex; flex: none; --anillo: var(--surface); }
+.av-sem .bolita { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; border-radius: 50%; background: var(--anillo); padding: 2px; }
+.av-sem .bolita i { width: 10px; height: 10px; border-radius: 50%; }
+.av-sem.lg .bolita i { width: 12px; height: 12px; }
+.av-sem.xl .bolita { right: 0; bottom: 0; padding: 3px; }
+.av-sem.xl .bolita i { width: 15px; height: 15px; }
+.toca-chip .av-sem { --anillo: var(--bg); }
+.toca-chip:hover .av-sem { --anillo: var(--surface-2); }
 .per-aniv { margin-top: 2px; font-size: calc(13px * var(--letra)); font-weight: 600; color: var(--olive-text); }
 .field[hidden] { display: none; }
 .seg.ni-termos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }

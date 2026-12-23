@@ -13,7 +13,7 @@ import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abi
 import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, tipoInteraccion, esCentro } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural, parseISODate, diasDesdeHoy } from '../ui.js';
-import { avatar, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace, fmtPuesto, estrella, termo, etiquetaRadar } from './comun.js';
+import { avatarPersona, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace, fmtPuesto, estrella, termo, etiquetaRadar } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 import { botonBorrar, borrarPersona } from './borrar.js';
 
@@ -105,7 +105,7 @@ function renderHotel(el, ctx) {
         toca.length
           ? `<div class="toca-row">${toca
               .map(
-                (x) => `<button class="toca-chip${x.hito ? ' nuevo' : ''}" data-per="${esc(x.persona.id)}">${avatar(x.persona.data.nombre)}<span class="nm">${esc(x.persona.data.nombre.split(' ')[0])}${estrella(x.persona)}</span><span class="dias late">${esc(etiquetaRadar(x, true))}</span></button>`,
+                (x) => `<button class="toca-chip${x.hito ? ' nuevo' : ''}" data-per="${esc(x.persona.id)}">${avatarPersona(x.persona)}<span class="nm">${esc(x.persona.data.nombre.split(' ')[0])}${estrella(x.persona)}</span><span class="dias late">${esc(etiquetaRadar(x, true))}</span></button>`,
               )
               .join('')}</div>`
           : ''
@@ -141,7 +141,7 @@ function filaDireccion(p, hotelId) {
   const linea = [puestoDe(p.id, hotelId), tambienEn(p, hotelId)].filter(Boolean).join(' · ');
   return `<div class="per-row destacada">
     <button class="per-open" data-per="${esc(p.id)}">
-      ${avatar(p.data.nombre, 'lg')}
+      ${avatarPersona(p, 'lg')}
       <span class="per-main"><span class="etq">${esCentro(get(hotelId)) ? 'Dirección del centro' : 'Dirección del hotel'}</span><span class="nm">${esc(p.data.nombre)}${estrella(p)}</span><span class="m">${esc(linea)}</span></span>
       <span class="per-side">${contactoDe(p)}${pend ? `<span class="st open">${plural(pend, 'pendiente', 'pendientes')}</span>` : ''}</span>
     </button>
@@ -152,7 +152,7 @@ function filaAntes({ persona: p, asg }) {
   const ahora = hotelesDe(p.id).map((h) => get(h)?.data.nombre).filter(Boolean);
   const linea = [fmtPuesto(asg.data.puesto), `hasta ${fmtFecha(asg.data.hasta)}`, ahora.length ? `ahora en ${ahora.join(', ')}` : 'ya no está en ningún hotel'];
   return `<button class="per-row" data-per="${esc(p.id)}">
-    ${avatar(p.data.nombre)}
+    ${avatarPersona(p)}
     <span class="per-main"><span class="nm">${esc(p.data.nombre)}</span><span class="m">${esc(linea.filter(Boolean).join(' · '))}</span></span>
   </button>`;
 }
@@ -187,7 +187,7 @@ function seccionPreocupan(hotelId) {
     <div class="toca-row">${xs
       .map(
         ({ persona: p, dias }) =>
-          `<button class="toca-chip" data-per="${esc(p.id)}">${avatar(p.data.nombre)}<span class="nm">${esc(p.data.nombre.split(' ')[0])}${estrella(p)}</span><span class="dias">${esc(hace(dias))}</span></button>`,
+          `<button class="toca-chip" data-per="${esc(p.id)}">${avatarPersona(p)}<span class="nm">${esc(p.data.nombre.split(' ')[0])}${estrella(p)}</span><span class="dias">${esc(hace(dias))}</span></button>`,
       )
       .join('')}</div>
   </section>`;
@@ -209,7 +209,7 @@ function seccionAniversarios(hotelId) {
     ${xs
       .map(
         ({ persona: p, hotelId: h, anios, fecha }) => `<button class="rad-row" data-per="${esc(p.id)}">
-          ${avatar(p.data.nombre)}
+          ${avatarPersona(p)}
           <span class="rad-main"><span class="nm">${esc(p.data.nombre)}${estrella(p)}</span><span class="m">${esc(plural(anios, 'año', 'años'))}${hotelId ? '' : ` en ${esc(get(h)?.data.nombre || '')}`}</span></span>
           <span class="dias${fecha === hoyISO() ? ' hoy' : ''}">${esc(diaCorto(fecha))}</span>
         </button>`,
@@ -251,7 +251,7 @@ function filaPersona(p, { hotelId = null, contacto = false }) {
   const linea = hotelId ? [puestoDe(p.id, hotelId), tambienEn(p, hotelId)].filter(Boolean).join(' · ') : lineaPuestos(p.id);
   const buscar = [p.data.nombre, lineaPuestos(p.id), ...asignacionesActuales(p.id).map((a) => a.data.departamento)].join(' ');
   return `<button class="per-row" data-per="${esc(p.id)}" data-q="${esc(normal(buscar))}">
-    ${avatar(p.data.nombre)}
+    ${avatarPersona(p)}
     <span class="per-main"><span class="nm">${esc(p.data.nombre)}${estrella(p)}</span>${linea ? `<span class="m">${esc(linea)}</span>` : ''}</span>
     <span class="per-side">
       ${contacto ? contactoDe(p) : ultima ? `<span class="m">${esc(fmtFecha(ultima.data.fecha))}</span>` : ''}
@@ -457,7 +457,7 @@ function cabeceraPersona(p, actuales) {
     });
   return `<section class="per-hero">
       <div class="per-id">
-        ${avatar(p.data.nombre, 'xl')}
+        ${avatarPersona(p, 'xl')}
         <div class="per-id-tx">
           <h2 id="per-titulo">${esc(p.data.nombre)}${estrella(p)}</h2>
           <div class="per-pu">${esc(l1)}</div>

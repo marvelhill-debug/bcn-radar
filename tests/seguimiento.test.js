@@ -184,6 +184,19 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   ok(chips.some((c) => c.startsWith('per_oscar:') && c.includes('Día 60')), 'Òscar, «Día 60»');
   ok(chips.some((c) => c.startsWith('per_pere:') && c.endsWith('★')), 'Pere, con ★');
   await shot(page, 'seg-hotel');
+  // La bolita del semáforo en el avatar de cada persona (lo último marcado)
+  const bol = await q(page, async () => {
+    const c = await import('./js/core/consultas.js');
+    const filas = [...document.querySelectorAll('#view [data-per]')].filter((x) => x.querySelector('.av'));
+    const mal = filas.filter((x) => {
+      const t = c.termometroDe(x.dataset.per);
+      const b = x.querySelector('.av-sem .bolita');
+      return t ? !b?.classList.contains(`t-${t.valor}`) : !!b;
+    });
+    return { filas: filas.length, con: filas.filter((x) => x.querySelector('.bolita')).length, mal: mal.length, lola: document.querySelector('#view .per-row[data-per="per_lola"] .bolita')?.getAttribute('aria-label') };
+  });
+  ok(bol.filas > 5 && bol.con > 0 && bol.con < bol.filas && bol.mal === 0, `Bolita del semáforo en el avatar: solo quien tiene algo marcado, con su color (${bol.con} de ${bol.filas})`);
+  ok(bol.lola === '¿Cómo lo ves?: Me preocupa, hace 10 días', `Y dice qué es al leerla (${bol.lola})`);
   // Sin «Me preocupa» pero con valores: una línea con el termómetro
   await q(page, async () => (await import('./js/core/store.js')).save('interaccion', 'i_lola4', { fecha: (await import('./js/ui.js')).hoyISO(), hora: '09:00', hotelId: 'hot_1', personaIds: ['per_lola'], tipo: 'Individual', titulo: '', registradoPor: 'Ana', termometro: 'bien' }));
   await page.waitForSelector('.termo-hotel');
