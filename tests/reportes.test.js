@@ -192,8 +192,8 @@ const cifra = (page, l) =>
     'Resumen de hotel de serie: cabecera, indicadores, pendiente, actividad y personas (clave, notas y termómetro, no)',
   );
   ok(n.cfgM.comparacion && n.cfgM.cobertura && n.cfgM.indicadores && !n.cfgM.claveSin && !n.cfgM.preocupan && !n.cfgM.interacciones, 'Mensual de serie: comparación, cobertura e indicadores (clave sin contacto, preocupan e interacciones, no)');
-  ok(JSON.stringify(n.cifSem) === JSON.stringify({ visitas: 1, interacciones: 3, personas: 4, creadas: 5, cerradas: 1 }), `Cifras de la semana: 1 visita, 3 interacciones, 4 personas, 5 tareas creadas, 1 cerrada; lo de mañana no cuenta (${JSON.stringify(n.cifSem)})`);
-  ok(JSON.stringify(n.cifM2) === JSON.stringify({ visitas: 3, interacciones: 3, personas: 3, creadas: 0, cerradas: 1 }), `Cifras de un mes pasado (${JSON.stringify(n.cifM2)})`);
+  ok(JSON.stringify(n.cifSem) === JSON.stringify({ visitas: 1, interacciones: 3, personas: 4 }), `Cifras de la semana: 1 visita, 3 interacciones, 4 personas; lo de mañana no cuenta (${JSON.stringify(n.cifSem)})`);
+  ok(JSON.stringify(n.cifM2) === JSON.stringify({ visitas: 3, interacciones: 3, personas: 3 }), `Cifras de un mes pasado (${JSON.stringify(n.cifM2)})`);
   ok(n.cifM3.visitas === 0 && n.cifM3.interacciones === 1 && n.cifM3.personas === 1, 'Y las de su mes anterior');
   ok(n.cobAlfa.total === 4 && n.cobAlfa.dentro === 2 && n.cobAlfa.pct === 50, `Cobertura: personas vistas dentro de su umbral a fin de mes (${n.cobAlfa.dentro} de ${n.cobAlfa.total})`);
   ok(n.cobBeta.dentro === 1 && n.cobBeta.total === 3 && n.cobBeta.maxSinVisita === ultimoDia(M2) - 25, `Hotel Beta: 1 de 3 y ${n.cobBeta.maxSinVisita} días seguidos sin visita (de su única visita a fin de mes)`);
@@ -271,8 +271,9 @@ const cifra = (page, l) =>
   const cv = await cifra(page, 'Visitas');
   const ci = await cifra(page, 'Interacciones');
   const cp = await cifra(page, 'Personas distintas');
-  const cc = await cifra(page, 'Tareas creadas');
-  ok(cv?.v === '3' && cv.d === `▲ 3 ${vsM3}` && ci?.v === '3' && ci.d === `▲ 2 ${vsM3}` && cp?.d === `▲ 2 ${vsM3}` && cc?.d === `= ${vsM3}`, `Comparación con el mes anterior (▲▼) (${cv?.d} · ${ci?.d} · ${cp?.d} · ${cc?.d})`);
+  ok(cv?.v === '3' && cv.d === `▲ 3 ${vsM3}` && ci?.v === '3' && ci.d === `▲ 2 ${vsM3}` && cp?.d === `▲ 2 ${vsM3}`, `Comparación con el mes anterior (▲▼) (${cv?.d} · ${ci?.d} · ${cp?.d})`);
+  const cifL = await page.$$eval('#rep-doc .rep-cifra', (xs) => xs.length);
+  ok(cifL === 3 && !(await cifra(page, 'Tareas creadas')) && !(await cifra(page, 'Tareas cerradas')), `Cifras: solo visitas, interacciones y personas, sin tareas creadas ni cerradas (${cifL})`);
   const cob = await page.$$eval('#rep-doc [data-sec="cobertura"] tbody tr', (trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.trim()).join('|')));
   ok(cob[0] === 'Oficina Central|0 %|0 de 1|no se visita', `Cobertura del centro: sin visitas que contar (${cob[0]})`);
   ok(cob[1] === 'Hotel Alfa|50 %|2 de 4|16 días' && cob[2] === `Hotel Beta|33 %|1 de 3|${ultimoDia(M2) - 25} días`, `Cobertura por hotel: % a tiempo y máximo sin visita (${cob.slice(1).join(' / ')})`);

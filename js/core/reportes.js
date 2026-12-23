@@ -139,7 +139,6 @@ const hace = (d) => (d == null ? 'sin contacto' : d === 0 ? 'hoy' : d === 1 ? 'a
 
 const enRango = (f, a, b) => !!f && f >= a && f <= b;
 const esVisita = (i) => tipoInteraccion(i.data.tipo) === TIPO_VISITA;
-const fechaLocal = (ts) => (ts ? toISODate(new Date(ts)) : '');
 const nombreHotel = (id) => get(id)?.data.nombre || 'Hotel borrado';
 
 /** Interacciones de un periodo (en un hotel o en todos), sin las de fecha futura. Las más antiguas primero. */
@@ -156,13 +155,10 @@ const personasVistas = (ints) => new Set(ints.flatMap((i) => i.data.personaIds |
 /** Las cifras de un periodo. */
 export function cifras(a, b, hotelId = null) {
   const ints = intsEn(a, b, hotelId);
-  const ts = tareasDe(hotelId);
   return {
     visitas: ints.filter(esVisita).length,
     interacciones: ints.filter((i) => !esVisita(i)).length,
     personas: personasVistas(ints).size,
-    creadas: ts.filter((t) => enRango(fechaLocal(t.createdAt), a, b)).length,
-    cerradas: ts.filter((t) => t.data.estado === 'completada' && enRango(t.data.fechaFin, a, b)).length,
   };
 }
 
@@ -217,7 +213,7 @@ function bloqueCifras(c, prev = null, etiquetaPrev = '') {
   const it = (l, k) => ({ l, v: String(c[k]), d: prev ? delta(c[k], prev[k], etiquetaPrev) : null });
   return {
     t: 'cifras',
-    items: [it('Visitas', 'visitas'), it('Interacciones', 'interacciones'), it('Personas distintas', 'personas'), it('Tareas creadas', 'creadas'), it('Tareas cerradas', 'cerradas')],
+    items: [it('Visitas', 'visitas'), it('Interacciones', 'interacciones'), it('Personas distintas', 'personas')],
   };
 }
 
