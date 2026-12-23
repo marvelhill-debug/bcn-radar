@@ -5,7 +5,7 @@
 
 import { get, save, subscribe, notify, cambiarVarios } from '../core/store.js';
 import { newId } from '../core/ids.js';
-import { interaccionesDe, notasDe, tareasDe, resumenTareas, tareasPendientes, personasDe, nombrePersona, asignacionActual, hotelesDe, tituloInteraccion } from '../core/consultas.js';
+import { interaccionesDe, notasDe, tareasDe, resumenTareas, tareasPendientes, personasDe, nombrePersona, asignacionActual, hotelesDe, tituloInteraccion, intsDelDia, visitaDelDia } from '../core/consultas.js';
 import { TYPES, TIPOS_INTERACCION, TIPO_POR_DEFECTO, TIPO_VISITA, TERMOMETRO, tipoInteraccion, esCentro } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import {
@@ -13,7 +13,7 @@ import {
   fmtFecha, fmtFechaLarga, fmtDateTime, hoyISO, ahoraHM, plural, diasDesdeHoy, parseISODate, toISODate,
 } from '../ui.js';
 import {
-  autor, avatar, puestoDe, opcionesHotel, esEscritorio, filaTarea, listaPendientes, clicTarea, termo,
+  autor, avatar, avatarPersona, puestoDe, opcionesHotel, esEscritorio, filaTarea, listaPendientes, clicTarea, termo,
 } from './comun.js';
 import { botonBorrar, borrarInteraccion, borrarNota } from './borrar.js';
 
@@ -268,15 +268,20 @@ function personasConPuesto(i) {
   return ids.length > 3 ? `${xs.join(', ')} y ${ids.length - 3} más` : xs.join(', ');
 }
 
-function itemInteraccion(i, { ctx, on, palabras = [] }) {
+/**
+ * Una interacción en una lista. Las visitas dicen cuántas interacciones hubo ese día en el hotel. `dia`: dentro
+ * del detalle de una visita (todo es del mismo día: la hora en vez de la fecha).
+ */
+function itemInteraccion(i, { ctx, on, palabras = [], dia = false }) {
   const r = resumenTareas(i.id);
   const st = r.abiertas ? `<span class="st open">${plural(r.abiertas, 'abierta', 'abiertas')}</span>` : r.total ? '<span class="st ok">Todo hecho</span>' : '';
   const l3 = [!ctx ? get(i.data.hotelId)?.data.nombre : null, personasConPuesto(i)].filter(Boolean).join(' · ');
   const tipo = tipoInteraccion(i.data.tipo);
   const titulo = tituloInteraccion(i);
+  const nDia = !dia && i.data.tipo === TIPO_VISITA ? intsDelDia(i.data.hotelId, i.data.fecha, i.id).length : 0;
   return `<button class="int-item${on ? ' on' : ''}" data-int="${esc(i.id)}" ${on ? 'aria-current="true"' : ''}>
-    <span class="l1"><span>${esc(fmtFecha(i.data.fecha))} · ${marcar(tipo, palabras)}${i.data.termometro ? ` · ${termo(i.data.termometro, '', 'tx')}` : ''}</span>${st}</span>
-    <span class="l2">${marcar(titulo, palabras)}</span>
+    <span class="l1"><span>${esc(dia ? i.data.hora || 'Sin hora' : fmtFecha(i.data.fecha))} · ${marcar(tipo, palabras)}${i.data.termometro ? ` · ${termo(i.data.termometro, '', 'tx')}` : ''}</span>${st}</span>
+    <span class="l2">${marcar(titulo, palabras)}${nDia ? ` <span class="dia-n">· ${plural(nDia, 'interacción', 'interacciones')} ese día</span>` : ''}</span>
     ${l3 ? `<span class="l3">${marcar(l3, palabras)}</span>` : ''}
     ${palabras.length ? lineaEncontrada(i, palabras, [tipo, titulo, l3].join(' ')) : ''}
   </button>`;
@@ -297,6 +302,7 @@ export function renderDetalle(el, id) {
   const r = resumenTareas(id);
   const b = borrador(id);
   const meta = [fmtFechaLarga(i.data.fecha), i.data.hora, tipoInteraccion(i.data.tipo)].filter(Boolean).join(' · ');
+  const dia = i.data.tipo === TIPO_VISITA && hotel ? intsDelDia(hotel.id, i.data.fecha, id) : null;
 
   el.innerHTML = `
     <div class="det-meta">${esc(meta)} · registrado por <strong>${esc(i.data.registradoPor || '—')}</strong></div>
@@ -316,6 +322,7 @@ export function renderDetalle(el, id) {
         .join('')}
       ${i.data.termometro ? termo(i.data.termometro, '', 'chip') : ''}
     </div>
+    ${dia ? seccionDia(dia, hotel) : ''}
 
     <section class="det-sec imp">
       <div class="sec-head">
@@ -364,6 +371,31 @@ export function renderDetalle(el, id) {
               <div class="row-btns"><button class="btn primary sm" type="submit">Añadir tarea</button><button class="btn ghost sm" type="button" data-cancelar="tarea">Cancelar</button></div>
             </form>`
           : ''
+      }
+    </section>`;
+}
+
+/** Visita: lo que pasó ese día en el hotel (de la primera a la última hora) y a quién viste. */
+function seccionDia(xs, hotel) {
+  const gente = [...new Set(xs.flatMap((x) => x.data.personaIds || []))].map((pid) => get(pid)).filter(Boolean);
+  const MAX = 10;
+  return `<section class="det-sec det-dia">
+      <div class="sec-head">
+        <h3>Ese día en el hotel</h3>
+        <span class="sub">${xs.length ? plural(xs.length, 'interacción', 'interacciones') : 'Nada más'}</span>
+      </div>
+      ${
+        gente.length
+          ? `<div class="dia-gente">
+              <span class="dia-avs">${gente.slice(0, MAX).map((p) => `<span title="${esc(p.data.nombre)}">${avatarPersona(p, 'sm')}</span>`).join('')}${gente.length > MAX ? `<span class="av sm dia-mas">+${gente.length - MAX}</span>` : ''}</span>
+              <span>Viste a ${plural(gente.length, 'persona', 'personas')}</span>
+            </div>`
+          : ''
+      }
+      ${
+        xs.length
+          ? `<div class="dia-ints">${xs.map((x) => itemInteraccion(x, { ctx: hotel, dia: true })).join('')}</div>`
+          : `<p class="hint">Ese día no hay nada más registrado en ${esc(hotel.data.nombre)}.</p>`
       }
     </section>`;
 }
@@ -453,23 +485,26 @@ async function detalleSubmit(e) {
 }
 
 /** Detalle a pantalla completa (móvil). */
-function openDetalleDialogo(id) {
+/** Móvil: el detalle en pantalla completa. `encima`: una de las del día de una visita, sobre la visita. */
+function openDetalleDialogo(id, { encima = false } = {}) {
   const d = dialog(
-    'dlg-int',
+    encima ? 'dlg-int-dia' : 'dlg-int',
     `<div class="dlg-head">
       <button class="icon-btn" data-close aria-label="Volver">${icon('back')}</button>
       <h2 class="dlg-title-sm">Interacción</h2>
     </div>
-    <div class="dlg-body det" id="int-det-dlg"></div>`,
+    <div class="dlg-body det"></div>`,
   );
   d.classList.add('full');
-  const det = d.querySelector('#int-det-dlg');
+  const det = d.querySelector('.det');
   const pintar = () => (get(id) ? renderDetalle(det, id) : d.close());
   pintar();
   const stop = vivo(det, pintar, subscribe);
   d.addEventListener('close', stop);
   d.addEventListener('click', (e) => {
     if (clicTarea(e, { abrirInteraccion })) return;
+    const it = e.target.closest('[data-int]');
+    if (it) return openDetalleDialogo(it.dataset.int, { encima: true });
     detalleClic(e, det);
   });
   d.addEventListener('submit', detalleSubmit);
@@ -565,10 +600,43 @@ function camposTermometro(valor = '') {
       </div>
     </div>`;
 }
-const verTermometro = (d, elegidas) => {
-  d.querySelector('#ni-termo').hidden = elegidas.size === 0;
+/** Asunto opcional: vacío, se pone solo («Individual con Marta Soler»), y eso es lo que sugiere. */
+const campoAsunto = (valor = '') => `<div class="field">
+        <label for="ni-titulo">Asunto <span class="opt">(opcional)</span></label>
+        <input id="ni-titulo" class="input" value="${esc(valor)}" autocomplete="off" enterkeyhint="next">
+      </div>`;
+
+const esVisitaSel = (d) => d.querySelector('input[name="ni-tipo"]:checked')?.value === TIPO_VISITA;
+
+/** Aviso de que ese hotel ya tiene visita ese día (solo hay una por hotel y día). */
+const avisoVisitaYa = () =>
+  `<p class="ni-ya" id="ni-ya" role="status" hidden><span id="ni-ya-tx"></span> <button type="button" class="link-btn" data-ni-ver>Ver</button></p>`;
+
+/**
+ * Lo que se ve según el tipo y las personas. Una visita es estar en el hotel: sin «Con quién» ni «¿Cómo lo
+ * ves?» (salvo las antiguas que ya traen personas: `legado`). Con varias personas, el termómetro vale para
+ * todas. Devuelve la visita que ese hotel ya tiene ese día, si la hay (y lo avisa).
+ */
+function ajustarCampos(d, elegidas, { legado = false, excepto = null } = {}) {
+  const vis = esVisitaSel(d);
+  const sinGente = vis && !legado;
+  d.querySelector('.ni-quien').hidden = sinGente;
+  d.querySelector('#ni-termo').hidden = sinGente || elegidas.size === 0;
   d.querySelector('#ni-termo-opt').textContent = elegidas.size > 1 ? `(opcional · para las ${elegidas.size} personas)` : '(opcional)';
-};
+  const nota = d.querySelector('#ni-nota');
+  if (nota) nota.placeholder = sinGente ? 'Lo que has visto en el hotel…' : 'Lo que habéis hablado…';
+  d.querySelector('#ni-titulo').placeholder = tituloInteraccion({ data: { ...leerInteraccion(d, elegidas, { legado }), titulo: '' } });
+  const hid = d.querySelector('#ni-hotel').value;
+  const fecha = d.querySelector('#ni-fecha').value;
+  const ya = vis ? visitaDelDia(hid, fecha, excepto) : null;
+  const p = d.querySelector('#ni-ya');
+  p.hidden = !ya;
+  if (ya) {
+    p.dataset.id = ya.id;
+    d.querySelector('#ni-ya-tx').textContent = `${get(hid).data.nombre} ya tiene visita ${fecha === hoyISO() ? 'hoy' : `el ${fmtFecha(fecha)}`}.`;
+  }
+  return ya;
+}
 /** Radios que se desmarcan al tocar otra vez el marcado (el termómetro es opcional). */
 function desmarcable(cont) {
   let antes = null;
@@ -661,15 +729,27 @@ function selectorPersonas(d, { elegidas, hotelId, alCambiar = () => {}, plegado 
   return { pintar };
 }
 
-function leerInteraccion(d, elegidas) {
+/** Lo del formulario. Una visita se guarda sin personas ni termómetro (salvo las antiguas: `legado`). */
+function leerInteraccion(d, elegidas, { legado = false } = {}) {
+  const tipo = d.querySelector('input[name="ni-tipo"]:checked')?.value || 'Grupal';
+  const gente = tipo !== TIPO_VISITA || legado;
   return {
-    tipo: d.querySelector('input[name="ni-tipo"]:checked')?.value || 'Grupal',
+    tipo,
     fecha: d.querySelector('#ni-fecha').value,
     hora: d.querySelector('#ni-hora').value,
     hotelId: d.querySelector('#ni-hotel').value,
-    personaIds: [...elegidas],
-    termometro: elegidas.size ? d.querySelector('input[name="ni-termo"]:checked')?.value || '' : '',
+    personaIds: gente ? [...elegidas] : [],
+    termometro: gente && elegidas.size ? d.querySelector('input[name="ni-termo"]:checked')?.value || '' : '',
   };
+}
+
+/** «Ver» del aviso de visita repetida: cierra el formulario y abre la que ya hay. */
+function verVisitaYa(d) {
+  d.querySelector('[data-ni-ver]').addEventListener('click', () => {
+    const id = d.querySelector('#ni-ya').dataset.id;
+    d.close();
+    if (get(id)) abrirInteraccion(id);
+  });
 }
 
 /** «hoy, 20:56», «ayer, 9:30», «3 dic, 10:00» */
@@ -817,8 +897,10 @@ export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = nu
       </div>
       <div class="ni-mas" id="ni-mas" hidden>${camposCuando(v)}</div>
       ${camposTipo(v.tipo)}
+      ${avisoVisitaYa()}
       ${camposTermometro()}
       ${camposPersonas()}
+      ${campoAsunto()}
       <div class="field">
         <label for="ni-nota">Nota <span class="opt">(opcional)</span></label>
         <textarea id="ni-nota" class="input area ni-nota" rows="3" placeholder="Lo que habéis hablado…"></textarea>
@@ -848,23 +930,39 @@ export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = nu
     plegado: true,
     // Sin hotel elegido (con «Todos»), el de la primera persona que marques.
     alCambiar: (pid) => {
-      verTermometro(d, elegidas);
       if (pid && !sel.value && hotelesDe(pid)[0]) {
         sel.value = hotelesDe(pid)[0];
         pintarCtx();
       }
+      ajustar();
     },
   });
-  verTermometro(d, elegidas);
+  const ajustar = () => ajustarCampos(d, elegidas);
   desmarcable(d.querySelector('.ni-termos'));
   pintarCtx();
   ajustarTipos(d, sel.value);
-  sel.addEventListener('change', () => ajustarTipos(d, sel.value));
+  ajustar();
+  sel.addEventListener('change', () => {
+    ajustarTipos(d, sel.value);
+    ajustar();
+  });
+  // Visita sin hotel (con «Todos»): lo primero es elegirlo
+  d.querySelector('.ni-tipos').addEventListener('change', () => {
+    ajustar();
+    if (esVisitaSel(d) && !sel.value) {
+      abrirMas();
+      sel.focus();
+    }
+  });
+  verVisitaYa(d);
   cambiar.addEventListener('click', () => {
     abrirMas();
     d.querySelector('#ni-fecha').focus();
   });
-  mas.addEventListener('input', pintarCtx);
+  mas.addEventListener('input', () => {
+    pintarCtx();
+    ajustar();
+  });
   sel.addEventListener('change', () => {
     pintarCtx();
     quien.pintar();
@@ -873,7 +971,7 @@ export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = nu
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const x = leerInteraccion(d, elegidas);
-    const err = !x.fecha ? 'Falta la fecha.' : !x.hotelId ? 'Elige el hotel.' : '';
+    const err = !x.fecha ? 'Falta la fecha.' : !x.hotelId ? 'Elige el hotel.' : ajustar() ? 'Ya hay una visita ese día: ábrela con «Ver».' : '';
     d.querySelector('#ni-err').textContent = err;
     if (err) {
       abrirMas();
@@ -884,7 +982,7 @@ export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = nu
     btn.disabled = true;
     const id = newId(TYPES.interaccion.prefix);
     const texto = d.querySelector('#ni-nota').value.trim();
-    const guardar = [{ type: 'interaccion', id, data: { ...x, titulo: '', registradoPor: autor() } }];
+    const guardar = [{ type: 'interaccion', id, data: { ...x, titulo: d.querySelector('#ni-titulo').value.trim(), registradoPor: autor() } }];
     if (texto) guardar.push({ type: 'nota', id: newId(TYPES.nota.prefix), data: { interaccionId: id, texto, registradoPor: autor() } });
     const tareas = tareasNi.datos(id);
     tareas.forEach((data) => guardar.push({ type: 'tarea', id: newId(TYPES.tarea.prefix), data }));
@@ -909,6 +1007,8 @@ function openEditarInteraccion(id) {
   const i = get(id);
   if (!i) return;
   const elegidas = new Set(i.data.personaIds || []);
+  // Visitas de antes que ya traen personas: se quedan con ellas
+  const legado = i.data.tipo === TIPO_VISITA && elegidas.size > 0;
   const d = dialog(
     'dlg-editar-int',
     `<div class="dlg-head">
@@ -918,11 +1018,9 @@ function openEditarInteraccion(id) {
     </div>
     <div class="dlg-body">
       ${camposTipo(tipoInteraccion(i.data.tipo), { conTitulo: true })}
+      ${avisoVisitaYa()}
       ${camposCuando(i.data)}
-      <div class="field">
-        <label for="ni-titulo">Asunto <span class="opt">(opcional)</span></label>
-        <input id="ni-titulo" class="input" value="${esc(i.data.titulo || '')}" placeholder="${esc(tituloInteraccion({ data: { ...i.data, titulo: '' } }))}" autocomplete="off">
-      </div>
+      ${campoAsunto(i.data.titulo)}
       ${camposTermometro(i.data.termometro)}
       ${camposPersonas()}
       <p class="error" id="ni-err" role="alert"></p>
@@ -930,23 +1028,22 @@ function openEditarInteraccion(id) {
     </div>`,
   );
   const saver = autosaveStatus(d.querySelector('#ni-st'), (v) => save('interaccion', id, { ...get(id).data, ...v }));
+  const ajustar = () => ajustarCampos(d, elegidas, { legado, excepto: id });
   const cambio = () => {
-    const v = { ...leerInteraccion(d, elegidas), titulo: d.querySelector('#ni-titulo').value.trim() };
-    const err = !v.fecha ? 'Falta la fecha.' : !v.hotelId ? 'Elige el hotel.' : '';
+    const v = { ...leerInteraccion(d, elegidas, { legado }), titulo: d.querySelector('#ni-titulo').value.trim() };
+    const err = !v.fecha ? 'Falta la fecha.' : !v.hotelId ? 'Elige el hotel.' : ajustar() ? 'Ya hay una visita ese día: no se guarda.' : '';
     d.querySelector('#ni-err').textContent = err;
     if (!err) saver.schedule(v);
   };
   const quien = selectorPersonas(d, {
     elegidas,
     hotelId: () => d.querySelector('#ni-hotel').value,
-    alCambiar: () => {
-      verTermometro(d, elegidas);
-      cambio();
-    },
+    alCambiar: () => cambio(),
   });
-  verTermometro(d, elegidas);
   desmarcable(d.querySelector('.ni-termos'));
   ajustarTipos(d, i.data.hotelId, { guardar: true });
+  ajustar();
+  verVisitaYa(d);
   d.querySelector('#ni-hotel').addEventListener('change', () => {
     quien.pintar();
     ajustarTipos(d, d.querySelector('#ni-hotel').value);
@@ -960,6 +1057,6 @@ function openEditarInteraccion(id) {
     await saver.flush();
     if (!(await borrarInteraccion(id))) return;
     d.close();
-    document.getElementById('dlg-int')?.close();
+    document.querySelector(`dialog .det[data-det="${CSS.escape(id)}"]`)?.closest('dialog').close();
   });
 }

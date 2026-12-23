@@ -35,6 +35,8 @@ function idx() {
   const interacciones = list('interaccion').sort((a, b) => cuando(b).localeCompare(cuando(a)) || b.createdAt.localeCompare(a.createdAt));
   const intsPorPersona = new Map(); // de la más reciente a la más antigua
   interacciones.forEach((i) => new Set(i.data.personaIds || []).forEach((p) => push(intsPorPersona, p, i)));
+  const porHotelDia = new Map(); // «hotel|fecha» → lo de ese día, de la primera a la última hora
+  [...interacciones].reverse().forEach((i) => i.data.hotelId && push(porHotelDia, `${i.data.hotelId}|${i.data.fecha}`, i));
   const marcas = list('marca').sort(porNombre);
   // Fechas «Desde» de una carga masiva: las que comparten MIN_FECHA_CARGA personas o más.
   const porDesde = new Map();
@@ -49,6 +51,7 @@ function idx() {
     personas: list('persona').sort(porNombre),
     interacciones,
     intsPorPersona,
+    porHotelDia,
     asgPorPersona,
     actuales,
     notasPorInt,
@@ -150,6 +153,14 @@ export function tituloInteraccion(i) {
 }
 
 // ── Interacciones, notas y tareas ───────────────────────────────────────────
+
+/** Lo que pasó en un hotel un día, de la primera a la última hora; sin `excepto` (la propia visita). */
+export const intsDelDia = (hotelId, fecha, excepto = null) =>
+  (idx().porHotelDia.get(`${hotelId}|${fecha}`) || []).filter((i) => i.id !== excepto);
+
+/** La visita de un hotel un día, si la hay (sin contar `excepto`). */
+export const visitaDelDia = (hotelId, fecha, excepto = null) =>
+  (hotelId && fecha && intsDelDia(hotelId, fecha, excepto).find((i) => i.data.tipo === TIPO_VISITA)) || null;
 
 export function interaccionesDe({ hotelId = null, personaId = null } = {}) {
   return idx().interacciones.filter(

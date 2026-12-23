@@ -107,8 +107,9 @@ del Excel de Personas.
 
 ## Registrar una visita
 
-Una visita es una interacción de tipo **Visita** de ese hotel, con la fecha y la hora de ahora y sin personas
-(después se le pueden añadir notas, personas o tareas). Tres maneras:
+Una visita es una interacción de tipo **Visita** de ese hotel, con la fecha y la hora de ahora. **Una visita es solo
+una visita**: estar en el hotel, sin personas ni «¿Cómo lo ves?» (eso va en las interacciones de ese día); se le
+pueden añadir notas («Lo que has visto en el hotel…») y tareas. **Una por hotel y día.** Tres maneras:
 
 - **Aviso al llegar:** si la app ve que estás en un hotel (a menos de 250 m) y hoy no tiene visita, pregunta
   «Estás en Hotel Alfa · ¿Registrar la visita de hoy?» con **Registrar visita** y **Ahora no**. Una vez por hotel
@@ -117,10 +118,19 @@ Una visita es una interacción de tipo **Visita** de ese hotel, con la fecha y l
   el aviso sale al abrirla, o al volver a ella, estando allí.
 - **Botón «Registrar visita»:** con un hotel elegido y sin visita hoy. En el móvil, encima de «+ Interacción»;
   en el ordenador, en el selector de hotel. Desaparece en cuanto la registras.
-- **Una visita olvidada:** «+ Interacción», tipo **Visita** y, en «Cambiar», otra fecha.
+- **Una visita olvidada:** «+ Interacción», tipo **Visita** y, en «Cambiar», otra fecha. Con Visita desaparecen
+  «Con quién» y «¿Cómo lo ves?» (si habías marcado a alguien, no se guarda; volviendo a otro tipo sigue ahí) y,
+  con «Todos», se despliega el hotel para elegirlo. Si ese hotel ya tiene visita ese día lo avisa («Hotel Alfa ya
+  tiene visita el 20 dic · **Ver**») y no deja guardar otra (tampoco al editar).
 
 Al registrarla sale un aviso con **Deshacer** y el selector pasa a «Última visita hoy». Si ya hay una visita hoy
 en ese hotel, ni aviso ni botón.
+
+**Al abrir una visita**, el bloque **«Ese día en el hotel · N interacciones»**: todo lo registrado en ese hotel ese
+día, por hora y con el formato de la lista (semáforo y pendientes incluidos), y encima **«Viste a 6 personas»** con
+sus avatares (y su bolita). Tocando una se abre (en el móvil, encima de la visita: «Volver» regresa a ella). En la
+lista de Interacciones la visita se lee «Visita a Hotel Alfa · 4 interacciones ese día». Las visitas de antes que
+ya traían personas las conservan, y al editarlas se pueden quitar.
 
 ## Registrar una interacción
 
@@ -138,8 +148,8 @@ Una sola pantalla, pensada para apuntarla en plena conversación, con **Guardar*
   **Mañana**, **1 semana**, **1 mes** u **Otra**, con calendario). Con **+ Otra tarea** se añaden más; las
   anteriores se quedan en una línea (tocándola se abre otra vez) con su ✕. Una sin texto no se guarda. Intro en
   una tarea no guarda la interacción. Las tareas no tienen responsable.
-- **Sin asunto:** se pone solo («Individual con Marta Soler», «Briefing con Lola Gil y 3 más»). Si quieres uno,
-  se escribe después al editarla.
+- **Asunto** (opcional), entre «Con quién» y la nota. Vacío, se pone solo («Individual con Marta Soler», «Briefing
+  con Lola Gil y 3 más»), y eso es lo que propone el campo mientras eliges.
 - Al guardar, un aviso «Interacción guardada · 2 tareas» con **Ver**, que la abre.
 
 En la lista de **Interacciones**, debajo del asunto: el hotel (con Todos), con quién y su puesto («Lola Gil · Jefa
@@ -521,7 +531,10 @@ y la carga desde Excel con una fila por persona y hotel (sumar un hotel, el caso
 de un solo hotel y una persona nueva en dos hoteles).
 La de visitas simula estar en un hotel: el aviso, «Ahora no» (que no vuelve a preguntar ni al recargar), registrar
 desde el aviso y desde el botón (ordenador y móvil), «Deshacer», que con una visita hoy no haya ni aviso ni botón,
-y una visita olvidada con su fecha. Recorre también la pantalla nueva de interacción (tipo de serie, la línea de
+y una visita olvidada con su fecha; que una visita es solo una visita (sin «Con quién» ni termómetro, aunque se
+hubieran marcado; el hotel que se despliega con «Todos»; una por hotel y día, con su aviso y «Ver», también al
+editar; «Ese día en el hotel» con la gente vista, su bolita y la hora; abrir una del día, encima en el móvil; la
+cuenta en la lista y las antiguas con personas). Recorre también la pantalla nueva de interacción (tipo de serie, la línea de
 hotel y hora, el hotel que sale de la primera persona, chips, buscador por puesto, nota y «Ver»), los tipos
 antiguos vistos como los nuevos sin reescribir datos, el asunto automático, el puesto en la lista, los puestos en
 mayúsculas y Ajustes (qué sección abre cada botón y las cinco secciones en el móvil).

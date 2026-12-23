@@ -179,6 +179,8 @@ a { color: var(--accent-text); }
 .av-sem .bolita { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; border-radius: 50%; background: var(--anillo); padding: 2px; }
 .av-sem .bolita i { width: 10px; height: 10px; border-radius: 50%; }
 .av-sem.lg .bolita i { width: 12px; height: 12px; }
+.av-sem.sm .bolita { right: -3px; bottom: -3px; padding: 1.5px; }
+.av-sem.sm .bolita i { width: 8px; height: 8px; }
 .av-sem.xl .bolita { right: 0; bottom: 0; padding: 3px; }
 .av-sem.xl .bolita i { width: 15px; height: 15px; }
 .toca-chip .av-sem { --anillo: var(--bg); }
@@ -669,6 +671,19 @@ button.chip:hover { background: var(--line); }
 .det-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
 .det-tags .chip svg { color: var(--muted); }
 .det-sec { display: grid; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+/* Visita: lo que pasó ese día en el hotel */
+.det-dia .dia-ints { display: grid; gap: 6px; }
+.det-dia .int-item { background: var(--bg); }
+.det-dia .int-item:hover { background: var(--surface-2); }
+.dia-gente { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: calc(14px * var(--letra)); color: var(--muted); }
+.dia-avs { display: flex; flex-wrap: wrap; gap: 4px; }
+.dia-avs .dia-mas { background: var(--surface-2); color: var(--muted); }
+.int-item .dia-n { font-weight: 400; color: var(--muted); font-size: calc(13px * var(--letra)); white-space: nowrap; }
+.ni-ya:not([hidden]) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: -6px;
+  padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--mustard) 20%, transparent);
+  font-size: calc(14px * var(--letra));
+}
 .nota {
   display: grid; gap: 2px; width: 100%; padding: 8px 12px; border: 0;
   border-left: 3px solid var(--olive); border-radius: 0 10px 10px 0;

@@ -243,10 +243,12 @@ const legible = (page) =>
       (await page.isChecked('#dlg-nueva-int input[name="ni-tipo"][value="Individual"]')),
     'Cuatro tipos (Individual, Briefing, Grupal y Visita), con «Individual» marcado',
   );
-  ok((await page.locator('#dlg-nueva-int #ni-titulo').count()) === 0, 'Sin asunto al crearla: se pone solo');
+  ok((await page.inputValue('#dlg-nueva-int #ni-titulo')) === '', 'Asunto opcional, vacío de entrada');
   ok((await page.locator('#ni-personas .pick-row').count()) === 2, 'Propone a las personas del hotel');
   await page.click('#ni-personas label:has-text("Marta Soler") input');
   ok((await page.textContent('#ni-chips')).includes('Marta Soler') && (await page.locator('#ni-personas .pick-row').count()) === 1, 'Marta sube arriba, como chip, y sale de la lista');
+  ok((await page.getAttribute('#ni-titulo', 'placeholder')) === 'Individual con Marta Soler', 'El asunto propone el automático según con quién');
+  ok(await page.evaluate(() => !!(document.querySelector('.ni-quien').compareDocumentPosition(document.querySelector('#ni-titulo')) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(document.querySelector('#ni-titulo').compareDocumentPosition(document.querySelector('#ni-nota')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'El asunto, entre «Con quién» y la nota');
   await page.click('[data-ni-cambiar]');
   ok(await page.isVisible('#ni-fecha'), '«Cambiar» despliega fecha, hora y hotel');
   await page.fill('#ni-hora', '09:15');

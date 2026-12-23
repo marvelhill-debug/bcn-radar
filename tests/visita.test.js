@@ -221,7 +221,7 @@ const toastCon = (page, txt) => page.locator(`.toast.con-accion:has-text("${txt}
   await page.click('[data-nueva]');
   await page.waitForSelector('#dlg-nueva-int[open]');
   await page.click('#dlg-nueva-int label:has(input[value="Visita"])');
-  await page.click('[data-ni-cambiar]');
+  ok((await page.isVisible('#ni-hotel')) && !(await page.isVisible('[data-ni-cambiar]')), 'Visita con «Todos»: el hotel se despliega solo');
   await page.selectOption('#ni-hotel', 'hot_303');
   await page.fill('#ni-fecha', iso(-2));
   await page.click('#dlg-nueva-int button[type=submit]');
@@ -229,6 +229,95 @@ const toastCon = (page, txt) => page.locator(`.toast.con-accion:has-text("${txt}
   await page.click('#zona .sel-btn');
   ok(limpio(await page.textContent('#dlg-elegir [data-ctx="hot_303"]')).includes('hace 2 días'), 'Una visita olvidada, con su fecha, cuenta como visita de ese día');
   await page.keyboard.press('Escape');
+
+  // ── Una visita es solo una visita (0.13.8) ───────────────────────────────
+  // Formulario: con «Visita», sin «Con quién» ni «¿Cómo lo ves?»; sin hotel, lo primero es elegirlo
+  await page.click('[data-nueva]');
+  await page.waitForSelector('#dlg-nueva-int[open]');
+  await page.fill('#ni-buscar', 'carla');
+  await page.click('#ni-personas .pick-row:has-text("Carla Vidal")');
+  await page.click('#ni-termo label.t-bien');
+  await page.click('[data-ni-cambiar]');
+  await page.selectOption('#ni-hotel', '');
+  await page.click('#dlg-nueva-int label:has(input[value="Visita"])');
+  ok(!(await page.isVisible('.ni-quien')) && !(await page.isVisible('#ni-termo')), 'Visita: sin «Con quién» ni «¿Cómo lo ves?»');
+  ok((await page.getAttribute('#ni-nota', 'placeholder')) === 'Lo que has visto en el hotel…', 'La nota pregunta por lo que has visto');
+  ok((await page.isVisible('#ni-hotel')) && (await page.evaluate(() => document.activeElement?.id)) === 'ni-hotel', 'Sin hotel: se despliega y el cursor va al hotel');
+  await page.click('#dlg-nueva-int label:has(input[value="Individual"])');
+  ok((await page.isVisible('.ni-quien')) && (await page.textContent('#ni-chips')).includes('Carla Vidal') && (await page.isChecked('#ni-termo input[value="bien"]')), 'Volviendo a Individual, Carla y «Bien» siguen ahí');
+  await page.click('#dlg-nueva-int label:has(input[value="Visita"])');
+  await page.selectOption('#ni-hotel', 'hot_202');
+  await page.fill('#ni-fecha', iso(-6));
+  ok((await page.getAttribute('#ni-titulo', 'placeholder')) === 'Visita a Hotel Beta', 'El asunto propone «Visita a Hotel Beta»');
+  await page.fill('#ni-titulo', 'Ronda por vestuarios');
+  await page.fill('#ni-nota', 'Vestuarios por pintar');
+  await page.click('#dlg-nueva-int button[type=submit]');
+  await page.waitForSelector('#dlg-nueva-int', { state: 'detached' });
+  const vb = await page.evaluate(async (f) => (await import('./js/core/store.js')).list('interaccion').find((i) => i.data.hotelId === 'hot_202' && i.data.fecha === f)?.data, iso(-6));
+  ok(vb?.tipo === 'Visita' && vb.personaIds.length === 0 && vb.termometro === '', `Se guarda sin personas ni termómetro aunque estuvieran marcados (${JSON.stringify(vb && [vb.personaIds, vb.termometro])})`);
+  ok(vb?.titulo === 'Ronda por vestuarios', `Y con el asunto escrito al crearla (${vb?.titulo})`);
+
+  // Una visita por hotel y día: aviso con «Ver» y no deja guardar otra
+  await page.evaluate(async (f) => {
+    const s = await import('./js/core/store.js');
+    await s.save('interaccion', 'int_v3', { fecha: f, hora: '09:00', hotelId: 'hot_101', personaIds: [], tipo: 'Visita', titulo: '', registradoPor: 'Ana' });
+    await s.save('interaccion', 'int_o', { ...s.get('int_o').data, termometro: 'preocupa' });
+  }, iso(-3));
+  await page.click('[data-nueva]');
+  await page.waitForSelector('#dlg-nueva-int[open]');
+  await page.click('[data-ni-cambiar]');
+  await page.selectOption('#ni-hotel', 'hot_101');
+  await page.fill('#ni-fecha', iso(-3));
+  ok(!(await page.isVisible('#ni-ya')), 'Con Individual no avisa de nada');
+  await page.click('#dlg-nueva-int label:has(input[value="Visita"])');
+  await page.waitForSelector('#ni-ya:not([hidden])');
+  ok(limpio(await page.textContent('#ni-ya')).startsWith('Hotel Alfa ya tiene visita el ') && limpio(await page.textContent('#ni-ya')).endsWith('Ver'), `Aviso: «Hotel Alfa ya tiene visita el … · Ver» (${limpio(await page.textContent('#ni-ya'))})`);
+  await page.click('#dlg-nueva-int button[type=submit]');
+  ok((await page.isVisible('#dlg-nueva-int')) && (await page.textContent('#ni-err')).includes('Ya hay una visita ese día'), 'No deja guardar una segunda visita');
+  await page.click('[data-ni-ver]');
+  await page.waitForSelector('#dlg-nueva-int', { state: 'detached' });
+  await page.waitForSelector('#int-det[data-det="int_v3"]');
+  ok(true, '«Ver» abre la visita que ya había');
+
+  // Detalle de la visita: lo que pasó ese día en el hotel y a quién viste
+  await page.waitForSelector('#int-det .det-dia');
+  ok(limpio(await page.textContent('#int-det .det-dia .sec-head')) === 'Ese día en el hotel 2 interacciones', `«Ese día en el hotel · 2 interacciones» (${limpio(await page.textContent('#int-det .det-dia .sec-head'))})`);
+  const dia = await page.$$eval('#int-det .det-dia .int-item', (xs) => xs.map((x) => x.querySelector('.l1').textContent.trim().split(' · ')[0] + '|' + x.dataset.int));
+  ok(dia.length === 2 && dia.every((x) => x.startsWith('10:00|')) && dia.some((x) => x.endsWith('int_o')) && dia.some((x) => x.endsWith('int_b')), `Las dos de ese día, con su hora (${dia.join(', ')})`);
+  const gente = { avs: await page.locator('#int-det .dia-avs .av').count(), txt: limpio(await page.textContent('#int-det .dia-gente > span:last-child')), rojas: await page.locator('#int-det .dia-avs .bolita.t-preocupa').count() };
+  ok(gente.avs === 4 && gente.txt === 'Viste a 4 personas' && gente.rojas === 1, `«Viste a 4 personas», con sus avatares y su bolita (${JSON.stringify(gente)})`);
+  ok((await page.locator('#int-det .det-tags .chip.person').count()) === 0, 'Sin chips de personas en la visita');
+  ok(limpio(await page.textContent('.int-list .int-item[data-int="int_v3"] .l2')) === 'Visita a Hotel Alfa · 2 interacciones ese día', `En la lista: «Visita a Hotel Alfa · 2 interacciones ese día» (${limpio(await page.textContent('.int-list .int-item[data-int="int_v3"] .l2'))})`);
+  await shot(page, 'visita-dia-escritorio');
+  await page.click('#int-det .det-dia .int-item[data-int="int_b"]');
+  await page.waitForSelector('#int-det[data-det="int_b"]');
+  ok(true, 'Tocando una del día, se abre');
+
+  // Editar: una visita sin personas ni termómetro; las antiguas con personas las conservan
+  await page.evaluate(async () => (await import('./js/views/interacciones.js')).abrirInteraccion('int_v3'));
+  await page.waitForSelector('#int-det[data-det="int_v3"]');
+  await page.click('#int-det [data-int-edit]');
+  await page.waitForSelector('#dlg-editar-int[open]');
+  ok(!(await page.isVisible('#dlg-editar-int .ni-quien')) && !(await page.isVisible('#dlg-editar-int #ni-termo')) && !(await page.isVisible('#dlg-editar-int #ni-ya')), 'Editar una visita: sin personas ni termómetro (y sin avisar de sí misma)');
+  await page.fill('#dlg-editar-int #ni-fecha', iso(0));
+  await page.waitForSelector('#dlg-editar-int #ni-ya:not([hidden])');
+  ok(limpio(await page.textContent('#dlg-editar-int #ni-ya')).startsWith('Hotel Alfa ya tiene visita hoy'), 'Moverla a un día que ya tiene visita: lo avisa');
+  await page.waitForTimeout(900);
+  ok((await page.evaluate(async () => (await import('./js/core/store.js')).get('int_v3').data.fecha)) === iso(-3), 'Y no la guarda');
+  await page.click('#dlg-editar-int .dlg-head [data-close]');
+  await page.waitForSelector('#dlg-editar-int', { state: 'detached' });
+  await page.evaluate(async (f) => {
+    const s = await import('./js/core/store.js');
+    await s.save('interaccion', 'int_vl', { fecha: f, hora: '11:00', hotelId: 'hot_202', personaIds: ['per_carla'], tipo: 'Visita', titulo: '', registradoPor: 'Ana' });
+    (await import('./js/views/interacciones.js')).abrirInteraccion('int_vl');
+  }, iso(-20));
+  await page.waitForSelector('#int-det[data-det="int_vl"]');
+  ok((await page.locator('#int-det .det-tags .chip.person').count()) === 1, 'Una visita antigua con personas las sigue enseñando');
+  await page.click('#int-det [data-int-edit]');
+  await page.waitForSelector('#dlg-editar-int[open]');
+  ok((await page.isVisible('#dlg-editar-int .ni-quien')) && (await page.textContent('#dlg-editar-int #ni-chips')).includes('Carla Vidal'), 'Y al editarla también, para poder quitarlas');
+  await page.click('#dlg-editar-int .dlg-head [data-close]');
+  await page.waitForSelector('#dlg-editar-int', { state: 'detached' });
 
   // Ajustes: ruedecita → Sincronizar; inicial → General
   await page.click('.rueda');
@@ -320,6 +409,25 @@ const toastCon = (page, txt) => page.locator(`.toast.con-accion:has-text("${txt}
   await toastCon(mp, 'Interacción guardada').locator('.toast-btn').click();
   await mp.waitForSelector('#dlg-int[open] .nota');
   ok((await mp.textContent('#dlg-int .nota .txt')) === 'Pide un pinche más para Navidad', '«Ver»: la interacción con su nota');
+  await mp.click('#dlg-int .dlg-head [data-close]');
+  await mp.waitForSelector('#dlg-int', { state: 'detached' });
+
+  // Visita en el móvil: lo de ese día; tocando una, se abre encima y «Volver» regresa a la visita
+  await mp.evaluate(async (f) => {
+    const s = await import('./js/core/store.js');
+    await s.save('interaccion', 'int_v3', { fecha: f, hora: '09:00', hotelId: 'hot_101', personaIds: [], tipo: 'Visita', titulo: '', registradoPor: 'Ana' });
+    (await import('./js/views/interacciones.js')).abrirInteraccion('int_v3');
+  }, iso(-3));
+  await mp.waitForSelector('#dlg-int[open] .det-dia .int-item');
+  await shot(mp, 'visita-dia-movil');
+  const lm = await mp.evaluate(() => document.querySelector('#dlg-int .dlg-body').scrollWidth - document.querySelector('#dlg-int .dlg-body').clientWidth);
+  ok(lm <= 1, `Móvil: la visita con lo de ese día sin desbordar (${lm}px)`);
+  await mp.click('#dlg-int .det-dia .int-item[data-int="int_b"]');
+  await mp.waitForSelector('#dlg-int-dia[open] .det[data-det="int_b"]');
+  ok(await mp.isVisible('#dlg-int'), 'Móvil: la del día se abre encima de la visita');
+  await mp.click('#dlg-int-dia .dlg-head [data-close]');
+  await mp.waitForSelector('#dlg-int-dia', { state: 'detached' });
+  ok(await mp.isVisible('#dlg-int .det[data-det="int_v3"]'), '«Volver» regresa a la visita');
   await mp.click('#dlg-int .dlg-head [data-close]');
 
   // Ajustes en el móvil: cinco secciones, dos arriba y tres debajo, a todo el ancho
