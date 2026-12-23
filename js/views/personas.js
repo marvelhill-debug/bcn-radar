@@ -1,16 +1,19 @@
 // Pestaña Personas.
-//  · Con «Todos»: buscador, «Sin contacto reciente» (a quién llevas más tiempo sin ver) y el directorio.
-//  · Con un hotel elegido: «A quién te toca ver», la dirección del hotel destacada, los jefes de departamento
-//    y, plegado, quién estuvo antes en el hotel.
+//  · Con «Todos»: buscador, «Te preocupan», «Sin contacto reciente» (a quién llevas más tiempo sin ver),
+//    los aniversarios de la semana y el directorio.
+//  · Con un hotel elegido: «Te preocupan» (con el termómetro del hotel), «A quién te toca ver», los
+//    aniversarios de la semana, la dirección del hotel destacada, los jefes de departamento y, plegado, quién
+//    estuvo antes en el hotel.
+//  · Las personas clave llevan ★; las que están en sus primeros 90 días salen con «Día 30», «Día 60» o «Día 90».
 // El hotel de cada persona vive en sus asignaciones (desde/hasta): cambiar de hotel cierra la
 // asignación actual y abre otra, así nunca se pierde por dónde ha pasado.
 
 import { get, save, subscribe } from '../core/store.js';
-import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abiertasEn, hotelesDe, interaccionesDe, tareasConPersona, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn, tituloInteraccion, notasDe } from '../core/consultas.js';
+import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abiertasEn, hotelesDe, interaccionesDe, tareasConPersona, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn, tituloInteraccion, notasDe, termometroDe, preocupan, termometroHotel, aniversarios, semanaDe, diasEnPuesto } from '../core/consultas.js';
 import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, tipoInteraccion, esCentro } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
-import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural, parseISODate } from '../ui.js';
-import { avatar, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace, fmtPuesto } from './comun.js';
+import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural, parseISODate, diasDesdeHoy } from '../ui.js';
+import { avatar, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace, fmtPuesto, estrella, termo, etiquetaRadar } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 import { botonBorrar, borrarPersona } from './borrar.js';
 
@@ -53,7 +56,7 @@ function renderTodos(el) {
       <label class="buscador">${icon('search', 18)}<span class="sr">Buscar personas</span>
         <input type="search" id="per-q" class="input" placeholder="Buscar por nombre, puesto u hotel" value="${esc(consulta)}" autocomplete="off" enterkeyhint="search">
       </label>
-      ${seccionRadar(null)}
+      <div class="per-lado">${seccionPreocupan(null)}${seccionRadar(null)}${seccionAniversarios(null)}</div>
       <div class="per-list">${personas.map((p) => filaPersona(p, {})).join('')}</div>
       <p class="hint per-nada" hidden></p>
     </div>`;
@@ -87,26 +90,29 @@ function renderHotel(el, ctx) {
   }
   const dir = direccionDe(ctx.id);
   const jefes = personas.filter((p) => !dir.includes(p));
-  const { toca, nunca, fuera } = radarPersonas(ctx.id);
+  const { toca, nunca, fuera, nuevos } = radarPersonas(ctx.id);
+  const t = termometroHotel(ctx.id);
+  const hayPreocupan = t.preocupa > 0;
   el.innerHTML = `${cabecera(personas.length)}
+    ${seccionPreocupan(ctx.id)}
     <section class="card sec toca" aria-label="A quién te toca ver">
       <div class="sec-head"><h2>A quién te toca ver</h2><span class="sub">${
         toca.length
-          ? resumenRadar(fuera, nunca)
+          ? resumenRadar(fuera, nunca, nuevos)
           : 'Todo el mundo al día'
       }</span></div>
       ${
         toca.length
           ? `<div class="toca-row">${toca
               .map(
-                ({ persona: p, dias }) => `<button class="toca-chip" data-per="${esc(p.id)}">${avatar(p.data.nombre)}<span class="nm">${esc(p.data.nombre.split(' ')[0])}</span><span class="dias late">${
-                  dias == null ? 'nunca' : `${dias} días`
-                }</span></button>`,
+                (x) => `<button class="toca-chip${x.hito ? ' nuevo' : ''}" data-per="${esc(x.persona.id)}">${avatar(x.persona.data.nombre)}<span class="nm">${esc(x.persona.data.nombre.split(' ')[0])}${estrella(x.persona)}</span><span class="dias late">${esc(etiquetaRadar(x, true))}</span></button>`,
               )
               .join('')}</div>`
           : ''
       }
+      ${!hayPreocupan && (t.bien || t.regular) ? `<p class="hint termo-hotel">Termómetro: ${esc(textoTermometro(t))}</p>` : ''}
     </section>
+    ${seccionAniversarios(ctx.id)}
     ${dir.map((p) => filaDireccion(p, ctx.id)).join('')}
     <div class="per-list">${jefes.map((p) => filaPersona(p, { hotelId: ctx.id, contacto: true })).join('')}</div>
     ${
@@ -136,7 +142,7 @@ function filaDireccion(p, hotelId) {
   return `<div class="per-row destacada">
     <button class="per-open" data-per="${esc(p.id)}">
       ${avatar(p.data.nombre, 'lg')}
-      <span class="per-main"><span class="etq">${esCentro(get(hotelId)) ? 'Dirección del centro' : 'Dirección del hotel'}</span><span class="nm">${esc(p.data.nombre)}</span><span class="m">${esc(linea)}</span></span>
+      <span class="per-main"><span class="etq">${esCentro(get(hotelId)) ? 'Dirección del centro' : 'Dirección del hotel'}</span><span class="nm">${esc(p.data.nombre)}${estrella(p)}</span><span class="m">${esc(linea)}</span></span>
       <span class="per-side">${contactoDe(p)}${pend ? `<span class="st open">${plural(pend, 'pendiente', 'pendientes')}</span>` : ''}</span>
     </button>
   </div>`;
@@ -157,17 +163,69 @@ function filaAntes({ persona: p, asg }) {
 const MAX_RADAR = 5;
 const desplegados = new Set();
 
-const resumenRadar = (fuera, nunca) =>
-  [fuera ? `${plural(fuera, 'pasa', 'pasan')} del umbral` : '', nunca ? `${nunca} sin ninguna interacción` : ''].filter(Boolean).join(' · ');
+const resumenRadar = (fuera, nunca, nuevos = 0) =>
+  [
+    fuera ? `${plural(fuera, 'pasa', 'pasan')} del umbral` : '',
+    nuevos ? `${nuevos} en sus primeros 90 días` : '',
+    nunca ? `${nunca} sin ninguna interacción` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+/** «5 bien · 2 regular · 1 te preocupa» */
+const textoTermometro = (t) =>
+  [t.bien ? `${t.bien} bien` : '', t.regular ? `${t.regular} regular` : '', t.preocupa ? `${t.preocupa} te ${t.preocupa === 1 ? 'preocupa' : 'preocupan'}` : '']
+    .filter(Boolean)
+    .join(' · ');
+
+/** «Te preocupan»: quien tiene «Me preocupa» como lo último marcado. Con un hotel, también su termómetro. */
+function seccionPreocupan(hotelId) {
+  const xs = preocupan(hotelId);
+  if (!xs.length) return '';
+  return `<section class="card sec preocupan" aria-label="Te preocupan">
+    <div class="sec-head"><h2>Te preocupan · ${xs.length}</h2>${hotelId ? `<span class="sub">${esc(textoTermometro(termometroHotel(hotelId)))}</span>` : ''}</div>
+    <div class="toca-row">${xs
+      .map(
+        ({ persona: p, dias }) =>
+          `<button class="toca-chip" data-per="${esc(p.id)}">${avatar(p.data.nombre)}<span class="nm">${esc(p.data.nombre.split(' ')[0])}${estrella(p)}</span><span class="dias">${esc(hace(dias))}</span></button>`,
+      )
+      .join('')}</div>
+  </section>`;
+}
+
+/** «hoy», «mañana», «ayer» o el día de la semana («jue»). */
+function diaCorto(iso) {
+  const n = diasDesdeHoy(iso);
+  return n === 0 ? 'hoy' : n === 1 ? 'mañana' : n === -1 ? 'ayer' : parseISODate(iso).toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
+}
+
+/** Aniversarios de esta semana (de lunes a domingo): años en el hotel. */
+function seccionAniversarios(hotelId) {
+  const { lunes, domingo } = semanaDe();
+  const xs = aniversarios(lunes, domingo, hotelId);
+  if (!xs.length) return '';
+  return `<section class="card sec aniv" aria-label="Aniversarios esta semana">
+    <div class="sec-head"><h2>Aniversarios esta semana</h2></div>
+    ${xs
+      .map(
+        ({ persona: p, hotelId: h, anios, fecha }) => `<button class="rad-row" data-per="${esc(p.id)}">
+          ${avatar(p.data.nombre)}
+          <span class="rad-main"><span class="nm">${esc(p.data.nombre)}${estrella(p)}</span><span class="m">${esc(plural(anios, 'año', 'años'))}${hotelId ? '' : ` en ${esc(get(h)?.data.nombre || '')}`}</span></span>
+          <span class="dias${fecha === hoyISO() ? ' hoy' : ''}">${esc(diaCorto(fecha))}</span>
+        </button>`,
+      )
+      .join('')}
+  </section>`;
+}
 
 /** Solo quien pasa de su umbral o no tiene ninguna interacción: la dirección primero (ver radarPersonas). */
 function seccionRadar(hotelId) {
-  const { toca, fuera, nunca } = radarPersonas(hotelId);
+  const { toca, fuera, nunca, nuevos } = radarPersonas(hotelId);
   if (!personasDe(hotelId).length) return '';
   const abierto = desplegados.has(hotelId || '*');
   const visibles = abierto ? toca : toca.slice(0, MAX_RADAR);
   return `<section class="card sec sec-radar" aria-label="Sin contacto reciente">
-    <div class="sec-head"><h2>Sin contacto reciente</h2><span class="sub">${esc(resumenRadar(fuera, nunca) || 'Todo el mundo al día')}</span></div>
+    <div class="sec-head"><h2>Sin contacto reciente</h2><span class="sub">${esc(resumenRadar(fuera, nunca, nuevos) || 'Todo el mundo al día')}</span></div>
     ${visibles.map((x) => filaRadar(x, { conHotel: !hotelId })).join('')}
     ${
       toca.length > MAX_RADAR
@@ -194,7 +252,7 @@ function filaPersona(p, { hotelId = null, contacto = false }) {
   const buscar = [p.data.nombre, lineaPuestos(p.id), ...asignacionesActuales(p.id).map((a) => a.data.departamento)].join(' ');
   return `<button class="per-row" data-per="${esc(p.id)}" data-q="${esc(normal(buscar))}">
     ${avatar(p.data.nombre)}
-    <span class="per-main"><span class="nm">${esc(p.data.nombre)}</span>${linea ? `<span class="m">${esc(linea)}</span>` : ''}</span>
+    <span class="per-main"><span class="nm">${esc(p.data.nombre)}${estrella(p)}</span>${linea ? `<span class="m">${esc(linea)}</span>` : ''}</span>
     <span class="per-side">
       ${contacto ? contactoDe(p) : ultima ? `<span class="m">${esc(fmtFecha(ultima.data.fecha))}</span>` : ''}
       ${pend ? `<span class="st open">${plural(pend, 'pendiente', 'pendientes')}</span>` : ''}
@@ -275,6 +333,7 @@ export function openPersona(id) {
         <div class="field"><label for="pf-nombre">Nombre y apellidos</label><input id="pf-nombre" class="input" value="${esc(p.data.nombre)}" autocomplete="off"><span class="saved" id="pf-nombre-st" aria-live="polite"></span></div>
         <div class="field"><label for="pf-contacto">Contacto</label><input id="pf-contacto" class="input" value="${esc(p.data.contacto)}" autocomplete="off" placeholder="Teléfono o correo"><span class="saved" id="pf-contacto-st" aria-live="polite"></span></div>
         <div class="field"><label for="pf-contexto">Para recordar</label><textarea id="pf-contexto" class="input area" rows="3" placeholder="Lo que conviene recordar de esta persona">${esc(p.data.contexto)}</textarea><span class="saved" id="pf-contexto-st" aria-live="polite"></span></div>
+        <label class="check"><input type="checkbox" id="pf-clave" ${p.data.clave ? 'checked' : ''}><span>Persona clave <small>Sale con ★ y, en «A quién te toca ver», justo después de la dirección</small></span></label>
         <div class="row-btns"><button class="btn primary sm" type="button" data-per-hecho>Hecho</button></div>
       </section>
       <div id="pf-vivo"></div>
@@ -288,6 +347,10 @@ export function openPersona(id) {
       await save('persona', id, { ...get(id).data, [k]: v });
     });
   ['nombre', 'contacto', 'contexto'].forEach(campo);
+  $('#pf-clave').addEventListener('change', async (e) => {
+    await save('persona', id, { ...get(id).data, clave: e.target.checked });
+    toast(e.target.checked ? 'Marcada como persona clave' : 'Ya no es persona clave');
+  });
   // Se abre para leer; el lápiz muestra sus datos para cambiarlos (se guardan solos).
   const editar = (si, foco = '#pf-nombre') => {
     $('#pf-editar').hidden = !si;
@@ -367,7 +430,8 @@ function cabeceraPersona(p, actuales) {
   if (actuales.length === 1) {
     const a = actuales[0];
     l1 = [fmtPuesto(a.data.puesto), fmtPuesto(a.data.departamento)].filter(Boolean).join(' · ') || 'Sin puesto';
-    l2 = `${hotel(a)}${a.data.desde ? ` · desde ${mesAnio(a.data.desde)}` : ''}`;
+    const nuevo = diasEnPuesto(id);
+    l2 = `${hotel(a)}${a.data.desde ? ` · desde ${mesAnio(a.data.desde)}` : ''}${nuevo && nuevo.asignacion.id === a.id && nuevo.dias <= 90 ? ` · día ${nuevo.dias} de 90` : ''}`;
   } else if (actuales.length) {
     l1 = [...new Set(actuales.map((a) => fmtPuesto(a.data.puesto)).filter(Boolean))].join(' / ') || 'Sin puesto';
     l2 = actuales.map(hotel).join(', ');
@@ -381,17 +445,29 @@ function cabeceraPersona(p, actuales) {
   const estado = dias == null ? 'Todavía sin ninguna interacción' : dias === 0 ? 'Último contacto hoy' : `Último contacto ${hace(dias)}`;
   const { correo, tel } = enlacesContacto(p.data.contacto);
   const otroContacto = !correo && !tel && p.data.contacto ? p.data.contacto : '';
+  const t = termometroDe(id);
+  const { lunes, domingo } = semanaDe();
+  const hoy = hoyISO();
+  const aniv = aniversarios(lunes, domingo)
+    .filter((x) => x.persona.id === id)
+    .map((x) => {
+      const que = `${plural(x.anios, 'año', 'años')} en ${get(x.hotelId)?.data.nombre || 'el hotel'}`;
+      const dia = parseISODate(x.fecha).toLocaleDateString('es-ES', { weekday: 'long' });
+      return x.fecha === hoy ? `Hoy cumple ${que}` : x.fecha < hoy ? `Cumplió ${que} el ${dia}` : `Cumple ${que} el ${dia}`;
+    });
   return `<section class="per-hero">
       <div class="per-id">
         ${avatar(p.data.nombre, 'xl')}
         <div class="per-id-tx">
-          <h2 id="per-titulo">${esc(p.data.nombre)}</h2>
+          <h2 id="per-titulo">${esc(p.data.nombre)}${estrella(p)}</h2>
           <div class="per-pu">${esc(l1)}</div>
           ${l2 ? `<div class="m">${esc(l2)}</div>` : ''}
+          ${aniv.map((a) => `<div class="per-aniv">${esc(a)}</div>`).join('')}
         </div>
       </div>
       <div class="per-estado">
         <span class="estado ${tono}"><i aria-hidden="true"></i>${esc(estado)}</span>
+        ${t ? termo(t.valor, hace(t.dias), 'estado') : ''}
         ${actuales.length ? `<span class="m" title="Días sin contacto a partir de los cuales sale en «A quién te toca ver»">umbral ${umbral}</span>` : ''}
       </div>
       <div class="per-acc">
@@ -412,7 +488,7 @@ function lineaTiempo(ints, todas) {
           const tipo = tipoInteraccion(i.data.tipo);
           const nota = notasDe(i.id)[0]?.data.texto || '';
           return `<button class="mini-int tl-it ${COLOR_TIPO[tipo] || 'otro'}" data-int="${esc(i.id)}">
-              <span>${esc(fmtFecha(i.data.fecha))} · ${esc(tipo)}</span>
+              <span>${esc(fmtFecha(i.data.fecha))} · ${esc(tipo)}${i.data.termometro ? ` · ${termo(i.data.termometro, '', 'tx')}` : ''}</span>
               <strong>${esc(tituloInteraccion(i))}</strong>
               ${nota ? `<span class="tl-nota">${esc(nota)}</span>` : ''}
             </button>`;

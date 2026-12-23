@@ -1,3 +1,3 @@
 // Versión de la app. Debe coincidir con VERSION en sw.js (lo comprueban las pruebas).
-export const APP_VERSION = '0.11.0';
-export const APP_PHASE = 'Fase 3 · Centro de operaciones';
+export const APP_VERSION = '0.12.0';
+export const APP_PHASE = 'Fase 3 · Seguimiento de personas';

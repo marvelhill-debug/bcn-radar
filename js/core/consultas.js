@@ -3,7 +3,7 @@
 
 import { list, get, dataVersion } from './store.js';
 import { slug } from './ids.js';
-import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel, tipoInteraccion, esCentro } from './schema.js';
+import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel, tipoInteraccion, esCentro, HITOS_NUEVO, MARGEN_HITO, FIN_NUEVO, MIN_FECHA_CARGA } from './schema.js';
 import { hoyISO, parseISODate, toISODate, diasDesdeHoy } from '../ui.js';
 
 const porNombre = (a, b) => a.data.nombre.localeCompare(b.data.nombre, 'es', { sensitivity: 'base' });
@@ -36,6 +36,11 @@ function idx() {
   const intsPorPersona = new Map(); // de la más reciente a la más antigua
   interacciones.forEach((i) => new Set(i.data.personaIds || []).forEach((p) => push(intsPorPersona, p, i)));
   const marcas = list('marca').sort(porNombre);
+  // Fechas «Desde» de una carga masiva: las que comparten MIN_FECHA_CARGA personas o más.
+  const porDesde = new Map();
+  list('asignacion').forEach((a) => a.data.desde && push(porDesde, a.data.desde, a.data.personaId));
+  const carga = new Map();
+  porDesde.forEach((pids, f) => new Set(pids).size >= MIN_FECHA_CARGA && carga.set(f, new Set(pids).size));
   cache = {
     v: dataVersion(),
     marcas,
@@ -49,6 +54,7 @@ function idx() {
     notasPorInt,
     tareasPorInt,
     pendientes: list('tarea').filter((t) => t.data.estado !== 'completada').sort(ordenTareas),
+    carga,
   };
   return cache;
 }
@@ -210,24 +216,147 @@ export const umbralContacto = (personaId) => (esDireccion(personaId) ? UMBRAL_CO
 /**
  * Radar de personas: a quién te toca ver. Con hotel: las que están ahora en él. Sin hotel: todas menos las
  * que ya no están en ninguno. Solo quien pasa de su umbral o no tiene ninguna interacción; quien está al
- * día no sale. Orden (`toca`): primero la dirección de cada hotel, después las que pasan del umbral (las que
- * llevan más días, arriba) y al final las que no tienen ninguna interacción, por nombre.
- *  · fuera: cuántas pasan de su umbral · nunca: cuántas no tienen ninguna interacción.
+ * día no sale, salvo en sus primeros 90 días (hito pendiente). Orden (`toca`): primero la dirección de cada
+ * hotel, luego las personas clave, después las que pasan del umbral (las que llevan más días, arriba), las de
+ * los primeros 90 días y al final las que no tienen ninguna interacción, por nombre.
+ *  · fuera: cuántas pasan de su umbral · nuevos: en sus primeros 90 días · nunca: sin ninguna interacción.
  */
 export function radarPersonas(hotelId = null) {
-  const { actuales, asgPorPersona } = idx();
-  const gente = hotelId ? personasDe(hotelId) : personasDe(null).filter((p) => actuales.has(p.id) || !asgPorPersona.has(p.id));
   const toca = [];
-  gente.forEach((persona) => {
+  gente(hotelId).forEach((persona) => {
     const c = ultimoContacto(persona.id);
     const direccion = esDireccion(persona.id, hotelId); // con hotel: dirección de ese hotel (va primero)
     const umbral = umbralContacto(persona.id); // el umbral es de la persona: 30 si dirige alguno de sus hoteles
-    const fuera = c.dias != null && c.dias > umbral;
-    if (c.dias == null || fuera) toca.push({ persona, ...c, umbral, fuera, direccion });
+    const hito = hitoNuevo(persona.id)?.hito || null; // primeros 90 días: día 30, 60 o 90 sin hablar con ella
+    const fuera = !hito && c.dias != null && c.dias > umbral;
+    if (c.dias == null || fuera || hito) toca.push({ persona, ...c, umbral, fuera, hito, direccion, clave: !!persona.data.clave });
   });
-  const peso = (x) => (x.direccion ? 0 : x.fuera ? 1 : 2);
+  // La dirección, las personas clave, quien pasa del umbral, quien está en sus primeros 90 días y quien no tiene nada.
+  const peso = (x) => (x.direccion ? 0 : x.clave ? 1 : x.fuera ? 2 : x.hito ? 3 : 4);
   toca.sort((a, b) => peso(a) - peso(b) || (b.dias ?? Infinity) - (a.dias ?? Infinity) || porNombre(a.persona, b.persona));
-  return { toca, fuera: toca.filter((x) => x.fuera).length, nunca: toca.filter((x) => x.dias == null).length };
+  return {
+    toca,
+    fuera: toca.filter((x) => x.fuera).length,
+    nuevos: toca.filter((x) => x.hito).length,
+    nunca: toca.filter((x) => x.dias == null && !x.hito).length,
+  };
+}
+
+/** Con hotel: quien está ahora en él. Sin hotel: todas menos las que ya no están en ninguno. */
+function gente(hotelId) {
+  const { actuales, asgPorPersona } = idx();
+  return hotelId ? personasDe(hotelId) : personasDe(null).filter((p) => actuales.has(p.id) || !asgPorPersona.has(p.id));
+}
+
+// ── Termómetro ──────────────────────────────────────────────────────────────
+
+/** Lo último que marcaste en el termómetro de una persona: { valor, interaccion, dias } o null. */
+export function termometroDe(personaId) {
+  const hoy = hoyISO();
+  const i = (idx().intsPorPersona.get(personaId) || []).find((x) => x.data.termometro && yaPaso(x, hoy)) || null;
+  return i ? { valor: i.data.termometro, interaccion: i, dias: diasDesde(i) } : null;
+}
+
+/** Quién está ahora (en el hotel o en alguno) y te preocupa: lo último marcado es «Me preocupa». Lo más reciente arriba. */
+export function preocupan(hotelId = null) {
+  return gente(hotelId)
+    .map((persona) => ({ persona, ...termometroDe(persona.id) }))
+    .filter((x) => x.valor === 'preocupa')
+    .sort((a, b) => a.dias - b.dias || porNombre(a.persona, b.persona));
+}
+
+/** Termómetro de un hotel: cuántas de sus personas están en cada valor (según lo último marcado). */
+export function termometroHotel(hotelId) {
+  const n = { bien: 0, regular: 0, preocupa: 0 };
+  personasDe(hotelId).forEach((p) => {
+    const t = termometroDe(p.id);
+    if (t && t.valor in n) n[t.valor]++;
+  });
+  return n;
+}
+
+// ── Primeros 90 días y aniversarios ─────────────────────────────────────────
+
+/** Fechas «Desde» que vienen de una carga masiva sin fecha → [{ fecha, personas }], la más reciente primero. */
+export const fechasDeCarga = () => [...idx().carga].map(([fecha, personas]) => ({ fecha, personas })).sort((a, b) => b.fecha.localeCompare(a.fecha));
+const esDeCarga = (f) => idx().carga.has(f);
+const sumarDias = (iso, n) => {
+  const d = parseISODate(iso);
+  d.setDate(d.getDate() + n);
+  return toISODate(d);
+};
+
+/** Días en su puesto más reciente (desde su «Desde»), si es una fecha real: { asignacion, dias } o null. */
+export function diasEnPuesto(personaId) {
+  const a = asignacionesActuales(personaId)
+    .filter((x) => x.data.desde && !esDeCarga(x.data.desde))
+    .sort((x, y) => y.data.desde.localeCompare(x.data.desde))[0];
+  if (!a) return null;
+  const dias = -diasDesdeHoy(a.data.desde);
+  return dias >= 0 ? { asignacion: a, dias } : null;
+}
+
+/**
+ * Primeros 90 días: el último hito alcanzado (día 30, 60 o 90) si no has hablado con ella desde 15 días antes
+ * de ese día. Deja de salir pasado el día 120. → { hito, dias } o null.
+ */
+export function hitoNuevo(personaId) {
+  const e = diasEnPuesto(personaId);
+  if (!e || e.dias < HITOS_NUEVO[0] || e.dias > FIN_NUEVO) return null;
+  const hito = [...HITOS_NUEVO].reverse().find((h) => e.dias >= h);
+  const desde = sumarDias(e.asignacion.data.desde, hito - MARGEN_HITO);
+  const c = ultimoContacto(personaId).interaccion;
+  return c && c.data.fecha >= desde ? null : { hito, dias: e.dias };
+}
+
+/** Desde cuándo está en un hotel sin cortes (aunque haya cambiado de puesto dentro). null si no hay fecha real. */
+export function enHotelDesde(personaId, hotelId) {
+  const xs = asignacionesDe(personaId).filter((a) => a.data.hotelId === hotelId && a.data.desde);
+  const actual = xs.find((a) => !a.data.hasta);
+  if (!actual) return null;
+  let desde = actual.data.desde;
+  for (let seguir = true; seguir; ) {
+    seguir = false;
+    for (const a of xs) {
+      if (a.data.hasta && a.data.desde < desde && a.data.hasta >= sumarDias(desde, -1)) {
+        desde = a.data.desde;
+        seguir = true;
+      }
+    }
+  }
+  return esDeCarga(desde) ? null : desde;
+}
+
+/** El mismo día y mes en otro año (el 29 de febrero, el 28 si el año no es bisiesto). */
+function mismoDia(iso, anio) {
+  const [, m, d] = iso.split('-').map(Number);
+  const dd = m === 2 && d === 29 && !(anio % 4 === 0 && (anio % 100 !== 0 || anio % 400 === 0)) ? 28 : d;
+  return `${anio}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+}
+
+/** Aniversarios en un hotel (años cumplidos en él, desde 1) entre dos fechas incluidas: [{ persona, hotelId, anios, fecha }]. */
+export function aniversarios(desdeISO, hastaISO, hotelId = null) {
+  const out = [];
+  personasDe(hotelId).forEach((persona) => {
+    const hs = hotelId ? [hotelId] : hotelesDe(persona.id);
+    hs.forEach((hid) => {
+      const ini = enHotelDesde(persona.id, hid);
+      if (!ini) return;
+      for (let y = Number(desdeISO.slice(0, 4)); y <= Number(hastaISO.slice(0, 4)); y++) {
+        const fecha = mismoDia(ini, y);
+        const anios = y - Number(ini.slice(0, 4));
+        if (anios >= 1 && fecha >= desdeISO && fecha <= hastaISO) out.push({ persona, hotelId: hid, anios, fecha });
+      }
+    });
+  });
+  return out.sort((a, b) => a.fecha.localeCompare(b.fecha) || porNombre(a.persona, b.persona));
+}
+
+/** Lunes y domingo de la semana de una fecha. */
+export function semanaDe(iso = hoyISO()) {
+  const d = parseISODate(iso);
+  const lunes = sumarDias(iso, -((d.getDay() + 6) % 7));
+  return { lunes, domingo: sumarDias(lunes, 6) };
 }
 
 /** Agrupa tareas pendientes: vencidas, esta semana, más adelante y sin fecha. */

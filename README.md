@@ -37,6 +37,11 @@ En el repositorio **solo está el código**. Los datos nunca salen de cada dispo
 Instalada, abre como una app más, funciona en modo avión y suele obtener **almacenamiento persistente**,
 de modo que el navegador no borra los datos aunque le falte espacio.
 
+**Atajos del icono:** en Android (y en el ordenador), manteniendo pulsado el icono de la app salen **Nueva
+interacción** y **Registrar visita**. La visita se apunta en el hotel elegido (antes mira unos segundos dónde
+estás); si ya hay una hoy, lo dice; sin hotel elegido, abre la lista para elegirlo. En iPhone no hay atajos
+(Safari no los admite).
+
 ### Actualizar
 
 Al publicar una versión nueva, sube `VERSION` en `sw.js` y `APP_VERSION` en `js/core/version.js`
@@ -79,9 +84,26 @@ después de guardar todo lo pendiente.
   interacción** contigo (de cualquier tipo). El umbral es **90 días**, o **30** si es la dirección del hotel
   (puesto «Director/a», «Director/a de hotel» o «general», «Hotel manager», «General manager», «Director/a de
   cluster» o «Cluster general manager»). Primero la
-  dirección, después quien más días lleva y al final quien nunca, por nombre. Se ven 5; **Ver todos** despliega
+  dirección, después las **personas clave** (★), quien más días lleva, quien está en sus **primeros 90 días**
+  («Día 30») y al final quien nunca, por nombre. Se ven 5; **Ver todos** despliega
   el resto. Quien ya no está en ningún hotel no sale. Encima, un **buscador** por nombre, puesto u hotel (sin tildes).
 - Lo que tiene fecha futura no cuenta: ni es una visita ni un contacto.
+
+## Seguimiento de personas
+
+Cuatro cosas pequeñas, sin formularios nuevos:
+
+| | Qué es | Dónde se ve |
+|---|---|---|
+| **¿Cómo lo ves?** | Al registrar una interacción **con una sola persona**: Bien · Regular · Me preocupa. Opcional, nada marcado de serie (tocar lo marcado lo desmarca). Manda **lo último marcado** y no caduca: una interacción después sin marcar no lo cambia | Punto de color en la ficha y en su línea de tiempo; etiqueta en el detalle de la interacción; bloque **Te preocupan · N** encima de «A quién te toca ver» (y con Todos); con un hotel, su termómetro «5 bien · 2 regular · 1 te preocupa» |
+| **Primeros 90 días** | Los días 30, 60 y 90 desde el «Desde» de su puesto más reciente (un cambio de puesto o de hotel cuenta). Si no has hablado con ella en los 15 días antes de ese día, sale en «A quién te toca ver» como **Día 30** (60, 90) hasta que registres una interacción. Pasado el día 120 deja de salir | «A quién te toca ver» y «Sin contacto reciente»; en la ficha, «día 32 de 90» |
+| **Aniversarios** | Años en el hotel (un cambio de puesto dentro del mismo hotel no los reinicia), desde el primer año. Semana de lunes a domingo | **Aniversarios esta semana** en Personas; en la ficha, «Cumple 5 años en Hotel Alfa el jueves» |
+| **Persona clave** | Casilla en la ficha (lápiz) o columna **Clave** del Excel de Personas. Mismo umbral de 90 días | ★ junto al nombre y, en «A quién te toca ver», justo después de la dirección |
+
+**Fechas «Desde» de carga:** una carga desde Excel sin «Desde» pone la fecha del día. Si una misma fecha la
+comparten **5 o más personas**, se toma como fecha de carga y no cuenta para los 90 días ni para los aniversarios
+(si no, todas saldrían como nuevas). **Ajustes → Datos** dice cuáles son, para corregirlas en la columna «Desde»
+del Excel de Personas.
 
 ## Registrar una visita
 
@@ -110,6 +132,7 @@ Una sola pantalla, pensada para apuntarla en plena conversación, con **Guardar*
 - **Con quién:** las personas marcadas suben arriba como chips (con su ✕); debajo, un buscador (por nombre o
   puesto, sin tildes) y una lista compacta con nombre y puesto. Desde la ficha de una persona, o su botón
   **Interacción**, ya viene puesta y la lista queda plegada tras «+ Añadir a alguien más».
+- **¿Cómo lo ves?** (opcional, solo con una persona): Bien · Regular · Me preocupa. Ver «Seguimiento de personas».
 - **Nota** (opcional), en la misma pantalla.
 - **Tareas**, plegadas tras **+ Añadir tarea**: qué hay que hacer y para cuándo (**Sin fecha**, de serie;
   **Mañana**, **1 semana**, **1 mes** u **Otra**, con calendario). Con **+ Otra tarea** se añaden más; las
@@ -122,6 +145,16 @@ Una sola pantalla, pensada para apuntarla en plena conversación, con **Guardar*
 En la lista de **Interacciones**, debajo del asunto: el hotel (con Todos), con quién y su puesto («Lola Gil · Jefa
 de cocina»; con varias, «Lola Gil (Jefa de cocina), Jordi Puig (Director de RRHH)», en dos renglones como mucho
 y después «y N más»).
+
+**Buscar:** encima de la lista, un buscador que mira el asunto, las notas, las tareas, las personas, su puesto, el
+tipo y el hotel, sin tildes ni mayúsculas (con varias palabras, tienen que estar todas). Busca en el hotel elegido,
+con **Buscar en todos los hoteles** para ampliar. Lo encontrado sale resaltado y, si está en una nota o una tarea,
+se ve el trozo («Nota: …de los **turnos** de verano…»).
+
+**Añadir a Outlook:** en una tarea con fecha prevista, el botón **Añadir a Outlook** crea un evento a las **9:00**
+de ese día, de **15 minutos** y con **aviso** 15 minutos antes. Título: la tarea; descripción: el hotel, con quién y
+de qué interacción viene. En el ordenador se descarga un `.ics` (al abrirlo, Outlook lo guarda). En el móvil
+se elige: el `.ics` (Outlook o el calendario del teléfono) o **Outlook web** con el evento ya relleno.
 
 **Tipos antiguos:** One-to-one, Llamada y Videollamada se ven como **Individual**, y Reunión como **Otro**. No se
 reescribe ningún dato: solo cambia cómo se ven (y, al editar una, ya se guarda con el tipo nuevo). El Excel acepta
@@ -136,13 +169,15 @@ se ve: el dato guardado es el mismo.
 Se abre para **leer**; el **lápiz** de arriba (junto a la papelera) muestra nombre, contacto y «Para recordar» para
 cambiarlos (se guardan solos; **Hecho** vuelve). De arriba abajo:
 
-- **Cabecera:** iniciales, nombre, puesto y departamento, y su hotel con desde cuándo (si está en varios, sus
-  puestos y hoteles). Debajo, el **último contacto**, en verde si está dentro de su umbral (90 días; 30 la
-  dirección) y en mostaza si se ha pasado o no hay ninguno, con el umbral al lado.
+- **Cabecera:** iniciales, nombre (con ★ si es persona clave), puesto y departamento, y su hotel con desde cuándo
+  (si está en varios, sus puestos y hoteles; en sus primeros 90 días, «día 32 de 90»), y su aniversario si es esta
+  semana. Debajo, el **último contacto**, en verde si está dentro de su umbral (90 días; 30 la
+  dirección) y en mostaza si se ha pasado o no hay ninguno, con el umbral al lado, y el **termómetro** (lo último
+  marcado en «¿Cómo lo ves?» y cuándo).
 - **Interacción**, y **Correo** y **Llamar** si en Contacto hay un correo o un teléfono (en el móvil, como iconos).
 - **Para recordar**, en una tarjeta (si está vacío, «+ Añade lo que conviene recordar»).
 - **Pendiente:** las tareas abiertas de las interacciones en las que ha estado.
-- **Interacciones**, como línea de tiempo: fecha, tipo (con su color), asunto y la primera nota. Se ven 8 y
+- **Interacciones**, como línea de tiempo: fecha, tipo (con su color), lo marcado en «¿Cómo lo ves?», asunto y la primera nota. Se ven 8 y
   «Ver las N».
 - **Hotel y puesto**, plegado al final (abierto si ahora no está en ningún hotel): Cambiar, Ya no está aquí,
   Añadir otro hotel y el histórico.
@@ -157,7 +192,7 @@ La **ruedecita** de arriba abre **Ajustes**, con cinco secciones (en el móvil, 
 | **Cargas masivas** | Plantillas y subir Excel, últimas cargas | «Cargarlos desde Excel» |
 | **General** | Tu nombre, este dispositivo y marcas | Tu inicial, arriba |
 | **Apariencia** | Tema, tamaño de letra, densidad, fotos de los hoteles, color y animaciones | |
-| **Datos** | Copias de seguridad, almacenamiento, empezar de cero y versión | |
+| **Datos** | Fechas «Desde» de carga (si las hay), copias de seguridad, almacenamiento, empezar de cero y versión | |
 
 ### Apariencia
 
@@ -262,7 +297,7 @@ Reglas por tipo:
 |---|---|---|
 | Marcas | nombre | Solo crea las que faltan (también se crean al escribirlas en Hoteles). Los logos, en la app |
 | Hoteles | código (número) | Alta o actualización, con su tipo (Hotel o Centro de operaciones). BCN no es un hotel. La foto, en la app |
-| Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie |
+| Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie. **Clave**: Sí o No (vacía, no cambia) |
 | Catálogo | código | Visible, acumulado, mejor si, objetivo y definición. Un código nuevo da de alta **un indicador propio**. No se borran: Visible = No. Un guion (-) quita el objetivo o vuelve a la definición de serie |
 | Datos de indicadores | código de hotel (o BCN) + mes | Una columna por indicador. Provisional (con fecha de corte) o cierre. Un cierre sustituye al provisional; un provisional no toca un mes cerrado ni un corte más antiguo. Corregir un cierre es volver a cargarlo: el valor anterior queda en el historial. La desviación no se carga: se calcula |
 | Interacciones y Tareas | fecha, hora, hotel, tipo y asunto | Solo altas (lo que ya está se cambia en la app). Tipo: Individual, Briefing, Otro o Visita (también los antiguos: One-to-one, Llamada y Videollamada entran como Individual; Reunión, como Otro). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
@@ -380,9 +415,9 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 |---|---|
 | `marca` | nombre y logo (imagen reducida). Su ID sale del nombre (`mar_<nombre>`): dos dispositivos no la duplican |
 | `hotel` | código de hotel (número), nombre, marca (por su nombre), tipo (hotel o centro de operaciones), foco, contexto, ubicación (lat, lon), foto (imagen reducida) y encuadre. Su ID sale del número sin ceros a la izquierda (`hot_<número>`) |
-| `persona` | nombre, contacto, contexto |
+| `persona` | nombre, contacto, contexto, clave (persona clave) |
 | `asignacion` | persona ↔ hotel con puesto, departamento y fechas: histórico de cambios de hotel. Una persona puede tener varias abiertas a la vez, una por hotel (cluster) |
-| `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra |
+| `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra y termómetro («¿Cómo lo ves?»: bien, regular o preocupa; solo con una persona) |
 | `nota` | **Lo importante**: interacción, texto, autor, fecha. Sin estado |
 | `tarea` | **Lo pendiente**: interacción, descripción, quién la registra, fecha prevista, estado y fecha real de fin |
 | `indicador` | hotel (o `bcn`, el total de Barcelona) · indicador · mes (`AAAA-MM`), valor, fecha de corte, provisional o cierre, e historial de valores anteriores |
@@ -427,6 +462,7 @@ node tests/visita.test.js
 node tests/ficha.test.js
 node tests/apariencia.test.js
 node tests/centro.test.js
+node tests/seguimiento.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -475,6 +511,12 @@ La de apariencia cambia cada ajuste y mide su efecto (tamaño del texto, aire de
 barra y lo marcado, animaciones), comprueba que se guarda solo en el dispositivo y se aplica antes de que arranque
 la app (sin parpadeo), que un valor raro o roto no rompe nada, «Volver a lo de serie», el contraste de los cuatro
 colores en claro y oscuro, y el móvil con la letra muy grande sin desbordar.
+La de seguimiento recorre el termómetro (lo último marcado manda, el del hotel, «Te preocupan» con Todos y con un
+hotel, la fila que sale solo con una persona, desmarcar, guardar y editar), los primeros 90 días (día 30 y 60, quien
+ya está vista, el cambio de puesto y las fechas de carga), los aniversarios (con un cambio de puesto dentro del
+hotel), el orden con la persona clave y su casilla, Ajustes → Datos, la columna «Clave» del Excel, el buscador de
+Interacciones (tildes, varias palabras, en todos los hoteles y el trozo resaltado), el `.ics` y el enlace de Outlook
+web, y los atajos del icono.
 
 ## Plan
 
@@ -493,6 +535,8 @@ colores en claro y oscuro, y el móvil con la letra muy grande sin desbordar.
 | **3.4 · Ficha de persona y tareas al momento** ✅ | Ficha nueva (perfil, estado del contacto, para recordar, línea de tiempo), tareas en la pantalla de nueva interacción y sin responsable, deslizar entre pestañas, Apariencia y Datos en Ajustes |
 | **3.5 · Apariencia** ✅ | Tamaño de letra, densidad, fotos de los hoteles, color de acento y animaciones, por dispositivo |
 | **3.6 · Centro de operaciones** ✅ | Tipo de hotel que no se visita ni tiene ubicación y va siempre primero; tarjeta de dirección sin botón propio |
+| **3.7 · Seguimiento de personas** ✅ | Termómetro «¿Cómo lo ves?», primeros 90 días, aniversarios, persona clave, buscador en Interacciones, «Añadir a Outlook» y atajos del icono |
+| 3.8 · Reportes | Resumen de hotel, semanal y mensual, configurables, para imprimir, copiar o compartir |
 | 4 · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

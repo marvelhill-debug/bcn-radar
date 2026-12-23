@@ -4,17 +4,17 @@
 //   quedan fijos arriba.
 // También: indicador de sincronización y service worker.
 
-import { initStore, subscribe, syncStatus, getMeta, requestPersistence } from './core/store.js';
+import { initStore, subscribe, syncStatus, getMeta, requestPersistence, get } from './core/store.js';
 import { tareasPendientes } from './core/consultas.js';
 import { flushAll } from './core/autosave.js';
-import { esc, icon, logo, fmtDateTime, vivo } from './ui.js';
+import { esc, icon, logo, fmtDateTime, vivo, toast } from './ui.js';
 import { initTheme } from './theme.js';
 import { syncLabel, syncShort } from './sync-label.js';
-import { initContexto, hotelActualId } from './contexto.js';
-import { renderZona, renderVacia, clicZona } from './views/zona.js';
+import { initContexto, hotelActualId, estadoUbicacion } from './contexto.js';
+import { renderZona, renderVacia, clicZona, openElegirHotel } from './views/zona.js';
 import { renderPersonas } from './views/personas.js';
 import { renderInteracciones, openNuevaInteraccion } from './views/interacciones.js';
-import { registrarVisita, avisoVisita, puedeVisitar } from './views/visita.js';
+import { registrarVisita, avisoVisita, puedeVisitar, visitadoHoy } from './views/visita.js';
 import { renderIndicadores } from './views/indicadores.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
 import { deslizarPestanas } from './deslizar.js';
@@ -224,8 +224,30 @@ async function boot() {
   matchMedia('(min-width: 1280px)').addEventListener('change', renderView);
   initContexto();
   if (!getMeta('author')) openBienvenida();
+  else atajo();
   requestPersistence();
   registerSW();
+}
+
+/**
+ * Atajos del icono de la app (mantenerlo pulsado): «Nueva interacción» y «Registrar visita». Llegan como
+ * ?atajo=… en la dirección, que se quita en cuanto se lee (si no, recargar repetiría la acción).
+ */
+async function atajo() {
+  const q = new URLSearchParams(location.search);
+  const a = q.get('atajo');
+  if (!a) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  if (a === 'interaccion') return openNuevaInteraccion();
+  if (a !== 'visita') return;
+  // Primero, mirar dónde estás (la app ya lo está mirando al abrir): como mucho, unos segundos.
+  for (let t = 0; t < 30 && estadoUbicacion().buscando; t++) await new Promise((r) => setTimeout(r, 200));
+  if (document.querySelector('#dlg-visita[open]')) return; // ya te lo está preguntando el aviso por ubicación
+  const id = hotelActualId();
+  if (puedeVisitar(id)) return registrarVisita(id);
+  if (id && visitadoHoy(id)) return toast(`La visita de hoy a ${get(id).data.nombre} ya está registrada.`);
+  openElegirHotel();
+  toast('Elige el hotel y pulsa «Registrar visita».', { ms: 4000 });
 }
 
 boot();

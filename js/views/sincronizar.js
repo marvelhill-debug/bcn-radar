@@ -6,7 +6,7 @@ import {
   crearExportacion, nombreArchivo, textoArchivo, marcarExportado, leerArchivo, planificar, importar,
   listarCopias, crearCopia, restaurarCopia, copiaComoArchivo,
 } from '../core/sync.js';
-import { TYPES, tipoInteraccion, TIPO_CENTRO, NOMBRE_CENTRO } from '../core/schema.js';
+import { TYPES, tipoInteraccion, TIPO_CENTRO, NOMBRE_CENTRO, nombreTermometro } from '../core/schema.js';
 import { esImagen } from '../core/imagenes.js';
 import { ENCUADRE } from './identidad.js';
 import { esc, icon, dialog, toast, confirmar, fmtDateTime, fmtFecha, plural } from '../ui.js';
@@ -166,7 +166,7 @@ const CAMPOS = {
   desde: 'Desde', hasta: 'Hasta', fecha: 'Fecha', hora: 'Hora', personaIds: 'Personas', tipo: 'Tipo', titulo: 'Asunto',
   registradoPor: 'Registrado por', interaccionId: 'Interacción', texto: 'Texto', descripcion: 'Descripción',
   responsable: 'Responsable', fechaPrevista: 'Fecha prevista', estado: 'Estado', fechaFin: 'Fecha de fin',
-  foto: 'Foto', encuadre: 'Encuadre', logo: 'Logo',
+  foto: 'Foto', encuadre: 'Encuadre', logo: 'Logo', clave: 'Persona clave', termometro: '¿Cómo lo ves?',
 };
 
 /** Campos con imagen: en un conflicto se enseña la imagen, nunca su texto. */
@@ -217,6 +217,7 @@ function abrirImportacion(pendiente, elecciones) {
     if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '';
     if (typeof v === 'boolean') return v ? 'Sí' : 'No';
     if (g === 'tipo' && src.type === 'hotel') return v === TIPO_CENTRO ? NOMBRE_CENTRO : 'Hotel';
+    if (g === 'termometro') return nombreTermometro(v);
     if (g === 'estado') return v === 'completada' ? 'Hecha' : 'Pendiente';
     if (g === 'hotelId' || g === 'personaId') return buscar(v)?.data.nombre || 'Eliminado';
     if (g === 'interaccionId') return titulo(buscar(v)) || 'Eliminada';

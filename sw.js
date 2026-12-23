@@ -2,7 +2,7 @@
 // Al publicar una versión nueva, sube VERSION (y APP_VERSION en js/core/version.js):
 // la app avisará con «Hay una versión nueva» y se actualizará cuando el usuario lo pida.
 
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 const CACHE = `bcn-radar-${VERSION}`;
 
 const ASSETS = [
@@ -19,6 +19,7 @@ const ASSETS = [
   'js/core/autosave.js',
   'js/core/carga.js',
   'js/core/borrado.js',
+  'js/core/calendario.js',
   'js/core/consultas.js',
   'js/core/db.js',
   'js/core/ids.js',
@@ -51,6 +52,8 @@ const ASSETS = [
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
+  'icons/atajo-interaccion.png',
+  'icons/atajo-visita.png',
 ];
 
 self.addEventListener('install', (event) => {

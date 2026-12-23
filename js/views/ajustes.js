@@ -7,7 +7,8 @@
 // No es una pestaña de la app: se abre con la ruedecita, con el indicador de sincronización o con tu inicial.
 
 import { getMeta, setMeta, subscribe, storageInfo, requestPersistence } from '../core/store.js';
-import { esc, icon, fmtBytes, dialog, bindAutosave, vivo, toast } from '../ui.js';
+import { esc, icon, fmtBytes, dialog, bindAutosave, vivo, toast, fmtFecha, plural } from '../ui.js';
+import { fechasDeCarga } from '../core/consultas.js';
 import { empezarDeCero } from '../core/sync.js';
 import { getThemePref, setThemePref, APARIENCIA, getApariencia, setApariencia, resetApariencia } from '../theme.js';
 import { APP_VERSION, APP_PHASE } from '../core/version.js';
@@ -82,6 +83,7 @@ export function openAjustes({ seccion = 'sync' } = {}) {
      </div>
 
      <div ${panel('info')}>
+      ${avisoFechasCarga()}
       <section class="block">
         <h3>Copias de seguridad</h3>
         <p class="hint">Se hace una automáticamente antes de cada importación que cambie datos. Se guardan las 10 últimas, en este dispositivo.</p>
@@ -292,4 +294,18 @@ export function openBienvenida() {
     if (dev) await setMeta('device', { ...getMeta('device'), name: dev });
   });
   d.querySelector('#bv-autor').focus();
+}
+
+/**
+ * Fechas «Desde» de una carga masiva sin fecha (se puso la del día de la carga): no cuentan para los primeros
+ * 90 días ni para los aniversarios hasta que se corrijan (por Excel, columna «Desde», o en la ficha).
+ */
+function avisoFechasCarga() {
+  const fs = fechasDeCarga();
+  if (!fs.length) return '';
+  const lista = fs.map((f) => `${fmtFecha(f.fecha)} (${plural(f.personas, 'persona', 'personas')})`).join(', ');
+  return `<section class="block aj-fechas-carga">
+      <h3>Fechas «Desde» de una carga</h3>
+      <p class="hint">${esc(fs.length === 1 ? 'Esta fecha la comparten' : 'Estas fechas las comparten')} muchas personas: ${esc(lista)}. Parece el día de una carga desde Excel sin «Desde», así que no cuentan para los primeros 90 días ni para los aniversarios. Si quieres que cuenten, pon la fecha real en la columna «Desde» del Excel de Personas.</p>
+    </section>`;
 }

@@ -11,10 +11,56 @@
   "orientation": "any",
   "background_color": "#F3ECE0",
   "theme_color": "#B4532F",
-  "categories": ["business", "productivity"],
+  "categories": [
+    "business",
+    "productivity"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nueva interacción",
+      "short_name": "Interacción",
+      "description": "Registrar una interacción",
+      "url": "./?atajo=interaccion",
+      "icons": [
+        {
+          "src": "icons/atajo-interaccion.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Registrar visita",
+      "short_name": "Visita",
+      "description": "Registrar la visita de hoy al hotel en el que estás",
+      "url": "./?atajo=visita",
+      "icons": [
+        {
+          "src": "icons/atajo-visita.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

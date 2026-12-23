@@ -6,14 +6,14 @@
 import { get, save, subscribe, notify, cambiarVarios } from '../core/store.js';
 import { newId } from '../core/ids.js';
 import { interaccionesDe, notasDe, tareasDe, resumenTareas, tareasPendientes, personasDe, nombrePersona, asignacionActual, hotelesDe, tituloInteraccion } from '../core/consultas.js';
-import { TYPES, TIPOS_INTERACCION, TIPO_POR_DEFECTO, TIPO_VISITA, tipoInteraccion, esCentro } from '../core/schema.js';
+import { TYPES, TIPOS_INTERACCION, TIPO_POR_DEFECTO, TIPO_VISITA, TERMOMETRO, tipoInteraccion, esCentro } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import {
   esc, icon, dialog, autosaveStatus, toast, vivo,
   fmtFecha, fmtFechaLarga, fmtDateTime, hoyISO, ahoraHM, plural, diasDesdeHoy, parseISODate, toISODate,
 } from '../ui.js';
 import {
-  autor, avatar, puestoDe, opcionesHotel, esEscritorio, filaTarea, listaPendientes, clicTarea,
+  autor, avatar, puestoDe, opcionesHotel, esEscritorio, filaTarea, listaPendientes, clicTarea, termo,
 } from './comun.js';
 import { botonBorrar, borrarInteraccion, borrarNota } from './borrar.js';
 
@@ -38,6 +38,8 @@ const ls = {
 
 let sel = ls.get(LS_SEL);
 let modo = ls.get(LS_MODO) === 'pendiente' ? 'pendiente' : 'lista';
+let busq = ''; // lo que se busca: se conserva al repintar
+let busqTodos = null; // hotel en el que se pulsó «Buscar en todos los hoteles» (deja de valer al cambiar de hotel)
 
 /** Borradores de los formularios rápidos (nota y tarea) por interacción: sobreviven a los repintados. */
 const borr = new Map();
@@ -86,8 +88,13 @@ export function renderInteracciones(el) {
 
   const vacio = `<section class="empty">${icon('chat', 32)}<p>Aún no hay interacciones${ctx ? ` en ${esc(ctx.data.nombre)}` : ''}. ${desk ? 'Pulsa «Nueva interacción»' : 'Pulsa ＋ Interacción'} para registrar la primera.</p></section>`;
 
-  const lista = ints.length
-    ? `<div class="int-list" data-scroll="lista">${ints.map((i) => itemInteraccion(i, { ctx, on: desk && i.id === sel })).join('')}</div>`
+  const lista = ints.length || (ctx && busq)
+    ? `<div class="int-list" data-scroll="lista">
+        <label class="buscador">${icon('search', 18)}<span class="sr">Buscar interacciones</span>
+          <input type="search" id="int-q" class="input" placeholder="Buscar en asuntos, notas, tareas, personas…" value="${esc(busq)}" autocomplete="off" enterkeyhint="search">
+        </label>
+        <div class="int-res" id="int-res">${resultados(ctx, desk)}</div>
+      </div>`
     : vacio;
 
   const pendiente = pend.length
@@ -124,6 +131,12 @@ export function renderInteracciones(el) {
   };
   el.onclick = (e) => {
     if (e.target.closest('[data-nueva]')) return openNuevaInteraccion();
+    const bt = e.target.closest('[data-busq-todos]');
+    if (bt) {
+      busqTodos = bt.dataset.busqTodos === '1' ? ctx?.id || null : null;
+      el.querySelector('#int-res').innerHTML = resultados(ctx, desk);
+      return;
+    }
     const it = e.target.closest('[data-int]');
     if (it) {
       if (desk) {
@@ -137,7 +150,105 @@ export function renderInteracciones(el) {
     detalleClic(e, el.querySelector('#int-det'));
   };
   el.onsubmit = (e) => detalleSubmit(e);
-  el.oninput = (e) => detalleInput(e);
+  el.oninput = (e) => {
+    if (e.target.id !== 'int-q') return detalleInput(e);
+    busq = e.target.value;
+    el.querySelector('#int-res').innerHTML = resultados(ctx, desk);
+  };
+}
+
+// ── Buscador ────────────────────────────────────────────────────────────────
+
+const normal = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const palabrasDe = (q) => normal(q).split(/\s+/).filter(Boolean);
+
+/** Todo lo que se puede buscar de una interacción, por partes (para enseñar dónde está lo encontrado). */
+function partes(i) {
+  const hid = i.data.hotelId;
+  return {
+    personas: (i.data.personaIds || []).map((pid) => {
+      const pu = get(pid) ? puestoDe(pid, hid && asignacionActual(pid, hid) ? hid : null) : '';
+      return `${nombrePersona(pid)}${pu ? ` · ${pu}` : ''}`;
+    }),
+    notas: notasDe(i.id).map((n) => n.data.texto || ''),
+    tareas: tareasDe(i.id).map((t) => t.data.descripcion || ''),
+  };
+}
+function coincide(i, palabras) {
+  const p = partes(i);
+  const todo = normal([tituloInteraccion(i), tipoInteraccion(i.data.tipo), get(i.data.hotelId)?.data.nombre, ...p.personas, ...p.notas, ...p.tareas].join('\n'));
+  return palabras.every((w) => todo.includes(w));
+}
+
+/** El texto escapado, con lo buscado entre <mark> (sin distinguir tildes ni mayúsculas). */
+export function marcar(texto, palabras) {
+  texto = String(texto || '');
+  if (!palabras?.length || !texto) return esc(texto);
+  let n = '';
+  const pos = []; // posición en el texto original de cada carácter del texto normalizado
+  for (let k = 0; k < texto.length; k++) {
+    const c = normal(texto[k]);
+    for (let j = 0; j < c.length; j++) pos.push(k);
+    n += c;
+  }
+  const rangos = [];
+  palabras.forEach((w) => {
+    for (let at = n.indexOf(w); at >= 0; at = n.indexOf(w, at + w.length)) rangos.push([pos[at], pos[at + w.length - 1] + 1]);
+  });
+  if (!rangos.length) return esc(texto);
+  rangos.sort((a, b) => a[0] - b[0]);
+  let out = '';
+  let hasta = 0;
+  rangos.forEach(([a, b]) => {
+    if (b <= hasta) return;
+    a = Math.max(a, hasta);
+    out += `${esc(texto.slice(hasta, a))}<mark>${esc(texto.slice(a, b))}</mark>`;
+    hasta = b;
+  });
+  return out + esc(texto.slice(hasta));
+}
+
+/** Trozo de un texto largo alrededor de lo encontrado: «…lo que se habló de <mark>turnos</mark> en verano…». */
+function fragmento(texto, palabras, ancho = 110) {
+  const n = normal(texto);
+  const at = Math.min(...palabras.map((w) => n.indexOf(w)).filter((x) => x >= 0));
+  if (!Number.isFinite(at) || texto.length <= ancho) return marcar(texto, palabras);
+  let ini = Math.max(0, at - 35);
+  if (ini > 0) ini = texto.indexOf(' ', ini) + 1 || ini;
+  const fin = Math.min(texto.length, ini + ancho);
+  return `${ini > 0 ? '…' : ''}${marcar(texto.slice(ini, fin).trim(), palabras)}${fin < texto.length ? '…' : ''}`;
+}
+
+/** Dónde está lo buscado que no se ve en la fila (una nota, una tarea, la quinta persona…). */
+function lineaEncontrada(i, palabras, visible) {
+  const v = normal(visible);
+  const faltan = palabras.filter((w) => !v.includes(w));
+  if (!faltan.length) return '';
+  const p = partes(i);
+  const donde = [
+    ...p.notas.map((t) => ['Nota', t]),
+    ...p.tareas.map((t) => ['Tarea', t]),
+    ...p.personas.map((t) => ['Con', t]),
+  ].find(([, t]) => faltan.some((w) => normal(t).includes(w)));
+  return donde ? `<span class="l4"><b>${donde[0]}:</b> ${fragmento(donde[1], palabras)}</span>` : '';
+}
+
+/** La lista, filtrada por lo buscado: en el hotel elegido o, si se pide, en todos. */
+function resultados(ctx, desk) {
+  const palabras = palabrasDe(busq);
+  const todos = !!(palabras.length && ctx && busqTodos === ctx.id);
+  const base = interaccionesDe({ hotelId: todos ? null : ctx?.id });
+  const ints = palabras.length ? base.filter((i) => coincide(i, palabras)) : base;
+  const donde = todos ? 'en todos los hoteles' : ctx ? `en ${ctx.data.nombre}` : '';
+  const otro = !ctx
+    ? ''
+    : todos
+      ? `<button class="link-in" type="button" data-busq-todos="0">Solo en ${esc(ctx.data.nombre)}</button>`
+      : '<button class="link-in" type="button" data-busq-todos="1">Buscar en todos los hoteles</button>';
+  const info = palabras.length
+    ? `<p class="int-busq" role="status">${ints.length ? esc(`${plural(ints.length, 'resultado', 'resultados')} ${donde}`.trim()) : esc(`Nada coincide con «${busq.trim()}» ${donde}`.trim())}${otro ? ` · ${otro}` : ''}</p>`
+    : '';
+  return info + ints.map((i) => itemInteraccion(i, { ctx: todos ? null : ctx, on: desk && i.id === sel, palabras })).join('');
 }
 
 /**
@@ -157,14 +268,17 @@ function personasConPuesto(i) {
   return ids.length > 3 ? `${xs.join(', ')} y ${ids.length - 3} más` : xs.join(', ');
 }
 
-function itemInteraccion(i, { ctx, on }) {
+function itemInteraccion(i, { ctx, on, palabras = [] }) {
   const r = resumenTareas(i.id);
   const st = r.abiertas ? `<span class="st open">${plural(r.abiertas, 'abierta', 'abiertas')}</span>` : r.total ? '<span class="st ok">Todo hecho</span>' : '';
   const l3 = [!ctx ? get(i.data.hotelId)?.data.nombre : null, personasConPuesto(i)].filter(Boolean).join(' · ');
+  const tipo = tipoInteraccion(i.data.tipo);
+  const titulo = tituloInteraccion(i);
   return `<button class="int-item${on ? ' on' : ''}" data-int="${esc(i.id)}" ${on ? 'aria-current="true"' : ''}>
-    <span class="l1"><span>${esc(fmtFecha(i.data.fecha))} · ${esc(tipoInteraccion(i.data.tipo))}</span>${st}</span>
-    <span class="l2">${esc(tituloInteraccion(i))}</span>
-    ${l3 ? `<span class="l3">${esc(l3)}</span>` : ''}
+    <span class="l1"><span>${esc(fmtFecha(i.data.fecha))} · ${marcar(tipo, palabras)}</span>${st}</span>
+    <span class="l2">${marcar(titulo, palabras)}</span>
+    ${l3 ? `<span class="l3">${marcar(l3, palabras)}</span>` : ''}
+    ${palabras.length ? lineaEncontrada(i, palabras, [tipo, titulo, l3].join(' ')) : ''}
   </button>`;
 }
 
@@ -200,6 +314,7 @@ export function renderDetalle(el, id) {
           return `<span class="chip person">${avatar(n, 'sm')}${esc(n)}${pu ? ` · ${esc(pu)}` : ''}</span>`;
         })
         .join('')}
+      ${i.data.termometro ? termo(i.data.termometro, '', 'chip') : ''}
     </div>
 
     <section class="det-sec imp">
@@ -438,6 +553,34 @@ function camposCuando(v) {
     </div>`;
 }
 
+/** «¿Cómo lo ves?»: termómetro opcional, solo con una persona. Se desmarca tocando otra vez lo marcado. */
+function camposTermometro(valor = '') {
+  return `<div class="field ni-termo" id="ni-termo" hidden>
+      <span class="lbl" id="ni-termo-l">¿Cómo lo ves? <span class="opt">(opcional)</span></span>
+      <div class="seg ni-termos" role="radiogroup" aria-labelledby="ni-termo-l">
+        ${TERMOMETRO.map(([v, l]) => `<label class="t-${v}"><input type="radio" name="ni-termo" value="${v}" ${valor === v ? 'checked' : ''}><span><i aria-hidden="true"></i>${l}</span></label>`).join('')}
+      </div>
+    </div>`;
+}
+const verTermometro = (d, elegidas) => {
+  d.querySelector('#ni-termo').hidden = elegidas.size !== 1;
+};
+/** Radios que se desmarcan al tocar otra vez el marcado (el termómetro es opcional). */
+function desmarcable(cont) {
+  let antes = null;
+  cont.addEventListener('pointerdown', (e) => {
+    const i = e.target.closest('label')?.querySelector('input');
+    antes = i?.checked ? i : null;
+  });
+  cont.addEventListener('click', (e) => {
+    const i = e.target.closest('label')?.querySelector('input');
+    if (!i || e.target !== i || antes !== i) return;
+    antes = null;
+    i.checked = false;
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
 function camposPersonas() {
   return `<div class="field ni-quien">
       <span class="lbl" id="ni-quien-l">Con quién</span>
@@ -521,6 +664,7 @@ function leerInteraccion(d, elegidas) {
     hora: d.querySelector('#ni-hora').value,
     hotelId: d.querySelector('#ni-hotel').value,
     personaIds: [...elegidas],
+    termometro: elegidas.size === 1 ? d.querySelector('input[name="ni-termo"]:checked')?.value || '' : '',
   };
 }
 
@@ -670,6 +814,7 @@ export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = nu
       <div class="ni-mas" id="ni-mas" hidden>${camposCuando(v)}</div>
       ${camposTipo(v.tipo)}
       ${camposPersonas()}
+      ${camposTermometro()}
       <div class="field">
         <label for="ni-nota">Nota <span class="opt">(opcional)</span></label>
         <textarea id="ni-nota" class="input area ni-nota" rows="3" placeholder="Lo que habéis hablado…"></textarea>
@@ -699,12 +844,15 @@ export function openNuevaInteraccion({ hotelId = hotelActualId(), personaId = nu
     plegado: true,
     // Sin hotel elegido (con «Todos»), el de la primera persona que marques.
     alCambiar: (pid) => {
+      verTermometro(d, elegidas);
       if (pid && !sel.value && hotelesDe(pid)[0]) {
         sel.value = hotelesDe(pid)[0];
         pintarCtx();
       }
     },
   });
+  verTermometro(d, elegidas);
+  desmarcable(d.querySelector('.ni-termos'));
   pintarCtx();
   ajustarTipos(d, sel.value);
   sel.addEventListener('change', () => ajustarTipos(d, sel.value));
@@ -772,6 +920,7 @@ function openEditarInteraccion(id) {
         <input id="ni-titulo" class="input" value="${esc(i.data.titulo || '')}" placeholder="${esc(tituloInteraccion({ data: { ...i.data, titulo: '' } }))}" autocomplete="off">
       </div>
       ${camposPersonas()}
+      ${camposTermometro(i.data.termometro)}
       <p class="error" id="ni-err" role="alert"></p>
       <span class="saved" id="ni-st" aria-live="polite"></span>
     </div>`,
@@ -783,7 +932,16 @@ function openEditarInteraccion(id) {
     d.querySelector('#ni-err').textContent = err;
     if (!err) saver.schedule(v);
   };
-  const quien = selectorPersonas(d, { elegidas, hotelId: () => d.querySelector('#ni-hotel').value, alCambiar: cambio });
+  const quien = selectorPersonas(d, {
+    elegidas,
+    hotelId: () => d.querySelector('#ni-hotel').value,
+    alCambiar: () => {
+      verTermometro(d, elegidas);
+      cambio();
+    },
+  });
+  verTermometro(d, elegidas);
+  desmarcable(d.querySelector('.ni-termos'));
   ajustarTipos(d, i.data.hotelId, { guardar: true });
   d.querySelector('#ni-hotel').addEventListener('change', () => {
     quien.pintar();

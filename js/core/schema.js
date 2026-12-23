@@ -30,9 +30,10 @@ export const TYPES = {
 //  marca        nombre, logo (imagen reducida, data URL)
 //  hotel        codigo, nombre, marca (nombre de la marca), tipo ('hotel' | 'centro'; vacío = hotel), foco,
 //               contexto, ubicacion {lat, lon}, foto (imagen reducida, data URL), encuadre ('arriba' | 'centro' | 'abajo')
-//  persona      nombre, contacto, contexto   (el hotel y el puesto van en asignacion)
+//  persona      nombre, contacto, contexto, clave (bool: persona clave)   (el hotel y el puesto van en asignacion)
 //  asignacion   personaId, hotelId, puesto, departamento, desde, hasta (vacío = actual)
-//  interaccion  fecha, hora, hotelId, personaIds[], tipo, titulo, registradoPor
+//  interaccion  fecha, hora, hotelId, personaIds[], tipo, titulo, registradoPor, termometro ('bien' | 'regular' |
+//               'preocupa' | ''; solo en las de una persona)
 //  nota         interaccionId, texto, registradoPor   (la fecha de registro es createdAt)
 //  tarea        interaccionId, descripcion, registradoPor, fechaPrevista, estado ('pendiente' | 'completada'),
 //               fechaFin (las anteriores a la 0.10 pueden traer responsable y responsableId: se conservan sin usarse)
@@ -49,6 +50,19 @@ export const TIPO_POR_DEFECTO = 'Individual';
 export const TIPOS_ANTIGUOS = { 'One-to-one': 'Individual', Llamada: 'Individual', Videollamada: 'Individual', Reunión: 'Otro' };
 /** El tipo tal como se ve hoy (los antiguos, con su equivalente). */
 export const tipoInteraccion = (t) => TIPOS_ANTIGUOS[t] || t || '';
+
+// Termómetro: cómo ves a la persona, en una interacción con una sola persona (opcional). Manda lo último marcado.
+export const TERMOMETRO = [['bien', 'Bien'], ['regular', 'Regular'], ['preocupa', 'Me preocupa']];
+export const nombreTermometro = (v) => TERMOMETRO.find(([k]) => k === v)?.[1] || '';
+
+// Primeros 90 días en un puesto (también tras un cambio de puesto o de hotel): al llegar a estos días, si no has
+// hablado con ella en los 15 anteriores, sale en «A quién te toca ver». Deja de salir 30 días después del último.
+export const HITOS_NUEVO = [30, 60, 90];
+export const MARGEN_HITO = 15;
+export const FIN_NUEVO = 120;
+// Una fecha «Desde» que comparten tantas personas viene de una carga masiva sin fecha (se puso la del día de la
+// carga): no cuenta como entrada real ni para los primeros 90 días ni para los aniversarios.
+export const MIN_FECHA_CARGA = 5;
 
 // Tipos de hotel. Un «Centro de operaciones» funciona como un hotel (personas, interacciones, indicadores, Excel,
 // sincronizar) salvo en que no se visita ni tiene ubicación y sale siempre el primero, sin marcarlo como foco.

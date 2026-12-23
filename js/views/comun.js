@@ -1,8 +1,10 @@
 // Piezas compartidas por las vistas: avatares, filas de tareas y selector de hotel.
 
 import { get, save, getMeta } from '../core/store.js';
-import { hoteles, hotelDeTarea, gruposPendientes, asignacionActual, asignacionesActuales, tituloInteraccion } from '../core/consultas.js';
+import { hoteles, hotelDeTarea, gruposPendientes, asignacionActual, asignacionesActuales, tituloInteraccion, nombrePersona } from '../core/consultas.js';
+import { icsEvento, enlaceOutlook, nombreIcs, HORA_EVENTO } from '../core/calendario.js';
 import { esc, icon, iniciales, fmtFecha, hoyISO, dialog, autosaveStatus, toast } from '../ui.js';
+import { nombreTermometro } from '../core/schema.js';
 import { botonBorrar, borrarTarea } from './borrar.js';
 
 export const autor = () => getMeta('author') || 'Sin nombre';
@@ -20,13 +22,24 @@ export function avatar(nombre, cls = '') {
 /** «hoy» · «ayer» · «hace 12 días» */
 export const hace = (dias) => (dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`);
 
+/** ★ junto al nombre de una persona clave. */
+export const estrella = (p) => (p?.data.clave ? `<span class="estrella" role="img" aria-label="Persona clave" title="Persona clave">${icon('star', 14)}</span>` : '');
+
+/** El termómetro con su punto de color: «Me preocupa» (y, si se da, «· hace 3 días»). */
+export const termo = (valor, extra = '', cls = '') =>
+  valor ? `<span class="termo t-${esc(valor)} ${cls}"><i aria-hidden="true"></i>${esc(nombreTermometro(valor))}${extra ? ` · ${esc(extra)}` : ''}</span>` : '';
+
+/** Etiqueta del radar: «Día 30» en los primeros 90 días; si no, «nunca» o «hace 12 días». */
+export const etiquetaRadar = ({ dias, hito }, corta = false) => (hito ? `Día ${hito}` : dias == null ? 'nunca' : corta ? `${dias} días` : hace(dias));
+
 /** Fila del radar de personas: quién es, su puesto (y sus hoteles) y cuánto hace del último contacto. */
-export function filaRadar({ persona: p, dias, fuera }, { conHotel = false } = {}) {
+export function filaRadar({ persona: p, dias, fuera, hito }, { conHotel = false } = {}) {
   const linea = conHotel ? lineaPuestos(p.id) : puestoDe(p.id, null, { departamento: false });
-  const cuando = dias == null ? 'nunca' : hace(dias);
-  return `<button class="rad-row" data-per="${esc(p.id)}" aria-label="${esc(p.data.nombre)}. Último contacto: ${esc(cuando)}">
+  const cuando = etiquetaRadar({ dias, hito });
+  const motivo = hito ? `Primeros 90 días: día ${hito}` : `Último contacto: ${cuando}`;
+  return `<button class="rad-row" data-per="${esc(p.id)}" aria-label="${esc(p.data.nombre)}. ${esc(motivo)}">
     ${avatar(p.data.nombre)}
-    <span class="rad-main"><span class="nm">${esc(p.data.nombre)}</span>${linea ? `<span class="m">${esc(linea)}</span>` : ''}</span>
+    <span class="rad-main"><span class="nm">${esc(p.data.nombre)}${estrella(p)}</span>${linea ? `<span class="m">${esc(linea)}</span>` : ''}</span>
     <span class="dias${dias == null || fuera ? ' late' : ''}">${esc(cuando)}</span>
   </button>`;
 }
@@ -173,6 +186,7 @@ export function openTarea(id, { abrirInteraccion } = {}) {
       <p class="error" id="tr-err" role="alert"></p>
       <div class="row-btns">
         <span class="saved" id="tr-st" aria-live="polite"></span>
+        <button class="btn ghost sm" type="button" data-outlook>${icon('calendar', 16)}Añadir a Outlook</button>
         ${int && abrirInteraccion ? '<button class="btn ghost sm" data-ver-int>Ver la interacción</button>' : ''}
       </div>
     </div>`,
@@ -202,4 +216,81 @@ export function openTarea(id, { abrirInteraccion } = {}) {
     await saver.flush();
     if (await borrarTarea(id)) d.close();
   });
+  d.querySelector('[data-outlook]').addEventListener('click', async () => {
+    if (!$('#tr-fecha').value) {
+      $('#tr-err').textContent = 'Pon una fecha prevista para añadirla a Outlook.';
+      $('#tr-fecha').focus();
+      return;
+    }
+    await saver.flush();
+    anadirAOutlook(id);
+  });
+}
+
+// ── Añadir a Outlook ────────────────────────────────────────────────────────
+
+/** El evento de una tarea: título = la tarea; descripción = hotel, con quién y de qué interacción viene. */
+export function eventoTarea(t) {
+  const int = get(t.data.interaccionId);
+  const hotel = hotelDeTarea(t);
+  const con = (int?.data.personaIds || []).map((pid) => {
+    const pu = hotel ? puestoDe(pid, hotel.id, { departamento: false }) : '';
+    return `${nombrePersona(pid)}${pu ? ` (${pu})` : ''}`;
+  });
+  const lineas = [
+    hotel ? `Hotel: ${hotel.data.nombre}` : '',
+    con.length ? `Con: ${con.join(', ')}` : '',
+    int ? `De: ${tituloInteraccion(int)} (${fmtFecha(int.data.fecha)})` : '',
+  ].filter(Boolean);
+  const descripcion = [...lineas, ...(lineas.length ? [''] : []), 'Tarea de BCN Radar'].join('\n');
+  return { uid: t.id, titulo: t.data.descripcion, descripcion, fecha: t.data.fechaPrevista };
+}
+
+function descargarIcs(ev) {
+  const url = URL.createObjectURL(new Blob([icsEvento(ev)], { type: 'text/calendar' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombreIcs(ev.titulo);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/**
+ * En el ordenador, descarga el .ics (al abrirlo, Outlook guarda el evento). En el móvil depende de la app
+ * que lo abra, así que se ofrecen las dos vías: el .ics o Outlook en la web con el evento relleno.
+ */
+export function anadirAOutlook(tareaId) {
+  const t = get(tareaId);
+  if (!t?.data.fechaPrevista) return;
+  const ev = eventoTarea(t);
+  const cuando = `${fmtFecha(ev.fecha)} a las ${HORA_EVENTO}, 15 minutos, con aviso`;
+  if (esEscritorio()) {
+    descargarIcs(ev);
+    toast(`Evento descargado: ábrelo para guardarlo en Outlook (${cuando}).`);
+    return;
+  }
+  const d = dialog(
+    'dlg-outlook',
+    `
+    <div class="dlg-head">
+      <h2>Añadir a Outlook</h2>
+      <button class="icon-btn" data-close aria-label="Cerrar">${icon('close')}</button>
+    </div>
+    <div class="dlg-body">
+      <p class="hint">«${esc(ev.titulo)}» · ${esc(cuando)}.</p>
+      <div class="outlook-opc">
+        <button class="btn primary" type="button" data-ics>${icon('calendar', 18)}Descargar el evento (.ics)</button>
+        <p class="hint">Ábrelo con Outlook o con el calendario del móvil.</p>
+        <a class="btn ghost" data-web href="${esc(enlaceOutlook(ev))}" target="_blank" rel="noopener">${icon('external', 18)}Abrir en Outlook web</a>
+        <p class="hint">Se abre Outlook en el navegador con el evento ya relleno: solo falta guardarlo.</p>
+      </div>
+    </div>`,
+  );
+  d.querySelector('[data-ics]').addEventListener('click', () => {
+    descargarIcs(ev);
+    d.close();
+  });
+  d.querySelector('[data-web]').addEventListener('click', () => setTimeout(() => d.close(), 300));
 }

@@ -89,8 +89,9 @@ export const HOJAS = {
       C('hotelNombre', 'Hotel', { info: true, ancho: 26, ayuda: 'Solo para que te orientes: la app no la lee.', ejemplo: 'Hotel Ejemplo' }),
       C('puesto', 'Puesto', { oblig: 'Para dar de alta', ancho: 26, ayuda: 'Si pone «Director/a de hotel», «Director/a general», «Director/a de cluster» o «Cluster general manager», cuenta como la dirección del hotel (aviso a los 30 días sin contacto).', ejemplo: 'Jefa de Recepción' }),
       C('departamento', 'Departamento', { ancho: 18, ejemplo: 'Recepción' }),
-      C('desde', 'Desde', { formato: 'fecha', ancho: 12, ayuda: 'Desde cuándo está en ese hotel y puesto. Vacía: hoy.', ejemplo: '01/03/2025' }),
+      C('desde', 'Desde', { formato: 'fecha', ancho: 12, ayuda: 'Desde cuándo está en ese hotel y puesto (cuenta para los primeros 90 días y los aniversarios). Vacía: hoy.', ejemplo: '01/03/2025' }),
       C('contacto', 'Contacto', { alias: ['email', 'correo', 'telefono'], ancho: 26, ayuda: 'Email o teléfono.', ejemplo: 'laura@ejemplo.com' }),
+      C('clave', 'Clave', { alias: ['persona clave'], lista: SI_NO, ancho: 8, ayuda: 'Sí o No: persona clave (sale con ★ y antes en «A quién te toca ver»). Vacía: no se cambia.', ejemplo: 'No' }),
       C('salida', 'Fecha de salida', { alias: ['salida', 'hasta', 'fecha salida', 'baja'], formato: 'fecha', ancho: 14, ayuda: 'Cierra su puesto en el hotel de esa fila y la persona pasa a «Antes en este hotel». Nunca se borra a nadie.', ejemplo: '' }),
     ],
     notas: [
@@ -704,6 +705,8 @@ function cargarPersonas(h, cab, ctx, res) {
     const puesto = texto(r.c.puesto);
     const dep = texto(r.c.departamento);
     const contacto = texto(r.c.contacto);
+    const esClave = siNo(r.c.clave);
+    const avisoClave = esClave === MAL ? ['Clave: pon Sí o No (no se ha cambiado).'] : [];
     const desde = fecha(r.c.desde);
     const salida = fecha(r.c.salida);
     if (desde === MAL) {
@@ -730,11 +733,16 @@ function cargarPersonas(h, cab, ctx, res) {
       }
       let pid = nuevas.get(x.clave);
       if (!pid) {
-        pid = ctx.poner('persona', newId('per'), { nombre: x.nombre, contacto, contexto: '' });
+        pid = ctx.poner('persona', newId('per'), { nombre: x.nombre, contacto, contexto: '', clave: esClave === true });
         nuevas.set(x.clave, pid);
-      } else if (contacto && contacto !== (ctx.ver(pid).contacto || '')) ctx.poner('persona', pid, { ...ctx.ver(pid), contacto });
+      } else {
+        const dN = { ...ctx.ver(pid) };
+        if (contacto) dN.contacto = contacto;
+        if (typeof esClave === 'boolean') dN.clave = esClave;
+        if (!igual(dN, ctx.ver(pid))) ctx.poner('persona', pid, dN);
+      }
       ctx.poner('asignacion', newId('asg'), { personaId: pid, hotelId: hid, puesto, departamento: dep, desde: desde || (salida ? '' : ctx.hoy), hasta: salida || '' });
-      anotar(res, r.n, et, 'nuevo');
+      anotar(res, r.n, et, 'nuevo', '', avisoClave);
       continue;
     }
 
@@ -743,10 +751,11 @@ function cargarPersonas(h, cab, ctx, res) {
     const dP = { ...prevP };
     if (x.idApp && x.nombre && x.nombre !== prevP.nombre) dP.nombre = x.nombre;
     if (contacto && contacto !== (prevP.contacto || '')) dP.contacto = contacto;
+    if (typeof esClave === 'boolean' && esClave !== !!prevP.clave) dP.clave = esClave;
     const asgs = ctx.asignacionesDe(pid);
     const etapas = []; // [{ id | null, data }]
     let problema = '';
-    let avisos = [];
+    let avisos = [...avisoClave];
 
     if (porHoteles.has(x.clave) || (!hid && hotelesAbiertos(ctx, pid).length > 1)) {
       // Varios hoteles: la fila toca solo el puesto de su hotel.
@@ -804,7 +813,7 @@ function cargarPersonas(h, cab, ctx, res) {
         if (d.hasta && d.desde && d.hasta < d.desde) problema = 'La fecha de salida es anterior a «Desde».';
         else if (!igual(d, ref.data)) etapas.push({ id: ref.id, data: d });
       }
-      if (!ref && !cambia && (desde || salida || dep)) avisos = ['Sin hotel ni puesto no se pueden apuntar «Desde», el departamento ni la salida.'];
+      if (!ref && !cambia && (desde || salida || dep)) avisos = [...avisos, 'Sin hotel ni puesto no se pueden apuntar «Desde», el departamento ni la salida.'];
     }
     if (problema) {
       no(problema);
@@ -1149,7 +1158,7 @@ function filasDe(k) {
           const refs = curs.length ? curs : [asignacionesDe(p.id)[0] || null];
           return refs.map((ref) => {
             const h = ref ? get(ref.data.hotelId) : null;
-            return [p.id, p.data.nombre, h ? numCodigo(h.data.codigo) : '', h?.data.nombre || '', ref?.data.puesto || '', ref?.data.departamento || '', fechaCelda(ref?.data.desde), p.data.contacto || '', fechaCelda(ref && !curs.length ? ref.data.hasta : '')];
+            return [p.id, p.data.nombre, h ? numCodigo(h.data.codigo) : '', h?.data.nombre || '', ref?.data.puesto || '', ref?.data.departamento || '', fechaCelda(ref?.data.desde), p.data.contacto || '', siNoTxt(p.data.clave), fechaCelda(ref && !curs.length ? ref.data.hasta : '')];
           });
         })
         .flat();
