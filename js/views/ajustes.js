@@ -1,7 +1,7 @@
 // Panel «Ajustes», en cinco secciones (pestañas arriba; en el móvil, dos arriba y tres debajo):
 //  · Sincronizar: exportar e importar entre dispositivos y los conflictos. Es la que se abre por defecto.
 //  · Cargas masivas: plantillas de Excel y subir archivos.
-//  · General: tu nombre, el del dispositivo y marcas.
+//  · General: tu nombre, el del dispositivo, cumpleaños y aniversarios (notificación y Outlook) y marcas.
 //  · Apariencia: tema, tamaño de letra, densidad, fotos de los hoteles, color y animaciones (de este dispositivo).
 //  · Datos: copias de seguridad, almacenamiento, «Empezar de cero» y la versión.
 // No es una pestaña de la app: se abre con la ruedecita, con el indicador de sincronización o con tu inicial.
@@ -12,6 +12,7 @@ import { fechasDeCarga } from '../core/consultas.js';
 import { empezarDeCero } from '../core/sync.js';
 import { getThemePref, setThemePref, APARIENCIA, getApariencia, setApariencia, resetApariencia } from '../theme.js';
 import { APP_VERSION, APP_PHASE, VERSION_MAYOR } from '../core/version.js';
+import { pintarAvisos, engancharAvisos } from './avisos.js';
 import { VERSIONES, DIAS } from '../core/historia.js';
 import { anioPorDefecto } from '../core/anio.js';
 import { openEstreno, openAnio, openHistoria, darPorVisto } from './estreno.js';
@@ -75,6 +76,8 @@ export function openAjustes({ seccion = 'sync' } = {}) {
           <small class="hint">Sirve para saber de qué dispositivo viene cada archivo al sincronizar.</small>
         </div>
       </section>
+
+      <section class="block aj-avisos" id="aj-avisos"></section>
 
       <section class="block">
         <h3>Marcas</h3>
@@ -160,6 +163,11 @@ export function openAjustes({ seccion = 'sync' } = {}) {
   pintarMarcas(marcasEl);
   engancharMarcas(marcasEl);
   const stopMarcas = vivo(marcasEl, pintarMarcas, subscribe);
+  // Cumpleaños y aniversarios: notificación y Outlook.
+  const avisosEl = d.querySelector('#aj-avisos');
+  pintarAvisos(avisosEl);
+  engancharAvisos(avisosEl);
+  const stopAvisos = vivo(avisosEl, () => pintarAvisos(avisosEl), subscribe);
   // Carga desde Excel: plantillas, subir y últimas cargas.
   const cargaEl = d.querySelector('#aj-carga');
   pintarCarga(cargaEl);
@@ -169,6 +177,7 @@ export function openAjustes({ seccion = 'sync' } = {}) {
     stop();
     stopMarcas();
     stopCarga();
+    stopAvisos();
   });
   d.addEventListener('click', (e) => {
     const tab = e.target.closest('[data-aj-sec]');

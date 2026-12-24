@@ -348,7 +348,7 @@ export function enHotelDesde(personaId, hotelId) {
 }
 
 /** El mismo día y mes en otro año (el 29 de febrero, el 28 si el año no es bisiesto). */
-function mismoDia(iso, anio) {
+export function mismoDia(iso, anio) {
   const [, m, d] = iso.split('-').map(Number);
   const dd = m === 2 && d === 29 && !(anio % 4 === 0 && (anio % 100 !== 0 || anio % 400 === 0)) ? 28 : d;
   return `${anio}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
@@ -370,6 +370,70 @@ export function aniversarios(desdeISO, hastaISO, hotelId = null) {
     });
   });
   return out.sort((a, b) => a.fecha.localeCompare(b.fecha) || porNombre(a.persona, b.persona));
+}
+
+/**
+ * Cumpleaños entre dos fechas incluidas: [{ persona, anios (los que cumple), fecha }]. Solo quien está ahora en
+ * algún hotel (o en `hotelId`): quien ya no está no sale. El 29 de febrero, el 28 si el año no es bisiesto.
+ */
+export function cumpleanos(desdeISO, hastaISO, hotelId = null) {
+  const out = [];
+  personasDe(hotelId).forEach((persona) => {
+    const n = persona.data.nacimiento;
+    if (!n || (!hotelId && !hotelesDe(persona.id).length)) return;
+    for (let y = Number(desdeISO.slice(0, 4)); y <= Number(hastaISO.slice(0, 4)); y++) {
+      const fecha = mismoDia(n, y);
+      const anios = y - Number(n.slice(0, 4));
+      if (anios >= 1 && fecha >= desdeISO && fecha <= hastaISO) out.push({ persona, anios, fecha });
+    }
+  });
+  return out.sort((a, b) => a.fecha.localeCompare(b.fecha) || porNombre(a.persona, b.persona));
+}
+
+/** Años cumplidos a una fecha (null sin fecha de nacimiento). */
+export function edad(nacimiento, hoy = hoyISO()) {
+  if (!nacimiento) return null;
+  const y = Number(hoy.slice(0, 4)) - Number(nacimiento.slice(0, 4));
+  return hoy.slice(5) >= nacimiento.slice(5) ? y : y - 1;
+}
+
+/** Días 30, 60 y 90 de su puesto más reciente que caen entre dos fechas: [{ persona, hotelId, hito, fecha }]. */
+export function hitosEntre(desdeISO, hastaISO, hotelId = null) {
+  const out = [];
+  personasDe(hotelId).forEach((persona) => {
+    const e = diasEnPuesto(persona.id);
+    if (!e) return;
+    HITOS_NUEVO.forEach((hito) => {
+      const fecha = sumarDias(e.asignacion.data.desde, hito);
+      if (fecha >= desdeISO && fecha <= hastaISO) out.push({ persona, hotelId: e.asignacion.data.hotelId, hito, fecha });
+    });
+  });
+  return out.sort((a, b) => a.fecha.localeCompare(b.fecha) || porNombre(a.persona, b.persona));
+}
+
+const ORDEN_EVENTO = { cumple: 0, aniv: 1, hito: 2 };
+
+/**
+ * Lo que pasa con las personas entre dos fechas: cumpleaños, aniversarios en el hotel y días 30/60/90, por fecha
+ * y en ese orden → [{ tipo: 'cumple' | 'aniv' | 'hito', persona, fecha, anios?, hotelId?, hito? }].
+ */
+export function eventosPersonas(desdeISO, hastaISO, hotelId = null) {
+  return [
+    ...cumpleanos(desdeISO, hastaISO, hotelId).map((x) => ({ tipo: 'cumple', ...x })),
+    ...aniversarios(desdeISO, hastaISO, hotelId).map((x) => ({ tipo: 'aniv', ...x })),
+    ...hitosEntre(desdeISO, hastaISO, hotelId).map((x) => ({ tipo: 'hito', ...x })),
+  ].sort((a, b) => a.fecha.localeCompare(b.fecha) || ORDEN_EVENTO[a.tipo] - ORDEN_EVENTO[b.tipo] || porNombre(a.persona, b.persona));
+}
+
+/**
+ * Los días que enseña «Hoy»: hoy; el viernes, también el sábado y el domingo; el lunes, también el fin de semana
+ * que acaba de pasar (por si no abriste la app). → { desde, hasta, extra: '' | 'finde' | 'finde-pasado' }
+ */
+export function ventanaHoy(hoy = hoyISO()) {
+  const dia = parseISODate(hoy).getDay();
+  if (dia === 5) return { desde: hoy, hasta: sumarDias(hoy, 2), extra: 'finde' };
+  if (dia === 1) return { desde: sumarDias(hoy, -2), hasta: hoy, extra: 'finde-pasado' };
+  return { desde: hoy, hasta: hoy, extra: '' };
 }
 
 /** Lunes y domingo de la semana de una fecha. */

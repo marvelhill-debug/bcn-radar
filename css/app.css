@@ -159,6 +159,29 @@ a { color: var(--accent-text); }
 .toca-chip.nuevo .dias { color: var(--olive-text); }
 .aniv { gap: 0; }
 .aniv .rad-row .dias.hoy { color: var(--olive-text); }
+/* «Hoy»: cumpleaños, aniversarios y días 30/60/90 (con «Felicitar») */
+.hoy-per { gap: 0; margin-bottom: 12px; }
+.hoy-per h2::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--mustard); vertical-align: 2px; }
+.hoy-fila { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+.sec-head + .hoy-fila { border-top: 0; }
+.hoy-fila > .rad-row { flex: 1; min-width: 0; border-top: 0; }
+.hoy-fel { flex: none; }
+.hoy-que { display: flex !important; align-items: center; gap: 5px; }
+.hoy-que svg { flex: none; }
+.ev-cumple .hoy-que svg { color: var(--accent); }
+.ev-aniv .hoy-que svg { color: var(--mustard); }
+.ev-hito .hoy-que svg { color: var(--st-ok); }
+.hoy-per .rad-row .dias.hoy { color: var(--olive-text); }
+.hoy-per .rad-row .dias.paso { font-weight: 500; }
+.per-nac { display: flex; align-items: center; gap: 5px; }
+/* Ajustes → cumpleaños y aniversarios */
+.aj-avisos h3 { display: flex; align-items: center; gap: 8px; }
+.aj-avisos h3 svg { color: var(--mustard); }
+.aj-avisos .av-no { color: var(--accent-text, var(--accent)); }
+.av-outlook { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.av-outlook .row-btns { align-items: center; flex-wrap: wrap; }
+.av-outlook .hint svg { vertical-align: -3px; color: var(--st-ok); }
+.per-nac svg { color: var(--accent); flex: none; }
 .termo-hotel { margin-top: 8px; }
 /* Persona clave */
 .estrella { display: inline-flex; margin-left: 5px; color: var(--mustard); vertical-align: -1px; }
@@ -1585,6 +1608,7 @@ a.btn { text-decoration: none; }
 .rg-ag-i i.tarea, .rg-ag-l li > i.tarea { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
 .rg-ag-i i.hito, .rg-ag-l li > i.hito { background: var(--olive-soft); }
 .rg-ag-i i.aniv, .rg-ag-l li > i.aniv { background: color-mix(in oklab, var(--mustard) 30%, var(--surface)); }
+.rg-ag-i i.cumple, .rg-ag-l li > i.cumple { background: color-mix(in oklab, var(--accent) 22%, var(--surface)); }
 .rg-ag-l { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .rg-ag-l li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: center; font-size: calc(14px * var(--letra)); }
 .rg-ag-l .m { color: var(--muted); }

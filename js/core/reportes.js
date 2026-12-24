@@ -8,7 +8,7 @@
 import { get, list, save } from './store.js';
 import {
   hoteles, personasDe, interaccionesDe, tituloInteraccion, hotelDeTarea, tareasPendientes, ultimaVisita,
-  ultimoContacto, umbralContacto, radarPersonas, direccionDe, asignacionActual, hotelesDe, diasEnPuesto, aniversarios,
+  ultimoContacto, umbralContacto, radarPersonas, direccionDe, asignacionActual, hotelesDe, diasEnPuesto, aniversarios, cumpleanos,
   preocupan, semanaDe, sumarDias, esDireccion, termometroA, intsDePersona,
 } from './consultas.js';
 import { TIPO_VISITA, tipoInteraccion, esCentro, HITOS_NUEVO, fmtPuesto, nombreTermometro, GENEROS } from './schema.js';
@@ -38,7 +38,7 @@ export const SECCIONES = {
   hoy: [
     ['situacion', 'El hotel: quién lo dirige, última visita y cobertura a hoy (con todos, el tablero: lo más urgente arriba)', true],
     ['animo', 'Ánimo: el índice, el equipo en bolitas (con todos, el semáforo por hotel), lo que dicen los datos y quién te preocupa', true],
-    ['personas', 'Personas: clave sin contacto, a quién te toca ver, primeros 90 días y aniversarios de los próximos 30 días', true],
+    ['personas', 'Personas: clave sin contacto, a quién te toca ver, primeros 90 días, aniversarios y cumpleaños de los próximos 30 días', true],
     ['pendiente', 'Lo pendiente: lo vencido por antigüedad y lo que está por vencer', true],
     ['indicadores', 'Indicadores: tarjetas con el último dato frente al objetivo, el año y 12 meses', true],
     ['anio', 'El año hasta hoy: visitas, interacciones y personas, mes a mes', true],
@@ -49,7 +49,7 @@ export const SECCIONES = {
     ['hoteles', COMUNES.hoteles, true],
     ['tareas', COMUNES.tareas, true],
     ['animo', 'Ánimo: el índice al acabar la semana y quién te preocupa', true],
-    ['viene', 'Lo que viene la semana próxima: tareas, días 30/60/90 y aniversarios, día a día', true],
+    ['viene', 'Lo que viene la semana próxima: tareas, días 30/60/90, aniversarios y cumpleaños, día a día', true],
     ['datos', 'Lo que dicen los datos de la semana', true],
     ['interacciones', COMUNES.interacciones, false],
   ],
@@ -267,6 +267,7 @@ function bloquesViene(a, b, hotelId) {
   });
   hitos.sort((x, y) => x.f.localeCompare(y.f));
   const aniv = aniversarios(a, b, hotelId).map((x) => ({ txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${plural(x.anios, 'año', 'años')} en ${nombreHotel(x.hotelId)}`, meta: diaCorto(x.fecha) }));
+  const cumples = cumpleanos(a, b, hotelId).map((x) => ({ txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${plural(x.anios, 'año', 'años')}`, meta: [quien(x.persona.id, hotelId, conHotel), diaCorto(x.fecha)].filter(Boolean).join(' · ') }));
   return [
     { t: 'sub', txt: `Tareas que vencen · ${tareas.length}` },
     lista(tareas, 'Ninguna.'),
@@ -274,6 +275,8 @@ function bloquesViene(a, b, hotelId) {
     lista(hitos.map(({ txt, meta }) => ({ txt, meta })), 'Nadie llega al día 30, 60 o 90.'),
     { t: 'sub', txt: `Aniversarios · ${aniv.length}` },
     lista(aniv, 'Ninguno.'),
+    { t: 'sub', txt: `Cumpleaños · ${cumples.length}` },
+    lista(cumples, 'Ninguno.'),
   ];
 }
 
@@ -805,7 +808,8 @@ function bloqueAgenda(a, hotelId) {
       if (enRango(f, a, b)) xs.push({ f, ic: '🌱', k: 'hito', txt: `Día ${h} · ${p.data.nombre}${estrella(p)}`, meta: quien(p.id, e.asignacion.data.hotelId, conHotel) });
     });
   });
-  aniversarios(a, b, hotelId).forEach((x) => xs.push({ f: x.fecha, ic: '🎂', k: 'aniv', txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${plural(x.anios, 'año', 'años')} en ${nombreHotel(x.hotelId)}`, meta: '' }));
+  cumpleanos(a, b, hotelId).forEach((x) => xs.push({ f: x.fecha, ic: '🎂', k: 'cumple', txt: `${x.persona.data.nombre}${estrella(x.persona)} · cumple ${x.anios}`, meta: quien(x.persona.id, hotelId, conHotel) }));
+  aniversarios(a, b, hotelId).forEach((x) => xs.push({ f: x.fecha, ic: '🎉', k: 'aniv', txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${plural(x.anios, 'año', 'años')} en ${nombreHotel(x.hotelId)}`, meta: '' }));
   xs.sort((x, y) => x.f.localeCompare(y.f));
   const dias = Array.from({ length: 7 }, (_, k) => {
     const f = sumarDias(a, k);
@@ -1026,6 +1030,7 @@ export function reporteHoy(hotelId = null) {
       .sort((x, y) => x.e.dias - y.e.dias)
       .map(({ p, e }) => ({ txt: `${p.data.nombre}${estrella(p)}`, meta: quien(p.id, hotelId || e.asignacion.data.hotelId, conHotel), dia: e.dias }));
     const aniv = aniversarios(hoy, sumarDias(hoy, 30), hotelId).map((x) => ({ ...x, meta: [conHotel ? nombreHotel(x.hotelId) : '', `${plural(x.anios, 'año', 'años')}`, diaCorto(x.fecha)].filter(Boolean).join(' · ') }));
+    const cumples = cumpleanos(hoy, sumarDias(hoy, 30), hotelId).map((x) => ({ ...x, meta: [quien(x.persona.id, hotelId, conHotel), `cumple ${x.anios}`, diaCorto(x.fecha)].filter(Boolean).join(' · ') }));
     out.push(
       seccion('hoy', 'personas', 'Personas', [
         { t: 'sub', txt: `Personas clave sin contacto · ${claveSin.length}` },
@@ -1036,6 +1041,8 @@ export function reporteHoy(hotelId = null) {
         bloquePista(nuevos, 'Nadie.'),
         { t: 'sub', txt: `Aniversarios de los próximos 30 días · ${aniv.length}` },
         bloqueTira(hoy, 31, aniv),
+        { t: 'sub', txt: `Cumpleaños de los próximos 30 días · ${cumples.length}` },
+        bloqueTira(hoy, 31, cumples),
       ]),
     );
   }

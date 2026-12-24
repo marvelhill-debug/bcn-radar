@@ -156,11 +156,13 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   const preo = limpio(await page.textContent('.per-lado .preocupan'));
   ok(preo.startsWith('Te preocupan · 2'), `Bloque «Te preocupan · 2» (${preo.slice(0, 60)})`);
   const lado = await page.$$eval('.per-lado > section', (xs) => xs.map((x) => x.getAttribute('aria-label') || x.className));
-  ok(/preocupan/i.test(lado[0]), `Encima de «Sin contacto reciente» (${lado.join(' | ')})`);
+  ok(/^hoy$/i.test(lado[0]) && /preocupan/i.test(lado[1]), `«Hoy» arriba del todo; «Te preocupan», encima de «Sin contacto reciente» (${lado.join(' | ')})`);
   const nilRadar = limpio(await page.textContent('.per-lado [data-per="per_nil"]'));
   ok(nilRadar.includes('Día 30'), `Nil sale con «Día 30» (${nilRadar})`);
+  const hoyTxt = await page.$$eval('.per-lado .hoy-per .hoy-fila', (xs) => xs.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
+  ok(hoyTxt.some((t) => t.includes('Lola Gil') && t.includes('4 años en Hotel Alfa') && t.includes('hoy')), `«Hoy»: Lola, 4 años en Hotel Alfa (${hoyTxt.join(' | ')})`);
   const anivTxt = await page.$$eval('.per-lado .aniv .rad-row', (xs) => xs.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
-  ok(anivTxt.length === 2 && anivTxt.some((t) => t.includes('Lola Gil') && t.includes('4 años en Hotel Alfa') && t.includes('hoy')), `«Aniversarios esta semana»: Lola, 4 años en Hotel Alfa, hoy (${anivTxt.join(' | ')})`);
+  ok(hoyTxt.length === 2 && anivTxt.length === 0, `Los dos aniversarios son hoy: salen en «Hoy» y no se repiten en «Esta semana» (${anivTxt.join(' | ')})`);
   ok(await page.isVisible('.per-list [data-per="per_lola"] .estrella'), 'Lola (clave) con ★ en el directorio');
   ok(!(await page.isVisible('.per-list [data-per="per_rita"] .estrella')), 'Rita, sin estrella');
   const cols = await page.evaluate(() => {

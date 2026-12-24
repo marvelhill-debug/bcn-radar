@@ -32,7 +32,8 @@ export const TYPES = {
 //  hotel        codigo, nombre, marca (nombre de la marca), tipo ('hotel' | 'centro'; vacío = hotel), foco,
 //               contexto, ubicacion {lat, lon}, foto (imagen reducida, data URL), encuadre ('arriba' | 'centro' | 'abajo')
 //  persona      nombre, contacto, contexto, clave (bool: persona clave), genero ('mujer' | 'hombre' | 'otro' | '':
-//               sin indicar)   (el hotel y el puesto van en asignacion)
+//               sin indicar), nacimiento (AAAA-MM-DD, para su cumpleaños; vacío = sin dato)
+//               (el hotel y el puesto van en asignacion)
 //  asignacion   personaId, hotelId, puesto, departamento, desde, hasta (vacío = actual)
 //  interaccion  fecha, hora, hotelId, personaIds[], tipo, titulo, registradoPor, termometro ('bien' | 'regular' |
 //               'preocupa' | ''; vale para todas las personas de la interacción)

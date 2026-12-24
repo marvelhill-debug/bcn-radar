@@ -19,6 +19,7 @@ import { renderIndicadores } from './views/indicadores.js';
 import { openAjustes, openBienvenida } from './views/ajustes.js';
 import { openReportes } from './views/reportes.js';
 import { alArrancar } from './views/estreno.js';
+import { iniciarAvisos } from './views/avisos.js';
 import { deslizarPestanas } from './deslizar.js';
 
 // Tres pestañas, debajo del selector de hotel. La app abre en Personas («A quién te toca ver»).
@@ -234,6 +235,7 @@ async function boot() {
   else alArrancar();
   requestPersistence();
   registerSW();
+  iniciarAvisos();
 }
 
 /**

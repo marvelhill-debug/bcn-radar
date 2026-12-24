@@ -74,6 +74,37 @@ export function icsEvento({ uid, titulo, descripcion = '', fecha }, ahora = new 
     .concat('\r\n');
 }
 
+/**
+ * Un .ics con varios eventos que se repiten cada año (cumpleaños y aniversarios), a las 9:00, 15 minutos, con aviso a
+ * esa hora. `evs`: [{ uid, titulo, descripcion, fecha (la próxima vez, AAAA-MM-DD), finDeFebrero }]. El 29 de febrero
+ * se repite el último día de febrero (el 28 si el año no es bisiesto).
+ */
+export function icsAnual(evs, ahora = new Date()) {
+  const lineas = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BCN Radar//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Cumpleaños y aniversarios'];
+  evs.forEach((ev) => {
+    const { ini, fin } = horas(ev.fecha);
+    lineas.push(
+      'BEGIN:VEVENT',
+      `UID:${ev.uid}@bcn-radar`,
+      `DTSTAMP:${utc(ahora)}`,
+      `DTSTART:${local(ini)}`,
+      `DTEND:${local(fin)}`,
+      ev.finDeFebrero ? 'RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1' : 'RRULE:FREQ=YEARLY',
+      `SUMMARY:${txt(ev.titulo)}`,
+      ...(ev.descripcion ? [`DESCRIPTION:${txt(ev.descripcion)}`] : []),
+      'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${txt(ev.titulo)}`,
+      'TRIGGER:-PT0M',
+      'END:VALARM',
+      'END:VEVENT',
+    );
+  });
+  lineas.push('END:VCALENDAR');
+  return lineas.map(plegar).join('\r\n').concat('\r\n');
+}
+
 /** Fecha y hora con la diferencia horaria local de ese día: 2026-03-02T09:00:00+01:00. */
 function conZona(f) {
   const off = -f.getTimezoneOffset();

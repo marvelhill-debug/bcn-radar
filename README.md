@@ -4,9 +4,9 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **versión estable** (v1.1.0: los indicadores, compactos y en barras). Desde la 1.0 ya no está en
+> Estado: **versión estable** (v1.2.0: cumpleaños, «Hoy» en Personas y avisos). Desde la 1.0 ya no está en
 > construcción: los datos y la sincronización no cambiarán de forma que rompa lo que tienes. Las novedades llegan
-> como 1.1, 1.2…; los arreglos, como 1.1.1.
+> como 1.2, 1.3…; los arreglos, como 1.2.1.
 > Ver «La 1.0» y el plan más abajo.
 
 ## Probarla en local
@@ -101,6 +101,31 @@ Cuatro cosas pequeñas, sin formularios nuevos:
 | **Aniversarios** | Años en el hotel (un cambio de puesto dentro del mismo hotel no los reinicia), desde el primer año. Semana de lunes a domingo | **Aniversarios esta semana** en Personas; en la ficha, «Cumple 5 años en Hotel Alfa el jueves» |
 | **Persona clave** | Casilla en la ficha (lápiz) o columna **Clave** del Excel de Personas. Mismo umbral de 90 días | ★ junto al nombre y, en «A quién te toca ver», justo después de la dirección |
 | **Género** | Mujer · Hombre · Otro · Sin indicar (de serie), en la ficha (lápiz), al dar de alta o en la columna **Género** del Excel de Personas. Nunca se deduce del nombre | Solo en el reporte de género, en cifras |
+| **Cumpleaños** | **Fecha de nacimiento** (opcional), en la ficha (lápiz), al dar de alta o en la columna **Fecha de nacimiento** del Excel de Personas. Sin fechas futuras. El 29 de febrero, el 28 los años que no son bisiestos. Quien ya no está en ningún hotel no sale | **Hoy** y **Esta semana** en Personas; en la ficha, «17 de diciembre · 40 años» y «Hoy es su cumpleaños» o «Cumple 36 años el sábado»; en los reportes; en el aviso y en Outlook |
+| **Incorporación** | No hay un campo aparte: es el **«Desde»** de cada puesto (al dar de alta, al cambiar de hotel o puesto, o en la columna **Desde** del Excel de Personas, que también corrige la de un puesto que ya existe) | Los aniversarios cuentan desde que entró en ese hotel; los días 30/60/90, desde su puesto más reciente |
+
+### «Hoy» en Personas
+
+Arriba del todo (con «Todos» y con un hotel), **solo si hay algo**: los **cumpleaños**, los **aniversarios** en el
+hotel y los **días 30, 60 y 90** de las incorporaciones, por ese orden. El **viernes** enseña también lo del sábado
+y el domingo («mañana», «el domingo»); el **lunes**, lo del fin de semana que acaba de pasar («el sábado», «ayer»,
+en gris), por si no abriste la app. Cada fila abre la ficha y, en cumpleaños y aniversarios, **Felicitar** abre un
+correo con el asunto puesto («¡Feliz cumpleaños!» o «¡Feliz aniversario!») o, si solo hay teléfono, la llamada.
+Debajo, **Esta semana** (de lunes a domingo) recoge los cumpleaños y aniversarios de los otros días, sin repetir
+los de «Hoy».
+
+### Avisos (Ajustes → General → Cumpleaños y aniversarios)
+
+- **Notificación** (casilla, apagada de serie): sin nombres, para que no salgan en la pantalla de bloqueo
+  («Hoy: 2 cumpleaños, 1 aniversario y 1 incorporación en su día 90.»); tocarla abre Personas. BCN Radar no tiene
+  servidor, así que no puede avisar a una hora fija: **Chrome o Edge** despiertan la app **instalada** más o menos
+  una vez al día (sincronización periódica) y el service worker mira lo que la app dejó preparado para ese día (los
+  próximos 60 días, al abrirla y cada vez que cambian los datos). Una notificación por día, como mucho. En iPhone y
+  en otros navegadores no se puede: la casilla lo dice y se queda sin marcar.
+- **Añadir a Outlook**: todos los cumpleaños y aniversarios como **eventos que se repiten cada año**, a las 9:00,
+  15 minutos, con aviso a esa hora (sin el año de nacimiento). Se recuerda en este dispositivo cuáles has añadido:
+  la siguiente vez el botón dice «Añadir los nuevos · N» y solo van esos. Si cambias una fecha, el evento sale
+  como nuevo: borra el antiguo en Outlook.
 
 **Fechas «Desde» de carga:** una carga desde Excel sin «Desde» pone la fecha del día. Si una misma fecha la
 comparten **5 o más personas**, se toma como fecha de carga y no cuenta para los 90 días ni para los aniversarios
@@ -182,8 +207,8 @@ Se abre para **leer**; el **lápiz** de arriba (junto a la papelera) muestra nom
 cambiarlos (se guardan solos; **Hecho** vuelve). De arriba abajo:
 
 - **Cabecera:** iniciales, nombre (con ★ si es persona clave), puesto y departamento, y su hotel con desde cuándo
-  (si está en varios, sus puestos y hoteles; en sus primeros 90 días, «día 32 de 90»), y su aniversario si es esta
-  semana. Debajo, el **último contacto**, en verde si está dentro de su umbral (90 días; 30 la
+  (si está en varios, sus puestos y hoteles; en sus primeros 90 días, «día 32 de 90»), su cumpleaños y su edad
+  («17 de diciembre · 40 años») y, si es esta semana, su cumpleaños y su aniversario. Debajo, el **último contacto**, en verde si está dentro de su umbral (90 días; 30 la
   dirección) y en mostaza si se ha pasado o no hay ninguno, con el umbral al lado, y el **termómetro** (lo último
   marcado en «¿Cómo lo ves?» y cuándo).
 - **Interacción**, y **Correo** y **Llamar** si en Contacto hay un correo o un teléfono (en el móvil, como iconos).
@@ -301,7 +326,7 @@ La **ruedecita** de arriba abre **Ajustes**, con cinco secciones (en el móvil, 
 |---|---|---|
 | **Sincronizar** (la de serie) | Exportar, importar, conflictos | El indicador 🟢🟠🔴 de arriba |
 | **Cargas masivas** | Plantillas y subir Excel, últimas cargas | «Cargarlos desde Excel» |
-| **General** | Tu nombre (con tu inicial), este dispositivo y marcas | Tu inicial, arriba (en el ordenador) |
+| **General** | Tu nombre (con tu inicial), este dispositivo, cumpleaños y aniversarios (la notificación y «Añadir a Outlook») y marcas | Tu inicial, arriba (en el ordenador) |
 | **Apariencia** | Tema, tamaño de letra, densidad, fotos de los hoteles, color y animaciones | |
 | **Datos** | Fechas «Desde» de carga (si las hay), copias de seguridad, almacenamiento, empezar de cero y «Acerca de BCN Radar» (el sello 1.0, la versión, «Cómo hemos llegado aquí» y tu año) | |
 
@@ -422,7 +447,7 @@ Reglas por tipo:
 |---|---|---|
 | Marcas | nombre | Solo crea las que faltan (también se crean al escribirlas en Hoteles). Los logos, en la app |
 | Hoteles | código (número) | Alta o actualización, con su tipo (Hotel o Centro de operaciones). BCN no es un hotel. La foto, en la app |
-| Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie. **Clave**: Sí o No; **Género**: Mujer, Hombre u Otro (también femenino o masculino; otra cosa avisa y no se pone); **Para recordar**: el texto de la ficha. Vacías, no cambian; un guion (-) vacía el contacto, «Para recordar» o el género |
+| Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie. **Clave**: Sí o No; **Género**: Mujer, Hombre u Otro (también femenino o masculino; otra cosa avisa y no se pone); **Fecha de nacimiento**: dd/mm/aaaa (una fecha que no existe o futura avisa y no se pone); **Para recordar**: el texto de la ficha. Vacías, no cambian; un guion (-) vacía el contacto, «Para recordar», el género o la fecha de nacimiento |
 | Catálogo | código | Visible, acumulado, mejor si, objetivo y definición. Un código nuevo da de alta **un indicador propio**. No se borran: Visible = No. Un guion (-) quita el objetivo o vuelve a la definición de serie |
 | Datos de indicadores | código de hotel (o BCN) + mes | Una columna por indicador. Provisional (con fecha de corte) o cierre. Un cierre sustituye al provisional; un provisional no toca un mes cerrado ni un corte más antiguo. El mismo valor no cambia nada (salvo cerrar un provisional). Corregir un cierre es volver a cargarlo: el valor anterior queda en el historial. La desviación no se carga: se calcula |
 | Interacciones y Tareas | **ID app** o, si no hay, fecha, hora, hotel, tipo y asunto | Con **ID app**, se sobrescribe lo que cambies (fecha, hotel, tipo, asunto, personas, «¿Cómo lo ves?», la nota si tiene una sola; en las tareas, descripción, fechas y estado, sin que haga falta la hoja de Interacciones); un guion (-) vacía el asunto, las personas, el semáforo o la fecha prevista. Sin ID app, es un alta (y si ya existe igual, «Ya la tenías: no se toca»). Tipo: Individual, Briefing, Grupal o Visita (también los antiguos: One-to-one, Llamada y Videollamada entran como Individual; Reunión y Otro, como Grupal). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. **¿Cómo lo ves?**: Bien, Regular o Me preocupa, para todas sus personas (otra cosa avisa y se carga sin él). **Una visita es solo una visita**: si trae personas o «¿Cómo lo ves?», se carga sin ellos y lo dice; una segunda visita al mismo hotel el mismo día se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
@@ -540,7 +565,7 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 |---|---|
 | `marca` | nombre y logo (imagen reducida). Su ID sale del nombre (`mar_<nombre>`): dos dispositivos no la duplican |
 | `hotel` | código de hotel (número), nombre, marca (por su nombre), tipo (hotel o centro de operaciones), foco, contexto, ubicación (lat, lon), foto (imagen reducida) y encuadre. Su ID sale del número sin ceros a la izquierda (`hot_<número>`) |
-| `persona` | nombre, contacto, contexto («Para recordar»), clave (persona clave) y género (`mujer`, `hombre`, `otro` o vacío: sin indicar) |
+| `persona` | nombre, contacto, contexto («Para recordar»), clave (persona clave), género (`mujer`, `hombre`, `otro` o vacío: sin indicar) y nacimiento (`AAAA-MM-DD` o vacío) |
 | `asignacion` | persona ↔ hotel con puesto, departamento y fechas: histórico de cambios de hotel. Una persona puede tener varias abiertas a la vez, una por hotel (cluster) |
 | `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra y termómetro («¿Cómo lo ves?»: bien, regular o preocupa; vale para todas sus personas) |
 | `nota` | **Lo importante**: interacción, texto, autor, fecha. Sin estado |
@@ -591,6 +616,7 @@ node tests/centro.test.js
 node tests/seguimiento.test.js
 node tests/reportes.test.js
 node tests/estreno.test.js
+node tests/cumpleanos.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -671,6 +697,13 @@ color, moverse con toques, flechas y deslizando, los años, la tarjeta de 1080 �
 copia, cuándo se abre solo (del 15 de diciembre, una vez, con 10 apuntes o más), la historia, el sello, el huevo
 de pascua, el pie de los reportes, sin animaciones y el móvil sin salirse ni hacer scroll.
 
+La de cumpleaños fija la fecha (jueves 17 de diciembre de 2026) y comprueba las cuentas (años que cumple, edad, el
+29 de febrero, quien ya no está), «Hoy» con «Todos» y con un hotel (orden, «Felicitar» con correo o teléfono, la
+ficha), «Esta semana» sin repetir, la fecha en la ficha y en el alta (sin futuras), el Excel (la columna en la
+plantilla con tus datos, cambiar, avisos, quitar con «-» y alta), los reportes, el .ics de cada año (y «los
+nuevos»), la casilla del aviso (con y sin permiso), lo preparado sin nombres, el service worker que avisa una vez
+al día, el viernes, el lunes, un día sin nada y el móvil.
+
 ## Plan
 
 | Fase | Contenido |
@@ -696,6 +729,7 @@ de pascua, el pie de los reportes, sin animaciones y el móvil sin salirse ni ha
 | **3.12 · A hoy, semanal y mensual en gráficos** ✅ | Tablero de hoteles, personas con su bolita, pista de 90 días, tira de aniversarios, vencidas por antigüedad, tarjetas de indicadores, el año en barras; los 7 días y los hoteles tocados, por hotel con bolitas, agenda día a día; titular del mes, barritas de 6 meses, calendario, cobertura en barras; «Lo que dicen los datos» de la semana y del mes |
 | **1.0 · Primera versión estable** ✅ | El estreno (radar con tus hoteles y confeti), tu año en BCN Radar con su tarjeta para compartir y la copia de seguridad, «Cómo hemos llegado aquí», el sello 1.0 y su huevo de pascua |
 | **1.1 · Indicadores compactos** ✅ | Con «Todos»: el total BCN con su línea de 12 meses al lado, cada hotel en una línea con su barra (verde si cumple el objetivo, terracota si no), «x de y en objetivo» y lo que no tiene datos del mes en una línea al final |
+| **1.2 · Cumpleaños y «Hoy»** ✅ | Fecha de nacimiento (ficha, alta y Excel), «Hoy» arriba de Personas (cumpleaños, aniversarios y días 30/60/90; viernes con el finde y lunes con el que pasó) con «Felicitar», «Esta semana», cumpleaños en los reportes, la notificación sin nombres y Outlook con eventos de cada año |
 | 1.x · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con
