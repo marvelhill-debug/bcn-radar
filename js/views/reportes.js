@@ -12,12 +12,13 @@ import {
   REPORTES, SECCIONES, PRIVADAS, SIN_PERIODO, configReporte, ponerSeccion, reporteDeSerie, esDeSerie, periodo, moverPeriodo,
   reporte, textoReporte, mesDe, objetivoGenero, ponerObjetivoGenero,
 } from '../core/reportes.js';
-import { esc, icon, logo, dialog, toast, hoyISO, fmtFecha } from '../ui.js';
+import { esc, icon, logo, dialog, toast, hoyISO, fmtFecha, imprimirPagina } from '../ui.js';
 import { esEscritorio } from './comun.js';
 import { htmlGrafico, miniBarras } from './reportes-graficos.js';
 import { openAnio } from './estreno.js';
 import { anioPorDefecto } from '../core/anio.js';
 import { VERSION_CORTA } from '../core/version.js';
+import { PIE_CONFIDENCIAL } from '../core/schema.js';
 
 const LS_TIPO = 'bcn-rep-tipo';
 /** Lo que se guardó con otro nombre (el resumen de hotel es ahora «A hoy»). */
@@ -197,7 +198,31 @@ export function openReportes({ tipo } = {}) {
 
 const celda = (c) => (typeof c === 'object' && c ? `<td class="${esc(c.cls || '')}">${esc(c.v)}</td>` : `<td>${esc(c ?? '')}</td>`);
 
-function htmlBloque(b) {
+/** En papel (imprimir o PDF), las bolitas de las personas no llevan el color de su semáforo. */
+const sinColor = (b) => ({
+  ...b,
+  items: b.items?.map((x) => ({ ...x, v: '' })),
+  filas: b.filas?.map((f) => (f.personas ? { ...f, personas: f.personas.map((p) => ({ ...p, v: '' })) } : f)),
+});
+/** Las frases de «Necesitan apoyo», sin nombres. */
+const fraseAnon = (b) => ({ ...b, items: b.items.map((x) => (x.bAnon ? { ...x, b: x.bAnon, txt: x.txtAnon || '', acc: '' } : x)) });
+
+/**
+ * Un bloque. En papel, lo que lleva versión sin nombres (`anon`) sale así; en pantalla, sale con nombres y,
+ * debajo, cómo saldrá al copiar o imprimir.
+ */
+function htmlBloque(b0, papel = false) {
+  if (b0.anon) {
+    if (papel) return htmlBloque1(b0.anon);
+    const a = b0.anon.items?.[0];
+    return `${htmlBloque1(b0)}<p class="rep-anon solo-pantalla">${icon('lock', 14)}<span>Al copiar o imprimir, sin nombres: «${esc(a ? `${a.txt}${a.meta ? ` — ${a.meta}` : ''}` : '')}»</span></p>`;
+  }
+  if (papel && (b0.t === 'gente' || b0.t === 'porhotel')) return htmlBloque1(sinColor(b0));
+  if (papel && b0.t === 'frases') return htmlBloque1(fraseAnon(b0));
+  return htmlBloque1(b0);
+}
+
+function htmlBloque1(b) {
   switch (b.t) {
     case 'sub':
       return `<h4>${esc(b.txt)}</h4>`;
@@ -234,7 +259,7 @@ function logoMarcaReporte(m) {
 }
 
 /** El reporte como página (la vista previa y lo que se imprime). */
-export function htmlReporte(m, firma = '', { botones = false } = {}) {
+export function htmlReporte(m, firma = '', { botones = false, papel = false } = {}) {
   const cuerpo = m.secciones.length
     ? m.secciones
         .map(
@@ -242,7 +267,7 @@ export function htmlReporte(m, firma = '', { botones = false } = {}) {
             <h3>${esc(s.titulo)}${s.privado ? ' <span class="rep-priv">Solo para ti</span>' : ''}${
               botones && COPIABLES.has(s.id) ? `<button class="btn ghost xs rep-copiar-sec" type="button" data-rep-copiar-sec="${esc(s.id)}">${icon('copy', 16)}Copiar</button>` : ''
             }</h3>
-            ${s.bloques.map(htmlBloque).join('\n')}
+            ${s.bloques.map((b) => htmlBloque(b, papel)).join('\n')}
           </section>`,
         )
         .join('')
@@ -255,7 +280,7 @@ export function htmlReporte(m, firma = '', { botones = false } = {}) {
       ${placa}
     </header>
     ${cuerpo}
-    <footer class="rep-pie">BCN Radar ${esc(VERSION_CORTA)} · ${esc(fmtFecha(hoyISO()))}${firma ? ` · ${esc(firma)}` : ''}</footer>`;
+    <footer class="rep-pie"><span>BCN Radar ${esc(VERSION_CORTA)} · ${esc(fmtFecha(hoyISO()))}${firma ? ` · ${esc(firma)}` : ''}</span><span class="rep-conf">${icon('lock', 13)}${esc(PIE_CONFIDENCIAL)}</span></footer>`;
 }
 
 // ── Imprimir, copiar y compartir ────────────────────────────────────────────
@@ -265,28 +290,7 @@ export function htmlReporte(m, firma = '', { botones = false } = {}) {
  * de la app se esconde al imprimir. El título del documento es el nombre que propone el PDF.
  */
 function imprimir(m) {
-  let raiz = document.getElementById('print-root');
-  if (!raiz) {
-    raiz = document.createElement('div');
-    raiz.id = 'print-root';
-    document.body.append(raiz);
-  }
-  raiz.innerHTML = `<article class="rep-doc impreso">${htmlReporte(m, getMeta('author') || '')}</article>`;
-  const titulo = document.title;
-  document.title = `BCN Radar · ${m.titulo} · ${m.periodo.etiqueta}`;
-  document.documentElement.classList.add('imprimiendo');
-  const fin = () => {
-    document.documentElement.classList.remove('imprimiendo');
-    document.title = titulo;
-    raiz.innerHTML = '';
-    removeEventListener('afterprint', fin);
-  };
-  addEventListener('afterprint', fin);
-  try {
-    window.print();
-  } catch {
-    fin();
-  }
+  imprimirPagina(`<article class="rep-doc impreso">${htmlReporte(m, getMeta('author') || '', { papel: true })}</article>`, `BCN Radar · ${m.titulo} · ${m.periodo.etiqueta}`);
 }
 
 async function copiar(m, seccion = '') {

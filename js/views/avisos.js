@@ -91,7 +91,8 @@ export async function ponerAvisos(si) {
 
 /** La próxima vez (hoy incluido) que toca el mismo día y mes, con al menos un año cumplido. */
 function proxima(iso, hoy) {
-  for (let a = Math.max(Number(hoy.slice(0, 4)), Number(iso.slice(0, 4)) + 1); ; a++) {
+  const desde = iso.startsWith('--') ? Number(hoy.slice(0, 4)) : Math.max(Number(hoy.slice(0, 4)), Number(iso.slice(0, 4)) + 1);
+  for (let a = desde; ; a++) {
     const f = mismoDia(iso, a);
     if (f >= hoy) return f;
   }
@@ -105,7 +106,7 @@ export function eventosAnuales(hoy = hoyISO()) {
     if (!hs.length) return;
     const nombres = hs.map((h) => get(h)?.data.nombre).filter(Boolean).join(', ');
     const n = p.data.nacimiento;
-    if (n) out.push({ uid: `cumple-${p.id}`, firma: `cumple-${p.id}|${n.slice(5)}`, titulo: `Cumpleaños de ${p.data.nombre}`, descripcion: `${nombres}\nDe BCN Radar`, fecha: proxima(n, hoy), finDeFebrero: n.slice(5) === '02-29' });
+    if (n) out.push({ uid: `cumple-${p.id}`, firma: `cumple-${p.id}|${n.slice(-5)}`, titulo: `Cumpleaños de ${p.data.nombre}`, descripcion: `${nombres}\nDe BCN Radar`, fecha: proxima(n, hoy), finDeFebrero: n.slice(-5) === '02-29' });
     const ant = p.data.antiguedad;
     if (ant) out.push({ uid: `antig-${p.id}`, firma: `antig-${p.id}|${ant.slice(5)}`, titulo: `Aniversario de ${p.data.nombre} en la compañía`, descripcion: `En la compañía desde el ${fmtFecha(ant)}\n${nombres}\nDe BCN Radar`, fecha: proxima(ant, hoy), finDeFebrero: ant.slice(5) === '02-29' });
     hs.forEach((hid) => {

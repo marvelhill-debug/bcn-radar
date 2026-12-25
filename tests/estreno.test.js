@@ -6,6 +6,7 @@
 // Uso: node tests/estreno.test.js [carpeta-capturas]   (con el servidor en 127.0.0.1:8765 o BASE_URL)
 const { chromium, devices } = require('playwright');
 const path = require('path');
+const { descargar: descargarCon, trasAbrir, leerArchivo } = require('./cifrado-ayuda');
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:8765/';
 const SHOTS = process.argv[2] || null;
@@ -129,8 +130,8 @@ async function sembrar(page) {
   ok(r.km?.km === 22 && r.km.dias === 2, `≈ 22 km en línea recta en 2 días (${JSON.stringify(r.km)})`);
   ok(r.personasTop.map((p) => `${p.nombre}:${p.n}`).join() === 'Lola Gil:3,Pepe Ruiz:2', 'Con quien más hablaste: Lola (3) y Pepe (2); con una sola, no sale');
   ok(r.tareas.hechas === 1 && r.tareas.pendientes === 2 && r.tareas.vencidas === 1, 'Tareas: 1 cerrada en el año, 2 pendientes (1 vencida)');
-  ok(r.animo?.total === 5 && r.animo.semaforos.bien === 3 && r.animo.semaforos.regular === 1 && r.animo.semaforos.preocupa === 1, 'Ánimo: 5 semáforos (3 bien, 1 regular, 1 me preocupa)');
-  ok(typeof r.animo?.indice === 'number' && r.animo.antes?.mes === 'noviembre', 'Ánimo: el índice de hoy y el de finales de tu primer mes con semáforo');
+  ok(r.animo?.total === 5 && r.animo.semaforos.bien === 3 && r.animo.semaforos.regular === 1 && r.animo.semaforos.preocupa === 1, 'Qué necesitaba tu equipo: 5 marcas (3 todo en orden, 1 seguir de cerca, 1 necesita apoyo)');
+  ok(r.animo?.indice === null && r.animo.antes?.mes === 'noviembre' && r.animo.antes.valor === null, 'Con solo 3 personas marcadas, sin índice (ni hoy ni a finales de tu primer mes): menos de 5, no se da');
   ok(r.indicador?.code === 'absentismo' && r.indicador.mesDesde === 'enero' && r.indicador.mesHasta === 'octubre', `El indicador que más ha mejorado: absentismo, de enero a octubre (${r.indicador?.code})`);
   const r25 = await q(page, async () => (await import('./js/core/anio.js')).resumenAnio(2025));
   ok(!r25.enCurso && r25.hasta === '2025-12-31' && r25.total === 1, 'Un año pasado: de enero a diciembre');
@@ -193,7 +194,7 @@ async function sembrar(page) {
   ok(V.km.t.includes('≈ 22 km') && V.km.t.includes('en línea recta') && V.km.t.includes('(2 días)') && V.km.t.includes('2 veces la Diagonal'), `Km: ${V.km.t}`);
   ok(V.personas.t.includes('Solo para ti') && V.personas.t.includes('Lola Gil ★') && V.personas.t.includes('3 conversaciones') && V.personas.t.includes('Pepe Ruiz (2)') && !V.personas.t.includes('Rafa'), `Personas, solo para ti: ${V.personas.t}`);
   ok(V.tareas.t.includes('1 tarea cerrada') && V.tareas.t.includes('Te quedan 2 pendientes (1 vencida)'), `Tareas: ${V.tareas.t}`);
-  ok(V.animo.t.includes('5 semáforos marcados') && V.animo.t.includes('Bien 60 %') && V.animo.t.includes('Regular 20 %') && /Índice de ánimo hoy: \d+\/100 \((a finales de noviembre, \d+|igual que a finales de noviembre)\)/.test(V.animo.t), `Ánimo: ${V.animo.t}`);
+  ok(V.animo.t.includes('5 semáforos marcados') && V.animo.t.includes('Todo en orden 60 %') && V.animo.t.includes('Seguir de cerca 20 %') && V.animo.t.includes('Necesita apoyo 20 %') && !V.animo.t.includes('Índice'), `Qué necesitaba tu equipo, sin índice con menos de 5 personas: ${V.animo.t}`);
   ok(V.indicador.t.includes('Absentismo') && V.indicador.t.includes('De enero a octubre') && (await page.$('#dlg-anio .an-s')) !== null, `Indicador: ${V.indicador.t}`);
   ok(V.final.t.includes('Empieza la 1.0 con tu copia hecha') && V.final.t.includes('Sin nombres de personas'), 'Al final: la tarjeta y «Empieza la 1.0 con tu copia hecha»');
   ok((await page.textContent('#dlg-anio .an-n')) === '11 / 11' && (await page.$('#dlg-anio .an-nav [data-close]')) !== null, 'En la última, «Cerrar» en vez de «Siguiente»');
@@ -224,8 +225,8 @@ async function sembrar(page) {
   await page.waitForTimeout(500);
   const copias = await q(page, async () => (await (await import('./js/core/sync.js')).listarCopias()).map((c) => c.motivo));
   ok(copias.includes('Copia del estreno de la 1.0'), `«Hacer la copia» guarda una copia en el dispositivo (${copias.join(' | ')})`);
-  const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#dlg-anio [data-an-exportar]')]);
-  ok(/\.json$/.test(dl2.suggestedFilename()), `«Exportar el archivo» descarga el de sincronizar (${dl2.suggestedFilename()})`);
+  const dl2 = await descargarCon(page, '#dlg-anio [data-an-exportar]');
+  ok(/\.bcnr$/.test(dl2.suggestedFilename()), `«Exportar el archivo» descarga el de sincronizar, cifrado (${dl2.suggestedFilename()})`);
 
   // Moverse: teclas, toques y deslizar
   await page.keyboard.press('Home');

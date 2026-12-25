@@ -7,6 +7,7 @@
 // Los archivos de tests/fixtures se generan con tests/fixtures/generar-carga.py (datos ficticios).
 const { chromium, devices } = require('playwright');
 const path = require('path');
+const { descargar: descargarCon, trasAbrir, leerArchivo } = require('./cifrado-ayuda');
 const fs = require('fs');
 const os = require('os');
 
@@ -64,7 +65,7 @@ async function abrirCarga(page) {
 async function subir(page, archivo) {
   await abrirCarga(page);
   await page.setInputFiles('#aj-carga [data-carga-archivo]', archivo);
-  await page.waitForSelector('#dlg-carga[open], #dlg-aviso[open]');
+  await trasAbrir(page, '#dlg-carga[open], #dlg-aviso[open]');
 }
 async function aplicar(page) {
   await page.click('#dlg-carga [data-aplicar]');
@@ -76,7 +77,7 @@ const cerrarCarga = (page) => page.click('#dlg-carga [data-close]:not(.icon-btn)
 /** Descarga una plantilla desde Ajustes y la guarda. */
 async function descargar(page, clave) {
   await abrirCarga(page);
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.click(`#aj-carga [data-plantilla="${clave}"]`)]);
+  const dl = await descargarCon(page, `#aj-carga [data-plantilla="${clave}"]`);
   const destino = path.join(TMP, dl.suggestedFilename());
   await dl.saveAs(destino);
   return { destino, nombre: dl.suggestedFilename() };
@@ -89,7 +90,7 @@ const leer = (page, archivo) =>
       const bin = atob(b64);
       const u8 = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      const l = await X.leerLibro(u8.buffer, nombre);
+      const l = await X.leerLibro(await (async () => { const O = await import('./js/core/office-cifrado.js'); return O.esOfficeCifrado(u8) ? (await O.descifrarOffice(u8, 'contraseña de prueba')).buffer : u8.buffer; })(), nombre);
       return l.hojas.map((h) => ({ nombre: h.nombre, cab: (h.filas[0] || []).map((c) => c?.v ?? null), filas: h.filas.length, datos: h.filas.slice(1).map((f) => (f || []).map((c) => c?.v ?? null)) }));
     },
     [fs.readFileSync(archivo).toString('base64'), path.basename(archivo)],
@@ -342,7 +343,7 @@ async function sinDesborde(page) {
   fs.writeFileSync(
     intCsv,
     [
-      'Fecha;Código hotel;Tipo;Asunto;Personas;¿Cómo lo ves?',
+      'Fecha;Código hotel;Tipo;Asunto;Personas;¿Cómo lo ves?', // la columna de antes también vale
       '10/12/2026;101;Individual;Charla de turnos;Marc Ejemplo;Me preocupa',
       '11/12/2026;101;Grupal;Reunión de equipo;"Marc Ejemplo; nueva ejemplo";bien',
       '12/12/2026;101;Visita;Ronda;Marc Ejemplo;Regular',
@@ -353,9 +354,9 @@ async function sinDesborde(page) {
   await subir(page, intCsv);
   ok(igual(await cuentas(page, 'interacciones'), { nuevos: 4, actualizados: 0, iguales: 0, rechazadas: 1 }), 'Interacciones: 4 nuevas y 1 rechazada');
   t = await textoHoja(page, 'interacciones');
-  ok(t.includes('Una visita no lleva personas: se ha cargado sin ellas') && t.includes('Una visita no lleva «¿Cómo lo ves?»: se ha cargado sin él.'), 'Una visita con personas o semáforo: se carga sin ellos y lo dice');
+  ok(t.includes('Una visita no lleva personas: se ha cargado sin ellas') && t.includes('Una visita no lleva «¿Qué necesita?»: se ha cargado sin él.'), 'Una visita con personas o «¿Qué necesita?»: se carga sin ellos y lo dice');
   ok(t.includes('Ese hotel ya tiene visita ese día: solo hay una por hotel y día.'), 'Dos visitas al mismo hotel el mismo día: la segunda, no');
-  ok(t.includes('¿Cómo lo ves?: «Fatal» no vale'), 'Un «¿Cómo lo ves?» que no está en la lista: se carga sin él y avisa');
+  ok(t.includes('¿Qué necesita?: «Fatal» no vale; pon Todo en orden, Seguir de cerca o Necesita apoyo'), 'Un «¿Qué necesita?» que no está en la lista: se carga sin él y avisa');
   await aplicar(page);
   const ti = await page.evaluate(async () => {
     const s = await import('./js/core/store.js');
@@ -385,7 +386,7 @@ async function sinDesborde(page) {
   const charla = filaI('Charla de turnos');
   const reunion = filaI('Reunión de equipo');
   const tPlan2 = hT.datos.find((f) => f[2] === 'Mandar el plan de turnos');
-  ok(charla && charla[ci('¿Cómo lo ves?')] === 'Me preocupa' && /Marc Ejemplo/.test(reunion?.[ci('Personas')] || ''), 'La plantilla trae el semáforo y las personas de cada interacción');
+  ok(charla && charla[ci('¿Qué necesita?')] === 'Necesita apoyo' && /Marc Ejemplo/.test(reunion?.[ci('Personas')] || ''), 'La plantilla trae el semáforo y las personas de cada interacción');
   const csv = (filas) => filas.map((f) => f.map((v) => (v == null ? '' : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))).join(';')).join('\n');
   // Interacciones: cambiar asunto y semáforo, vaciar personas con «-» … y un ID que no existe
   const editI = path.join(TMP, 'interacciones-editadas.csv');

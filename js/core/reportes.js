@@ -9,9 +9,9 @@ import { get, list, save } from './store.js';
 import {
   hoteles, personasDe, interaccionesDe, tituloInteraccion, hotelDeTarea, tareasPendientes, ultimaVisita,
   ultimoContacto, umbralContacto, radarPersonas, direccionDe, asignacionActual, hotelesDe, diasEnPuesto, aniversariosTodos, cumpleanos,
-  preocupan, semanaDe, sumarDias, esDireccion, termometroA, intsDePersona,
+  preocupan, semanaDe, sumarDias, esDireccion, termometroA, intsDePersona, caducidadTermo,
 } from './consultas.js';
-import { TIPO_VISITA, tipoInteraccion, esCentro, HITOS_NUEVO, fmtPuesto, nombreTermometro, GENEROS } from './schema.js';
+import { TIPO_VISITA, tipoInteraccion, esCentro, HITOS_NUEVO, fmtPuesto, nombreTermometro, GENEROS, PIE_CONFIDENCIAL } from './schema.js';
 import { visibles, comparar, infoPeriodo, fmt, fmtDelta, juicio, series, comparaConBcn, periodos, nombreMes } from './indicadores.js';
 import { hoyISO, parseISODate, toISODate, fmtFecha, plural } from '../ui.js';
 import { VERSION_CORTA } from './version.js';
@@ -37,7 +37,7 @@ const COMUNES = {
 export const SECCIONES = {
   hoy: [
     ['situacion', 'El hotel: quién lo dirige, última visita y cobertura a hoy (con todos, el tablero: lo más urgente arriba)', true],
-    ['animo', 'Ánimo: el índice, el equipo en bolitas (con todos, el semáforo por hotel), lo que dicen los datos y quién te preocupa', true],
+    ['animo', 'Qué necesita el equipo: el índice, el equipo en bolitas (con todos, el semáforo por hotel), lo que dicen los datos y quién necesita apoyo', true],
     ['personas', 'Personas: clave sin contacto, a quién te toca ver, primeros 90 días, aniversarios y cumpleaños de los próximos 30 días', true],
     ['pendiente', 'Lo pendiente: lo vencido por antigüedad y lo que está por vencer', true],
     ['indicadores', 'Indicadores: tarjetas con el último dato frente al objetivo, el año y 12 meses', true],
@@ -48,7 +48,7 @@ export const SECCIONES = {
     ['visitas', COMUNES.visitas, true],
     ['hoteles', COMUNES.hoteles, true],
     ['tareas', COMUNES.tareas, true],
-    ['animo', 'Ánimo: el índice al acabar la semana y quién te preocupa', true],
+    ['animo', 'Qué necesita el equipo: el índice al acabar la semana y quién necesita apoyo', true],
     ['viene', 'Lo que viene la semana próxima: tareas, días 30/60/90, aniversarios y cumpleaños, día a día', true],
     ['datos', 'Lo que dicen los datos de la semana', true],
     ['interacciones', COMUNES.interacciones, false],
@@ -61,7 +61,7 @@ export const SECCIONES = {
     ['cobertura', 'Cobertura: personas vistas dentro de su umbral y máximo de días sin visita, por hotel', true],
     ['tareas', COMUNES.tareas, true],
     ['indicadores', 'Indicadores del mes: tarjetas con 12 meses frente al objetivo', true],
-    ['animo', 'Ánimo: el índice, el semáforo por hotel, 8 semanas en un mapa de calor y quién te preocupa', true],
+    ['animo', 'Qué necesita el equipo: el índice, el semáforo por hotel, 8 semanas en un mapa de calor y quién necesita apoyo', true],
     ['viene', 'Lo que viene el mes próximo: tareas, días 30/60/90, aniversarios y cumpleaños', true],
     ['datos', 'Lo que dicen los datos del mes', true],
     ['interacciones', COMUNES.interacciones, false],
@@ -72,7 +72,7 @@ export const SECCIONES = {
     ['niveles', 'Pirámide por nivel (dirección y jefaturas) y los departamentos', true],
     ['antiguedad', 'Pirámide por años en el puesto', true],
     ['hoteles', 'Por hotel: % de mujeres frente al objetivo', true],
-    ['atencion', 'Tu atención por género: contacto, vistas a tiempo y quién te preocupa', true],
+    ['atencion', 'Tu atención por género: contacto, vistas a tiempo y quién necesita apoyo', true],
     ['datos', 'Lo que dicen los datos', true],
   ],
 };
@@ -269,7 +269,7 @@ function bloquesViene(a, b, hotelId) {
   });
   hitos.sort((x, y) => x.f.localeCompare(y.f));
   const aniv = aniversariosTodos(a, b, hotelId).map((x) => ({ txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${dondeAniv(x)}`, meta: diaCorto(x.fecha) }));
-  const cumples = cumpleanos(a, b, hotelId).map((x) => ({ txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${plural(x.anios, 'año', 'años')}`, meta: [quien(x.persona.id, hotelId, conHotel), diaCorto(x.fecha)].filter(Boolean).join(' · ') }));
+  const cumples = cumpleanos(a, b, hotelId).map((x) => ({ txt: `${x.persona.data.nombre}${estrella(x.persona)}${x.anios == null ? '' : ` · ${plural(x.anios, 'año', 'años')}`}`, meta: [quien(x.persona.id, hotelId, conHotel), diaCorto(x.fecha)].filter(Boolean).join(' · ') }));
   return [
     { t: 'sub', txt: `Tareas que vencen · ${tareas.length}` },
     lista(tareas, 'Ninguna.'),
@@ -289,15 +289,39 @@ function bloqueInteracciones(ints, conHotel) {
   );
 }
 
+/**
+ * Fuera de la app (copiar, compartir, imprimir), quién necesita apoyo sale sin nombres: solo cuántas personas
+ * y, con todos los hoteles, cuántas en cada uno. «3 personas necesitan apoyo — 2 en Hotel Alfa · 1 en Hotel Beta»
+ */
+export function resumenApoyo(personas, hotelId = null) {
+  if (!personas.length) return { t: 'lista', items: [{ txt: 'Nadie necesita apoyo.' }] };
+  const porHotel = new Map();
+  if (!hotelId)
+    personas.forEach((p) =>
+      hotelesDe(p.id).forEach((h) => {
+        const n = nombreHotel(h);
+        porHotel.set(n, (porHotel.get(n) || 0) + 1);
+      }),
+    );
+  const meta = [...porHotel].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).map(([h, n]) => `${n} en ${h}`).join(' · ');
+  return { t: 'lista', items: [{ txt: personas.length === 1 ? '1 persona necesita apoyo' : `${personas.length} personas necesitan apoyo`, meta, cls: 'mal' }] };
+}
+/** Un bloque con su versión sin nombres para fuera de la app. */
+const conAnon = (bloque, anon) => ({ ...bloque, anon });
+
 function bloquePreocupan(hotelId) {
   const conHotel = !hotelId;
-  return lista(
-    preocupan(hotelId).map(({ persona: p, dias }) => {
-      const c = ultimoContacto(p.id).dias;
-      const despues = c != null && c < dias ? `último contacto ${hace(c)}` : dias >= 15 ? 'sin contacto desde entonces' : '';
-      return { txt: `${p.data.nombre}${estrella(p)}`, meta: [quien(p.id, hotelId, conHotel), `marcado ${hace(dias)}`, despues].filter(Boolean).join(' · '), cls: 'mal' };
-    }),
-    'Nadie: lo último marcado de cada persona no es «Me preocupa».',
+  const xs = preocupan(hotelId);
+  return conAnon(
+    lista(
+      xs.map(({ persona: p, dias }) => {
+        const c = ultimoContacto(p.id).dias;
+        const despues = c != null && c < dias ? `último contacto ${hace(c)}` : dias >= 15 ? 'sin contacto desde entonces' : '';
+        return { txt: `${p.data.nombre}${estrella(p)}`, meta: [quien(p.id, hotelId, conHotel), `marcado ${hace(dias)}`, despues].filter(Boolean).join(' · '), cls: 'mal' };
+      }),
+      'Nadie: lo último marcado de cada persona no es «Necesita apoyo».',
+    ),
+    resumenApoyo(xs.map((x) => x.persona), hotelId),
   );
 }
 
@@ -311,7 +335,7 @@ function repartoAnimo(gente, ref) {
   return r;
 }
 
-/** Quién te preocupaba a un día (lo último marcado hasta ese día es «Me preocupa»), lo más reciente arriba. */
+/** Quién necesitaba apoyo a un día (lo último marcado hasta ese día, sin caducar, es «Necesita apoyo»). */
 function bloquePreocupanA(gente, ref, hotelId) {
   const xs = gente
     .map((p) => ({ p, t: termoHasta(p.id, ref) }))
@@ -319,39 +343,54 @@ function bloquePreocupanA(gente, ref, hotelId) {
     .sort((a, b) => b.t.fecha.localeCompare(a.t.fecha) || a.p.data.nombre.localeCompare(b.p.data.nombre, 'es'));
   return {
     n: xs.length,
-    bloque: lista(
-      xs.map(({ p, t }) => ({ txt: `${p.data.nombre}${estrella(p)}`, meta: [quien(p.id, hotelId, !hotelId), `marcado el ${fmtFecha(t.fecha)}`].filter(Boolean).join(' · '), cls: 'mal' })),
-      'Nadie.',
+    bloque: conAnon(
+      lista(
+        xs.map(({ p, t }) => ({ txt: `${p.data.nombre}${estrella(p)}`, meta: [quien(p.id, hotelId, !hotelId), `marcado el ${fmtFecha(t.fecha)}`].filter(Boolean).join(' · '), cls: 'mal' })),
+        'Nadie.',
+      ),
+      resumenApoyo(xs.map((x) => x.p), hotelId),
     ),
   };
 }
 /** Personas de un hotel (o de todos, sin repetir): las de ahora. */
 const genteDe = (hotelId) => (hotelId ? personasDe(hotelId) : [...new Map(hoteles().flatMap((h) => personasDe(h.id)).map((p) => [p.id, p])).values()]);
 
-/** Índice de ánimo: 0 a 100 sobre las personas marcadas (bien 100, regular 50, me preocupa 0). null sin ninguna. */
+/** Índice del equipo: 0 a 100 sobre las personas marcadas (todo en orden 100, seguir de cerca 50, necesita apoyo 0). */
 export function indiceAnimo(r) {
   const n = r.bien + r.regular + r.preocupa;
   return n ? Math.round((r.bien * 100 + r.regular * 50) / n) : null;
 }
-/** El índice de ánimo de todo el equipo (o de un hotel) a un día: lo último marcado hasta ese día. */
-export const indiceEn = (fecha, hotelId = null) => indiceAnimo(repartoAnimo(genteDe(hotelId), fecha));
+/**
+ * Grupos pequeños: con menos de 5 personas no se da el reparto (ni el mosaico) y con menos de 5 marcadas no se
+ * da el índice, para que no se pueda saber quién es quién.
+ */
+// Las pruebas hechas con equipos pequeños lo bajan con globalThis.__bcnMinGrupo (en la app, siempre 5).
+export const MIN_GRUPO = Number(globalThis.__bcnMinGrupo) || 5;
+// Las frases, además, nunca con menos de 3 personas (con menos no dicen nada).
+const MIN_FRASE = Math.max(3, MIN_GRUPO);
+const marcadasDe = (r) => r.bien + r.regular + r.preocupa;
+/** El índice solo con al menos MIN_GRUPO personas marcadas (si no, null). */
+export const indiceSeguro = (r) => (marcadasDe(r) >= MIN_GRUPO ? indiceAnimo(r) : null);
+/** El índice de todo el equipo (o de un hotel) a un día: lo último marcado hasta ese día. */
+export const indiceEn = (fecha, hotelId = null) => indiceSeguro(repartoAnimo(genteDe(hotelId), fecha));
 /** Las fechas de 8 semanas que acaban en `ref` (la última, `ref`; las otras, de 7 en 7 días hacia atrás). */
 const ochoSemanas = (ref, n = 8) => Array.from({ length: n }, (_, k) => sumarDias(ref, -7 * (n - 1 - k)));
 
 /** El índice de un grupo a un día, con su reparto, ▲▼ frente a otro día y cómo ha ido en 8 semanas. */
 function bloqueIndice(gente, ref, { antes = null, vs = '' } = {}) {
   const r = repartoAnimo(gente, ref);
-  const valor = indiceAnimo(r);
-  const prev = antes ? indiceAnimo(repartoAnimo(gente, antes)) : null;
+  const valor = indiceSeguro(r);
+  const prev = antes ? indiceSeguro(repartoAnimo(gente, antes)) : null;
   return {
     t: 'indice',
     valor,
     delta: valor != null && prev != null ? valor - prev : null,
     vs,
-    serie: ochoSemanas(ref).map((f) => indiceAnimo(repartoAnimo(gente, f))),
-    reparto: r,
+    serie: ochoSemanas(ref).map((f) => indiceSeguro(repartoAnimo(gente, f))),
+    reparto: gente.length >= MIN_GRUPO ? r : null,
     total: gente.length,
-    marcadas: r.bien + r.regular + r.preocupa,
+    marcadas: marcadasDe(r),
+    min: MIN_GRUPO,
   };
 }
 
@@ -360,11 +399,13 @@ function bloqueSemaforo(hs, ref) {
   const filas = hs
     .map((h) => {
       const r = repartoAnimo(personasDe(h.id), ref);
-      return { nombre: h.data.nombre, ...r, indice: indiceAnimo(r) };
+      const n = r.bien + r.regular + r.preocupa + r.sin;
+      // Menos de 5 personas: sin reparto ni índice (solo cuántas son).
+      return n < MIN_GRUPO ? { nombre: h.data.nombre, bien: 0, regular: 0, preocupa: 0, sin: 0, n, pocos: true, indice: null } : { nombre: h.data.nombre, ...r, n, indice: indiceSeguro(r) };
     })
-    .filter((f) => f.bien + f.regular + f.preocupa + f.sin)
-    .sort((a, b) => (a.indice ?? 999) - (b.indice ?? 999) || b.preocupa - a.preocupa || a.nombre.localeCompare(b.nombre, 'es'));
-  return filas.length ? { t: 'semaforo', filas } : nada('Sin personas.');
+    .filter((f) => f.n)
+    .sort((a, b) => !!a.pocos - !!b.pocos || (a.indice ?? 999) - (b.indice ?? 999) || b.preocupa - a.preocupa || a.nombre.localeCompare(b.nombre, 'es'));
+  return filas.length ? { t: 'semaforo', filas, min: MIN_GRUPO } : nada('Sin personas.');
 }
 
 /** El departamento de una persona en un hotel: { k (para agrupar), nombre }. */
@@ -385,7 +426,7 @@ function bloqueMosaico(hotelId, ref) {
     const puntos = ps.map(punto).sort((a, b) => orden[a.v] - orden[b.v] || a.nombre.localeCompare(b.nombre, 'es'));
     const r = { bien: 0, regular: 0, preocupa: 0 };
     puntos.forEach((x) => x.v && r[x.v]++);
-    return { nombre, puntos, indice: indiceAnimo(r) };
+    return { nombre, puntos, indice: indiceSeguro(r) };
   };
   let filas;
   if (hotelId) {
@@ -397,15 +438,27 @@ function bloqueMosaico(hotelId, ref) {
     });
     filas = [...deps.values()].map((d) => fila(d.nombre, d.ps));
   } else filas = hoteles().map((h) => fila(h.data.nombre, personasDe(h.id)));
-  filas = filas.filter((f) => f.puntos.length).sort((a, b) => (a.indice ?? 999) - (b.indice ?? 999) || a.nombre.localeCompare(b.nombre, 'es'));
-  return filas.length ? { t: 'mosaico', porDepartamento: !!hotelId, filas } : nada('Sin personas.');
+  filas = filas.filter((f) => f.puntos.length);
+  // Los grupos de menos de 5 se juntan en uno; si aun así no llegan a 5, no salen.
+  const pequenos = filas.filter((f) => f.puntos.length < MIN_GRUPO);
+  filas = filas.filter((f) => f.puntos.length >= MIN_GRUPO);
+  const juntos = pequenos.flatMap((f) => f.puntos);
+  let fuera = 0;
+  if (juntos.length >= MIN_GRUPO) {
+    const r = { bien: 0, regular: 0, preocupa: 0 };
+    juntos.forEach((x) => x.v && r[x.v]++);
+    filas.push({ nombre: hotelId ? 'Resto de departamentos' : 'Resto de hoteles', puntos: juntos.sort((a, b) => orden[a.v] - orden[b.v] || a.nombre.localeCompare(b.nombre, 'es')), indice: indiceSeguro(r), resto: true });
+  } else fuera = juntos.length;
+  filas.sort((a, b) => !!a.resto - !!b.resto || (a.indice ?? 999) - (b.indice ?? 999) || a.nombre.localeCompare(b.nombre, 'es'));
+  if (!filas.length) return nada(fuera ? `Menos de ${MIN_GRUPO} personas: el mosaico no se da, para que no se pueda saber quién es quién.` : 'Sin personas.');
+  return { t: 'mosaico', porDepartamento: !!hotelId, filas, fuera, min: MIN_GRUPO };
 }
 
 /** El índice de cada hotel en 8 semanas (hasta `ref`): un mapa de calor. */
 function bloqueCalor(hs, ref) {
   const fechas = ochoSemanas(ref);
   const filas = hs
-    .map((h) => ({ nombre: h.data.nombre, valores: fechas.map((f) => indiceAnimo(repartoAnimo(personasDe(h.id), f))) }))
+    .map((h) => ({ nombre: h.data.nombre, valores: fechas.map((f) => indiceSeguro(repartoAnimo(personasDe(h.id), f))) }))
     .filter((f) => f.valores.some((v) => v != null));
   if (!filas.length) return nada('Todavía no hay semáforos marcados en estas 8 semanas.');
   return { t: 'calor', fechas, etiquetas: fechas.map((f) => `${Number(f.slice(8, 10))}/${Number(f.slice(5, 7))}`), filas };
@@ -424,7 +477,7 @@ export function frasesAnimo(hotelId = null) {
   const gente = genteDe(hotelId);
   const marcado = (p) => termoHasta(p.id, hoy);
   const out = [];
-  // 1. Alguien en «me preocupa» y sin hablar desde entonces (el que más tiempo lleva).
+  // 1. Alguien con «Necesita apoyo» y sin hablar desde entonces (el que más tiempo lleva).
   const rojos = preocupan(hotelId).filter(({ persona: p, dias }) => {
     const c = ultimoContacto(p.id).dias;
     return dias >= 14 && (c == null || c >= dias);
@@ -432,14 +485,23 @@ export function frasesAnimo(hotelId = null) {
   if (rojos.length) {
     const x = rojos.reduce((m, y) => (y.dias > m.dias ? y : m));
     const mas = rojos.length > 1 ? ` (y ${plural(rojos.length - 1, 'persona más', 'personas más')})` : '';
-    out.push({ ic: '⏳', b: `${x.persona.data.nombre} lleva ${x.dias} días en «Me preocupa»`, txt: `y no has vuelto a hablar desde entonces${mas}.`, cls: 'mal', acc: x.persona.data.clave ? 'Te toca: es persona clave.' : '' });
+    out.push({
+      ic: '⏳',
+      b: `${x.persona.data.nombre} lleva ${x.dias} días con «Necesita apoyo»`,
+      // Fuera de la app (copiar, compartir, imprimir), sin el nombre.
+      bAnon: `${rojos.length > 1 ? `${rojos.length} personas llevan` : 'Una persona lleva'} ${rojos.length > 1 ? 'hasta ' : ''}${x.dias} días con «Necesita apoyo»`,
+      txt: `y no has vuelto a hablar desde entonces${mas}.`,
+      txtAnon: 'y no has vuelto a hablar desde entonces.',
+      cls: 'mal',
+      acc: x.persona.data.clave ? 'Te toca: es persona clave.' : '',
+    });
   }
-  // 2. Un hotel concentra a la mayoría de quien te preocupa.
+  // 2. Un hotel concentra a la mayoría de quien necesita apoyo.
   if (!hotelId) {
     const total = preocupan(null).length;
     const porHotel = hoteles().map((h) => ({ h, n: preocupan(h.id).length })).sort((a, b) => b.n - a.n);
     if (total >= 2 && porHotel[0]?.n >= 2 && porHotel[0].n / total >= 0.5)
-      out.push({ ic: '🔥', b: `${porHotel[0].h.data.nombre} concentra ${porHotel[0].n} de las ${total} personas que te preocupan.`, txt: '', cls: 'mal' });
+      out.push({ ic: '🔥', b: `${porHotel[0].h.data.nombre} concentra ${porHotel[0].n} de las ${total} personas que necesitan apoyo.`, txt: '', cls: 'mal' });
   }
   // 3. Hoteles con gente y ningún semáforo.
   if (!hotelId) {
@@ -450,7 +512,7 @@ export function frasesAnimo(hotelId = null) {
     if (ciegos.length === 1) out.push({ ic: '👀', b: `${ciegos[0].data.nombre}: ${personasDe(ciegos[0].id).length} personas y ninguna con semáforo.`, txt: 'No sabes cómo están.', cls: '' });
     else if (ciegos.length > 1) out.push({ ic: '👀', b: `${ciegos.length} hoteles sin ningún semáforo:`, txt: `${enumerar(ciegos.map((h) => h.data.nombre))}.`, cls: '' });
   }
-  // 4. El departamento más tocado (regular o me preocupa).
+  // 4. El departamento más tocado (seguir de cerca o necesita apoyo).
   const deps = new Map();
   (hotelId ? [get(hotelId)] : hoteles()).filter(Boolean).forEach((h) =>
     personasDe(h.id).forEach((p) => {
@@ -465,9 +527,9 @@ export function frasesAnimo(hotelId = null) {
   );
   const tocado = [...deps.values()]
     .map((d) => ({ ...d, n: d.ps.size, mal: [...d.ps.values()].filter((v) => v !== 'bien').length }))
-    .filter((d) => d.n >= 3 && d.mal / d.n >= 0.6)
+    .filter((d) => d.n >= MIN_FRASE && d.mal / d.n >= 0.6)
     .sort((a, b) => b.mal / b.n - a.mal / a.n || b.n - a.n)[0];
-  if (tocado) out.push({ ic: '🧩', b: `${tocado.nombre} es el departamento más tocado:`, txt: `${tocado.mal} de ${tocado.n} en regular o me preocupa${!hotelId && tocado.hs.size > 1 ? `, en ${tocado.hs.size} hoteles` : ''}.`, cls: 'mal' });
+  if (tocado) out.push({ ic: '🧩', b: `${tocado.nombre} es el departamento más tocado:`, txt: `${tocado.mal} de ${tocado.n} necesitan seguimiento o apoyo${!hotelId && tocado.hs.size > 1 ? `, en ${tocado.hs.size} hoteles` : ''}.`, cls: 'mal' });
   // 5. Los nuevos (primeros 90 días) frente al resto.
   const conTermo = gente.map((p) => ({ p, t: marcado(p) })).filter((x) => x.t);
   const idxDe = (xs) => {
@@ -481,24 +543,24 @@ export function frasesAnimo(hotelId = null) {
   };
   const nuevos = conTermo.filter((x) => esNuevo(x.p));
   const veteranos = conTermo.filter((x) => !esNuevo(x.p));
-  if (nuevos.length >= 3 && veteranos.length >= 3) {
+  if (nuevos.length >= MIN_FRASE && veteranos.length >= MIN_FRASE) {
     const [a, b2] = [idxDe(nuevos), idxDe(veteranos)];
     if (Math.abs(a - b2) >= 15) out.push({ ic: '🌱', b: `Los nuevos lo llevan ${a < b2 ? 'peor' : 'mejor'}:`, txt: `índice ${a} en sus primeros 90 días; el resto, ${b2}.`, cls: a < b2 ? 'mal' : 'ok' });
   }
   // 6. La dirección frente a las jefaturas.
   const dir = conTermo.filter((x) => esDireccion(x.p.id));
   const jef = conTermo.filter((x) => !esDireccion(x.p.id));
-  if (dir.length >= 3 && jef.length >= 3) {
+  if (dir.length >= MIN_FRASE && jef.length >= MIN_FRASE) {
     const [a, b2] = [idxDe(dir), idxDe(jef)];
     if (Math.abs(a - b2) >= 15) out.push({ ic: '🧭', b: `La dirección está ${a > b2 ? 'mejor' : 'peor'} que las jefaturas:`, txt: `${a} frente a ${b2}.`, cls: a > b2 ? '' : 'mal' });
   }
-  // 7. Semáforos viejos.
-  const viejos = conTermo.filter((x) => diasEntre(x.t.fecha, hoy) > 90).length;
-  if (viejos) out.push({ ic: '🕰️', b: `${plural(viejos, 'semáforo tiene', 'semáforos tienen')} más de 90 días:`, txt: 'puede que ya no valgan.', cls: '' });
+  // 7. Marcas que caducan en los próximos 7 días (cada una vale lo que diga Ajustes → Privacidad).
+  const pronto = conTermo.filter((x) => caducidadTermo() - diasEntre(x.t.fecha, hoy) <= 7).length;
+  if (pronto) out.push({ ic: '🕰️', b: `${plural(pronto, 'marca caduca', 'marcas caducan')} en los próximos 7 días:`, txt: 'si sigue haciendo falta, vuelve a marcarla en la próxima interacción.', cls: '' });
   // 8. Todo en orden.
   const r = repartoAnimo(gente, hoy);
-  if (!out.length && r.bien + r.regular + r.preocupa >= MIN_PCT && !r.preocupa && indiceAnimo(r) >= 75)
-    out.push({ ic: '✅', b: 'Nadie te preocupa ahora mismo', txt: `y el índice está en ${indiceAnimo(r)}.`, cls: 'ok' });
+  if (!out.length && marcadasDe(r) >= MIN_FRASE && !r.preocupa && indiceAnimo(r) >= 75)
+    out.push({ ic: '✅', b: 'Nadie necesita apoyo ahora mismo', txt: `y el índice está en ${indiceAnimo(r)}.`, cls: 'ok' });
   return out.slice(0, 5);
 }
 const bloqueFrases = (items, vacio = 'Nada que destacar.') => (items.length ? { t: 'frases', items } : { t: 'nota', txt: vacio });
@@ -810,7 +872,7 @@ function bloqueAgenda(a, hotelId) {
       if (enRango(f, a, b)) xs.push({ f, ic: '🌱', k: 'hito', txt: `Día ${h} · ${p.data.nombre}${estrella(p)}`, meta: quien(p.id, e.asignacion.data.hotelId, conHotel) });
     });
   });
-  cumpleanos(a, b, hotelId).forEach((x) => xs.push({ f: x.fecha, ic: '🎂', k: 'cumple', txt: `${x.persona.data.nombre}${estrella(x.persona)} · cumple ${x.anios}`, meta: quien(x.persona.id, hotelId, conHotel) }));
+  cumpleanos(a, b, hotelId).forEach((x) => xs.push({ f: x.fecha, ic: '🎂', k: 'cumple', txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${x.anios == null ? 'cumpleaños' : `cumple ${x.anios}`}`, meta: quien(x.persona.id, hotelId, conHotel) }));
   aniversariosTodos(a, b, hotelId).forEach((x) => xs.push({ f: x.fecha, ic: '🎉', k: 'aniv', txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${dondeAniv(x)}`, meta: x.tipo === 'antig' ? quien(x.persona.id, hotelId, conHotel) : '' }));
   xs.sort((x, y) => x.f.localeCompare(y.f));
   const dias = Array.from({ length: 7 }, (_, k) => {
@@ -1003,14 +1065,14 @@ export function reporteHoy(hotelId = null) {
     const n = preocupan(hotelId).length;
     const antes = finDeMes(moverMes(mesDe(hoy), -1));
     out.push(
-      seccion('hoy', 'animo', 'Ánimo', [
+      seccion('hoy', 'animo', 'Qué necesita el equipo', [
         bloqueIndice(gente, hoy, { antes, vs: `vs fin de ${MESES_C[Number(antes.slice(5, 7)) - 1]}` }),
         ...(h ? [] : [{ t: 'sub', txt: 'Por hotel' }, bloqueSemaforo(hoteles(), hoy)]),
         { t: 'sub', txt: h ? 'El equipo, por departamento' : 'El equipo' },
         bloqueMosaico(hotelId, hoy),
         { t: 'sub', txt: 'Lo que dicen los datos' },
         bloqueFrases(frasesAnimo(hotelId)),
-        { t: 'sub', txt: `Te preocupan · ${n}` },
+        { t: 'sub', txt: `Necesitan apoyo · ${n}` },
         bloquePreocupan(hotelId),
       ]),
     );
@@ -1035,7 +1097,7 @@ export function reporteHoy(hotelId = null) {
       ...x,
       meta: (x.tipo === 'antig' ? [quien(x.persona.id, hotelId, conHotel), `${plural(x.anios, 'año', 'años')} en la compañía`, diaCorto(x.fecha)] : [conHotel ? nombreHotel(x.hotelId) : '', `${plural(x.anios, 'año', 'años')}`, diaCorto(x.fecha)]).filter(Boolean).join(' · '),
     }));
-    const cumples = cumpleanos(hoy, sumarDias(hoy, 30), hotelId).map((x) => ({ ...x, meta: [quien(x.persona.id, hotelId, conHotel), `cumple ${x.anios}`, diaCorto(x.fecha)].filter(Boolean).join(' · ') }));
+    const cumples = cumpleanos(hoy, sumarDias(hoy, 30), hotelId).map((x) => ({ ...x, meta: [quien(x.persona.id, hotelId, conHotel), x.anios == null ? 'cumpleaños' : `cumple ${x.anios}`, diaCorto(x.fecha)].filter(Boolean).join(' · ') }));
     out.push(
       seccion('hoy', 'personas', 'Personas', [
         { t: 'sub', txt: `Personas clave sin contacto · ${claveSin.length}` },
@@ -1126,7 +1188,7 @@ function gruposGenero(hs) {
   return { niveles, deps };
 }
 
-/** Tu atención a mujeres y a hombres: interacciones por persona (90 días), vistas a tiempo y quién te preocupa. */
+/** Tu atención a mujeres y a hombres: interacciones por persona (90 días), vistas a tiempo y quién necesita apoyo. */
 function atencionGenero(gente) {
   const hoy = hoyISO();
   const desde = sumarDias(hoy, -89);
@@ -1257,12 +1319,12 @@ export function reporteGenero(hotelId = null) {
     const filas = [
       { l: 'Interacciones por persona (90 días)', m: at.m.porPersona, h: at.h.porPersona, tm: num1(at.m.porPersona), th: num1(at.h.porPersona) },
       { l: 'Vistas a tiempo', m: pctDe(at.m), h: pctDe(at.h), tm: vistas(at.m), th: vistas(at.h) },
-      { l: 'Te preocupan', m: at.m.preocupan, h: at.h.preocupan, tm: String(at.m.preocupan), th: String(at.h.preocupan) },
+      { l: 'Necesitan apoyo', m: at.m.n >= MIN_GRUPO ? at.m.preocupan : 0, h: at.h.n >= MIN_GRUPO ? at.h.preocupan : 0, tm: at.m.n >= MIN_GRUPO ? String(at.m.preocupan) : '—', th: at.h.n >= MIN_GRUPO ? String(at.h.preocupan) : '—' },
     ];
     out.push(
       seccion('genero', 'atencion', 'Tu atención por género', [
         at.m.n || at.h.n ? { t: 'espejo', filas, nm: at.m.n, nh: at.h.n } : nada('Nadie con género indicado.'),
-        { t: 'nota', txt: `Interacciones de los últimos 90 días, sin contar las visitas. Vistas a tiempo: con contacto dentro de su umbral (con menos de ${MIN_PCT}, cuántas de cuántas). Te preocupan: lo último marcado.` },
+        { t: 'nota', txt: `Interacciones de los últimos 90 días, sin contar las visitas. Vistas a tiempo: con contacto dentro de su umbral (con menos de ${MIN_PCT}, cuántas de cuántas). Necesitan apoyo: lo último marcado (con menos de ${MIN_GRUPO} personas, no se da).` },
       ]),
     );
   }
@@ -1333,14 +1395,14 @@ export function reporteActividad(tipo, ref, hotelId = null) {
       ...(mensual && !hotelId
         ? [{ t: 'sub', txt: 'Por hotel' }, bloqueSemaforo(hoteles(), fin), { t: 'sub', txt: '8 semanas, hotel a hotel' }, bloqueCalor(hoteles(), fin)]
         : []),
-      { t: 'nota', txt: `Lo último marcado ${per.actual ? 'a hoy' : `a ${fmtFecha(per.hasta)}`}. Índice: bien 100, regular 50 y me preocupa 0, sobre las personas con semáforo.` },
+      { t: 'nota', txt: `Lo último marcado ${per.actual ? 'a hoy' : `a ${fmtFecha(per.hasta)}`}. Índice: todo en orden 100, seguir de cerca 50 y necesita apoyo 0, sobre las personas con semáforo. Cada marca vale ${caducidadTermo()} días.` },
     ];
-    // Te preocupan: en el periodo en curso, como en el resto de la app; en uno pasado, como estaba al acabar.
+    // Necesitan apoyo: en el periodo en curso, como en el resto de la app; en uno pasado, como estaba al acabar.
     const pre = per.actual ? { n: preocupan(hotelId).length, bloque: bloquePreocupan(hotelId) } : bloquePreocupanA(gente, fin, hotelId);
     out.push(
-      seccion(tipo, 'animo', 'Ánimo', [
+      seccion(tipo, 'animo', 'Qué necesita el equipo', [
         ...bloques,
-        { t: 'sub', txt: `Te preocupan${per.actual ? '' : ` a ${fmtFecha(fin)}`} · ${pre.n}` },
+        { t: 'sub', txt: `Necesitan apoyo${per.actual ? '' : ` a ${fmtFecha(fin)}`} · ${pre.n}` },
         pre.bloque,
       ]),
     );
@@ -1398,7 +1460,8 @@ const pctTxt = (f) => (f.pct == null ? `menos de ${MIN_PCT} con género indicado
 /** En texto, el mosaico sobra si la sección ya lleva el semáforo por hotel (las bolitas ya están). */
 const omitido = (b, sec) => b?.t === 'mosaico' && sec.bloques.some((x) => x.t === 'semaforo');
 /** Un bloque en líneas de texto. */
-function textoBloque(b, L, sec) {
+function textoBloque(b0, L, sec) {
+  const b = b0.anon || b0; // fuera de la app, sin nombres
   switch (b.t) {
     case 'sub':
       return L.push(`${b.txt}:`);
@@ -1417,10 +1480,10 @@ function textoBloque(b, L, sec) {
     case 'tabla':
       return b.filas.forEach((f) => L.push(`· ${celdaTxt(f[0])}: ${f.slice(1).map((c, k) => `${b.cab[k + 1].toLowerCase()} ${celdaTxt(c)}`).join(' · ')}`));
     case 'indice':
-      L.push(`· Índice de ánimo: ${b.valor == null ? 'sin semáforos' : `${b.valor}/100`}${b.delta != null ? ` (${signo(b.delta)} ${b.vs})` : ''}`);
-      return L.push(`  🟢 ${b.reparto.bien} · 🟡 ${b.reparto.regular} · 🔴 ${b.reparto.preocupa} · ⚪ ${b.reparto.sin} sin marcar`);
+      L.push(`· Índice del equipo: ${b.valor != null ? `${b.valor}/100` : b.marcadas ? `no se da con menos de ${b.min} personas con semáforo` : 'sin semáforos'}${b.delta != null ? ` (${signo(b.delta)} ${b.vs})` : ''}`);
+      return b.reparto && L.push(`  🟢 ${b.reparto.bien} en orden · 🟡 ${b.reparto.regular} a seguir de cerca · 🔴 ${b.reparto.preocupa} ${b.reparto.preocupa === 1 ? 'necesita' : 'necesitan'} apoyo · ⚪ ${b.reparto.sin} sin marcar`);
     case 'semaforo':
-      return b.filas.forEach((f) => L.push(`· ${f.nombre}: ${bolitasReparto(f)}${f.indice != null ? ` (índice ${f.indice})` : ''}`));
+      return b.filas.forEach((f) => L.push(`· ${f.nombre}: ${f.pocos ? `menos de ${b.min} personas` : `${bolitasReparto(f)}${f.indice != null ? ` (índice ${f.indice})` : ''}`}`));
     case 'mosaico':
       if (omitido(b, sec)) return;
       return b.filas.forEach((f) => L.push(`· ${f.nombre}: ${bolitas(f.puntos.map((x) => x.v))}`));
@@ -1428,7 +1491,7 @@ function textoBloque(b, L, sec) {
       L.push(`Índice por semana (${b.etiquetas[0]} a ${b.etiquetas[b.etiquetas.length - 1]}):`);
       return b.filas.forEach((f) => L.push(`· ${f.nombre}: ${f.valores.map((v) => v ?? '—').join(' · ')}`));
     case 'frases':
-      return b.items.forEach((x) => L.push(`· ${x.b}${x.txt ? ` ${x.txt}` : ''}${x.acc ? ` ${x.acc}` : ''}`));
+      return b.items.forEach((x) => L.push(x.bAnon ? `· ${x.bAnon}${x.txtAnon ? ` ${x.txtAnon}` : ''}` : `· ${x.b}${x.txt ? ` ${x.txt}` : ''}${x.acc ? ` ${x.acc}` : ''}`));
     case 'numero':
       return L.push(`· Mujeres: ${b.pct == null ? '—' : `${b.pct} %`} (${b.m} mujeres · ${b.h} hombres${b.otro ? ` · ${b.otro} otro` : ''}${b.sin ? ` · ${b.sin} sin indicar` : ''}) · objetivo ${b.objetivo} %`);
     case 'piramide':
@@ -1497,7 +1560,7 @@ export function textoReporte(m, { autor: firma = '', seccion: soloSec = '' } = {
     s.bloques.forEach((b, k) => !(b.t === 'sub' && omitido(s.bloques[k + 1], s)) && textoBloque(b, L, s));
     L.push('');
   });
-  L.push(`BCN Radar ${VERSION_CORTA} · ${fmtFecha(hoyISO())}${firma ? ` · ${firma}` : ''}`);
+  L.push(`BCN Radar ${VERSION_CORTA} · ${fmtFecha(hoyISO())}${firma ? ` · ${firma}` : ''}`, PIE_CONFIDENCIAL);
   return L.join('\n');
 }
 

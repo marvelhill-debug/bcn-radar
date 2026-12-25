@@ -268,19 +268,19 @@ export function pantallasAnio(r, { desdeEstreno = false, anios = [] } = {}) {
     const s = r.animo.semaforos;
     const n = s.bien + s.regular + s.preocupa || 1;
     const seg = [
-      ['bien', 'Bien'],
-      ['regular', 'Regular'],
-      ['preocupa', 'Me preocupa'],
+      ['bien', 'Todo en orden'],
+      ['regular', 'Seguir de cerca'],
+      ['preocupa', 'Necesita apoyo'],
     ].filter(([k]) => s[k]);
     P.push({
       id: 'animo',
       tema: 'ink',
-      html: `<p class="an-kick">Tu termómetro <span class="an-priv">Solo para ti</span></p>
+      html: `<p class="an-kick">Qué necesitaba tu equipo <span class="an-priv">Solo para ti</span></p>
         <h2 class="an-mega">${nf(r.animo.total)}</h2>
         <p class="an-big">${r.animo.total === 1 ? 'semáforo marcado' : 'semáforos marcados'}</p>
         <div class="an-rep">${seg.map(([k]) => `<i class="b-${k}" style="flex:${s[k]}"></i>`).join('')}</div>
         <div class="an-rep-l">${seg.map(([k, l]) => `<span><i class="b-${k}"></i>${l} ${Math.round((s[k] / n) * 100)} %</span>`).join('')}</div>
-        ${r.animo.indice != null ? `<p>Índice de ánimo ${r.enCurso ? 'hoy' : 'a fin de año'}: <b>${r.animo.indice}/100</b>${r.animo.antes?.valor != null ? (r.animo.antes.valor === r.animo.indice ? ` (igual que a finales de ${esc(r.animo.antes.mes)})` : ` (a finales de ${esc(r.animo.antes.mes)}, ${r.animo.antes.valor})`) : ''}.</p>` : ''}`,
+        ${r.animo.indice != null ? `<p>Índice del equipo ${r.enCurso ? 'hoy' : 'a fin de año'}: <b>${r.animo.indice}/100</b>${r.animo.antes?.valor != null ? (r.animo.antes.valor === r.animo.indice ? ` (igual que a finales de ${esc(r.animo.antes.mes)})` : ` (a finales de ${esc(r.animo.antes.mes)}, ${r.animo.antes.valor})`) : ''}.</p>` : ''}`,
     });
   }
 

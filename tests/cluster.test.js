@@ -4,6 +4,7 @@
 // Uso: node tests/cluster.test.js [carpeta-capturas]   (con el servidor en 127.0.0.1:8765 o BASE_URL)
 const { chromium, devices } = require('playwright');
 const path = require('path');
+const { descargar: descargarCon, trasAbrir, leerArchivo } = require('./cifrado-ayuda');
 const fs = require('fs');
 const os = require('os');
 
@@ -218,7 +219,7 @@ async function hasta(page, fn) {
   // ── Excel → Personas: una fila por persona y hotel ──────────────────────────
   await page.evaluate(async () => (await import('./js/views/ajustes.js')).openAjustes({ seccion: 'carga' }));
   await page.waitForSelector('#dlg-ajustes[open] #aj-carga');
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#aj-carga [data-plantilla="personas"]')]);
+  const dl = await descargarCon(page, '#aj-carga [data-plantilla="personas"]');
   const plantilla = path.join(TMP, dl.suggestedFilename());
   await dl.saveAs(plantilla);
   const filasPlantilla = await page.evaluate(
@@ -227,7 +228,7 @@ async function hasta(page, fn) {
       const bin = atob(b64);
       const u8 = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      const l = await X.leerLibro(u8.buffer, nombre);
+      const l = await X.leerLibro(await (async () => { const O = await import('./js/core/office-cifrado.js'); return O.esOfficeCifrado(u8) ? (await O.descifrarOffice(u8, 'contraseña de prueba')).buffer : u8.buffer; })(), nombre);
       const h = l.hojas.find((x) => x.nombre === 'Personas');
       return h.filas.slice(1).map((f) => `${f[1]?.v}|${f[2]?.v}`);
     },

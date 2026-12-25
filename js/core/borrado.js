@@ -4,8 +4,9 @@
 //  · Hotel: sus interacciones (con sus notas y tareas), sus datos de indicadores y los puestos de la gente en él.
 //    Las personas se quedan (sin ese hotel), salvo que pidas borrar también a las que están ahora solo en él:
 //    quien está además en otro hotel (un cluster, por ejemplo) se queda siempre, con sus otros hoteles.
-//  · Persona: con su histórico de puestos. Sale de las interacciones en las que estaba (que se quedan) y,
-//    si era responsable de alguna tarea antigua (de antes de la 0.10), su nombre se queda escrito en la tarea.
+//  · Persona: con su histórico de puestos. Sale de las interacciones con más gente (que se quedan) y, si era
+//    responsable de alguna tarea antigua (de antes de la 0.10), su nombre se queda escrito en la tarea. Con
+//    `conSolas`, también sus interacciones a solas (con sus notas y tareas): es lo que hablasteis de ella.
 //  · Interacción: con sus notas y tareas.  · Tarea y nota: solo ellas.
 
 import { get, list } from './store.js';
@@ -38,14 +39,29 @@ function huella(personas, fuera = new Set()) {
   return guardar;
 }
 
-export function planPersona(pid) {
+export function planPersona(pid, { conSolas = false } = {}) {
   const p = get(pid);
-  const borrar = [pid, ...ids(asignacionesDe(pid))];
+  const suyas = list('interaccion').filter((i) => (i.data.personaIds || []).includes(pid));
+  const solas = suyas.filter((i) => i.data.personaIds.length === 1);
+  const borrar = [pid, ...ids(asignacionesDe(pid)), ...(conSolas ? solas.flatMap((i) => planInteraccion(i.id).borrar) : [])];
   return {
     borrar,
     guardar: huella(new Map([[pid, p?.data.nombre || '']]), new Set(borrar)),
-    n: { interacciones: list('interaccion').filter((i) => (i.data.personaIds || []).includes(pid)).length },
+    n: { interacciones: suyas.length, solas: solas.length, conMas: suyas.length - solas.length },
   };
+}
+
+/**
+ * Olvidar lo personal de alguien que ya no está (limpieza de Ajustes → Privacidad): su «Para recordar» y, de sus
+ * interacciones a solas, las notas y la marca de «¿Qué necesita?». La persona y sus puestos se quedan.
+ */
+export function planOlvidar(pid) {
+  const p = get(pid);
+  const solas = list('interaccion').filter((i) => (i.data.personaIds || []).length === 1 && i.data.personaIds[0] === pid);
+  const borrar = solas.flatMap((i) => ids(notasDe(i.id)));
+  const guardar = solas.filter((i) => i.data.termometro).map((i) => ({ type: 'interaccion', id: i.id, data: { ...i.data, termometro: '' } }));
+  if (p?.data.contexto) guardar.push({ type: 'persona', id: pid, data: { ...p.data, contexto: '' } });
+  return { borrar, guardar, n: { notas: borrar.length, marcas: solas.filter((i) => i.data.termometro).length, recordar: !!p?.data.contexto } };
 }
 
 /**

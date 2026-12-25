@@ -13,7 +13,7 @@
 // Todo cambio se escribe en IndexedDB antes de darse por bueno: no existe un botón «Guardar».
 
 import { openDB, getAll, write } from './db.js';
-import { newId, newRev, sameContent } from './ids.js';
+import { newId, newRev, sameContent, hash, stableStringify } from './ids.js';
 import { TYPES, SCHEMA_VERSION } from './schema.js';
 
 const MAX_REVS = 50;
@@ -122,7 +122,25 @@ function nextRev(prev) {
   };
 }
 
-async function persist(rec) {
+/** Huella del contenido de un registro: sirve para comparar sin guardar el contenido. */
+export const huella = (data) => hash(stableStringify(data ?? null));
+
+/**
+ * Un registro borrado no guarda lo que se borró (RGPD, art. 17): solo que existió, que se borró y su versión,
+ * para que el borrado viaje al otro dispositivo. De la versión anterior queda solo su huella, que basta para
+ * saber al combinar si el otro dispositivo la cambió o no. Se aplica a todo lo que se escribe.
+ */
+export function sinContenido(r) {
+  if (!r?.deleted) return r;
+  const b = r.base;
+  const base = b ? { rev: b.rev, deleted: !!b.deleted, ...(b.deleted ? {} : { h: b.h ?? huella(b.data) }) } : null;
+  return { ...r, data: {}, base };
+}
+/** ¿Guarda todavía contenido un registro borrado? (los de antes de la 1.5) */
+export const conRastro = (r) => !!r?.deleted && (Object.keys(r.data || {}).length > 0 || !!r.base?.data);
+
+async function persist(rec0) {
+  const rec = sinContenido(rec0);
   await write('records', (s) => s.records.put(rec));
   records.set(rec.id, rec);
   emit({ id: rec.id, type: rec.type });
@@ -234,7 +252,8 @@ export async function deshacer({ antes }) {
  * si se indica, una copia de seguridad.
  * `reemplazar`: borra antes todos los registros (restaurar una copia).
  */
-export async function commit({ put = [], del = [], meta: metaPut = {}, metaDel = [], backup = null, reemplazar = false } = {}) {
+export async function commit({ put: put0 = [], del = [], meta: metaPut = {}, metaDel = [], backup = null, reemplazar = false } = {}) {
+  const put = put0.map(sinContenido);
   const names = ['records', 'meta', ...(backup ? ['backups'] : [])];
   await write(names, (s) => {
     if (backup) s.backups.put(backup);

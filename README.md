@@ -4,9 +4,9 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **versión estable** (v1.4.1: pulido). Desde la 1.0 ya no está en construcción: los datos y la
-> sincronización no cambiarán de forma que rompa lo que tienes. Las novedades llegan como 1.5, 1.6…; los
-> arreglos, como 1.4.2.
+> Estado: **versión estable** (v1.5.0: privacidad). Desde la 1.0 ya no está en construcción: los datos y la
+> sincronización no cambiarán de forma que rompa lo que tienes. Las novedades llegan como 1.6, 1.7…; los
+> arreglos, como 1.5.1.
 > Ver «La 1.0» y el plan más abajo.
 
 ## Probarla en local
@@ -96,13 +96,13 @@ Cuatro cosas pequeñas, sin formularios nuevos:
 
 | | Qué es | Dónde se ve |
 |---|---|---|
-| **¿Cómo lo ves?** | Al registrar una interacción: Bien · Regular · Me preocupa. Con varias personas, **vale para todas** («para las 3 personas»). Opcional, nada marcado de serie (tocar lo marcado lo desmarca). Manda **lo último marcado** y no caduca: una interacción después sin marcar no lo cambia | Bolita de color en la esquina del avatar de cada persona (verde, ámbar o rojo); punto de color en la ficha, en su línea de tiempo y en la lista de Interacciones; etiqueta en el detalle de la interacción; bloque **Te preocupan · N** encima de «A quién te toca ver» (y con Todos); con un hotel, su termómetro «5 bien · 2 regular · 1 te preocupa» |
+| **¿Qué necesita?** | Al registrar una interacción: Todo en orden · Seguir de cerca · Necesita apoyo. Con varias personas, **vale para todas** («para las 3 personas»). Opcional, nada marcado de serie (tocar lo marcado lo desmarca). Manda **lo último marcado**; una interacción después sin marcar no lo cambia. **Caduca**: pasados 60 días (o 30 o 90, en Ajustes → Privacidad) deja de contar, y a los 12 meses se borra | Bolita de color en la esquina del avatar de cada persona (verde, ámbar o rojo); punto de color en la ficha, en su línea de tiempo y en la lista de Interacciones; etiqueta en el detalle de la interacción; bloque **Necesitan apoyo · N** encima de «A quién te toca ver» (y con Todos); con un hotel, «5 en orden · 2 a seguir de cerca · 1 necesita apoyo» |
 | **Primeros 90 días** | Los días 30, 60 y 90 desde el «Desde» de su puesto más reciente (un cambio de puesto o de hotel cuenta). Si no has hablado con ella en los 15 días antes de ese día, sale en «A quién te toca ver» como **Día 30** (60, 90) hasta que registres una interacción. Pasado el día 120 deja de salir | «A quién te toca ver» y «Sin contacto reciente»; en la ficha, «día 32 de 90» |
 | **Aniversarios** | Años en el hotel (un cambio de puesto dentro del mismo hotel no los reinicia), desde el primer año. Semana de lunes a domingo | **Aniversarios esta semana** en Personas; en la ficha, «Cumple 5 años en Hotel Alfa el jueves» |
 | **Persona clave** | Casilla en la ficha (lápiz) o columna **Clave** del Excel de Personas. Mismo umbral de 90 días | ★ junto al nombre y, en «A quién te toca ver», justo después de la dirección |
 | **Género** | Mujer · Hombre · Otro · Sin indicar (de serie), en la ficha (lápiz), al dar de alta o en la columna **Género** del Excel de Personas. Nunca se deduce del nombre | Solo en el reporte de género, en cifras |
-| **Cumpleaños** | **Fecha de nacimiento** (opcional), en la ficha (lápiz), al dar de alta o en la columna **Fecha de nacimiento** del Excel de Personas. Sin fechas futuras. El 29 de febrero, el 28 los años que no son bisiestos. Quien ya no está en ningún hotel no sale | **Hoy** y **Esta semana** en Personas; en la ficha, «17 de diciembre · 40 años» y «Hoy es su cumpleaños» o «Cumple 36 años el sábado»; en los reportes; en el aviso y en Outlook |
-| **Antigüedad en la compañía** | **Fecha de antigüedad** (opcional), en la ficha (lápiz), al dar de alta o en la columna **Antigüedad en la compañía** del Excel de Personas (también vale «Fecha de antigüedad»). Sin fechas futuras ni anteriores a su nacimiento. Es distinta del «Desde», que es la del hotel y el puesto | En la ficha, «En la compañía desde dic 2016 · 10 años»; sus **aniversarios en la compañía** en «Hoy», «Esta semana», la ficha, los reportes, el aviso y Outlook. Si entró en la compañía en su hotel de ahora (mismo día), sale solo el de la compañía |
+| **Cumpleaños** | **Solo día y mes** (opcional), en la ficha (lápiz) y al dar de alta con dos listas (día y mes), o en la columna **Fecha de nacimiento** del Excel de Personas (dd/mm; si trae el año, no se guarda). El año no se guarda nunca: el que había antes de la 1.5, el que llega de otro dispositivo, de un Excel o de una copia de seguridad, se quita solo. El 29 de febrero, el 28 los años que no son bisiestos. Quien ya no está en ningún hotel no sale | **Hoy** y **Esta semana** en Personas; en la ficha, «Cumpleaños: 17 de diciembre» y «Hoy es su cumpleaños» o «Cumple años el sábado» (sin edad); en los reportes; en el aviso y en Outlook |
+| **Antigüedad en la compañía** | **Fecha de antigüedad** (opcional), en la ficha (lápiz), al dar de alta o en la columna **Antigüedad en la compañía** del Excel de Personas (también vale «Fecha de antigüedad»). Sin fechas futuras ni anteriores a 1900. **Con el año**, para contar los años en la compañía. Es distinta del «Desde», que es la del hotel y el puesto | En la ficha, «En la compañía desde dic 2016 · 10 años»; sus **aniversarios en la compañía** en «Hoy», «Esta semana», la ficha, los reportes, el aviso y Outlook. Si entró en la compañía en su hotel de ahora (mismo día), sale solo el de la compañía |
 | **Desde (hotel y puesto)** | El **«Desde»** de cada puesto (al dar de alta, al cambiar de hotel o puesto, o en la columna **Desde** del Excel de Personas, que también corrige la de un puesto que ya existe) | Los aniversarios en el hotel cuentan desde que entró en ese hotel; los días 30/60/90, desde su puesto más reciente |
 
 ### «Hoy» en Personas
@@ -138,7 +138,7 @@ del Excel de Personas.
 ## Registrar una visita
 
 Una visita es una interacción de tipo **Visita** de ese hotel, con la fecha y la hora de ahora. **Una visita es solo
-una visita**: estar en el hotel, sin personas ni «¿Cómo lo ves?» (eso va en las interacciones de ese día); se le
+una visita**: estar en el hotel, sin personas ni «¿Qué necesita?» (eso va en las interacciones de ese día); se le
 pueden añadir notas («Lo que has visto en el hotel…») y tareas. **Una por hotel y día.** Tres maneras:
 
 - **Aviso al llegar:** si la app ve que estás en un hotel (a menos de 250 m) y hoy no tiene visita, pregunta
@@ -149,7 +149,7 @@ pueden añadir notas («Lo que has visto en el hotel…») y tareas. **Una por h
 - **Botón «Registrar visita»:** con un hotel elegido y sin visita hoy. En el móvil, encima de «+ Interacción»;
   en el ordenador, en el selector de hotel. Desaparece en cuanto la registras.
 - **Una visita olvidada:** «+ Interacción», tipo **Visita** y, en «Cambiar», otra fecha. Con Visita desaparecen
-  «Con quién» y «¿Cómo lo ves?» (si habías marcado a alguien, no se guarda; volviendo a otro tipo sigue ahí) y,
+  «Con quién» y «¿Qué necesita?» (si habías marcado a alguien, no se guarda; volviendo a otro tipo sigue ahí) y,
   con «Todos», se despliega el hotel para elegirlo. Si ese hotel ya tiene visita ese día lo avisa («Hotel Alfa ya
   tiene visita el 20 dic · **Ver**») y no deja guardar otra (tampoco al editar).
 
@@ -172,7 +172,7 @@ Una sola pantalla, pensada para apuntarla en plena conversación, con **Guardar*
 - **Con quién:** las personas marcadas suben arriba como chips (con su ✕); debajo, un buscador (por nombre o
   puesto, sin tildes) y una lista compacta con nombre y puesto. Desde la ficha de una persona, o su botón
   **Interacción**, ya viene puesta y la lista queda plegada tras «+ Añadir a alguien más».
-- **¿Cómo lo ves?** (opcional; con varias personas, para todas): Bien · Regular · Me preocupa. Ver «Seguimiento de personas».
+- **¿Qué necesita?** (opcional; con varias personas, para todas): Todo en orden · Seguir de cerca · Necesita apoyo. Ver «Seguimiento de personas».
 - **Nota** (opcional), en la misma pantalla.
 - **Tareas**, plegadas tras **+ Añadir tarea**: qué hay que hacer y para cuándo (**Sin fecha**, de serie;
   **Mañana**, **1 semana**, **1 mes** u **Otra**, con calendario). Con **+ Otra tarea** se añaden más; las
@@ -212,18 +212,21 @@ Se abre para **leer**; el **lápiz** de arriba (junto a la papelera) muestra nom
 cambiarlos (se guardan solos; **Hecho** vuelve). De arriba abajo:
 
 - **Cabecera:** iniciales, nombre (con ★ si es persona clave), puesto y departamento, y su hotel con desde cuándo
-  (si está en varios, sus puestos y hoteles; en sus primeros 90 días, «día 32 de 90»), su cumpleaños y su edad
-  («17 de diciembre · 40 años»), su antigüedad («En la compañía desde dic 2016 · 10 años») y, si es esta semana,
+  (si está en varios, sus puestos y hoteles; en sus primeros 90 días, «día 32 de 90»), su cumpleaños (día y mes,
+  sin edad), su antigüedad («En la compañía desde dic 2016 · 10 años») y, si es esta semana,
   su cumpleaños y sus aniversarios. Debajo, el **último contacto**, en verde si está dentro de su umbral (90 días; 30 la
-  dirección) y en mostaza si se ha pasado o no hay ninguno, con el umbral al lado, y el **termómetro** (lo último
-  marcado en «¿Cómo lo ves?» y cuándo).
+  dirección) y en mostaza si se ha pasado o no hay ninguno, con el umbral al lado, y lo último marcado en
+  **«¿Qué necesita?»** y cuándo (sin nada si ya caducó).
 - **Interacción**, y **Correo** y **Llamar** si en Contacto hay un correo o un teléfono (en el móvil, como iconos).
 - **Para recordar**, en una tarjeta (si está vacío, «+ Añade lo que conviene recordar»).
 - **Pendiente:** las tareas abiertas de las interacciones en las que ha estado.
-- **Interacciones**, como línea de tiempo: fecha, tipo (con su color), lo marcado en «¿Cómo lo ves?», asunto y de qué fue: el primer párrafo de la nota o, sin nota, la primera tarea («Tarea: Revisar su plan de formación (y 1 tarea más)»). Se ven 8 y
+- **Interacciones**, como línea de tiempo: fecha, tipo (con su color), lo marcado en «¿Qué necesita?», asunto y de qué fue: el primer párrafo de la nota o, sin nota, la primera tarea («Tarea: Revisar su plan de formación (y 1 tarea más)»). Se ven 8 y
   «Ver las N».
 - **Hotel y puesto**, plegado al final (abierto si ahora no está en ningún hotel): Cambiar, Ya no está aquí,
   Añadir otro hotel y el histórico.
+- **Todo lo de esta persona**, al final: un documento con todo lo que la app guarda de ella (datos, «Para
+  recordar», puestos, interacciones con sus notas, tareas y lo marcado en «¿Qué necesita?»), sin los nombres de los
+  demás, para imprimir (o PDF) o copiar. Es lo que pide el derecho de acceso del RGPD.
 
 ## Reportes
 
@@ -239,8 +242,10 @@ pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
 | **Mensual** | Un mes, con flechas ‹ › | **El titular del mes** y las cifras con ▲▼ y las barritas de sus 6 últimos meses · las visitas en **un calendario** (cada día, de más o menos color según las interacciones; con un marco, los de visita) y qué hotel qué día, con la racha más larga sin visitas · por hotel y tareas, como en el semanal · cobertura por hotel (barra con la raya del 50 % y máximo de días seguidos sin visita; lo peor arriba) · indicadores del mes en tarjetas con 12 meses frente al objetivo · ánimo · lo que viene el mes próximo · lo que dicen los datos del mes | Personas clave sin contacto, frente a su umbral · lista de interacciones |
 | **Género** | Hoy, sin flechas | El número (% de mujeres frente al **objetivo**, de serie 40 %, con su barra y la marca del objetivo) · pirámide por nivel (dirección de hotel y jefaturas; con 5 o más en cada uno, el embudo de jefaturas a dirección) y los departamentos en barras, de más mujeres a más hombres · pirámide por años en el puesto · por hotel (el total BCN arriba, contando a cada persona una vez) · tu atención por género, en espejo (interacciones por persona en 90 días, vistas a tiempo y quién te preocupa) · lo que dicen los datos | — |
 
-- **Ánimo** (el semáforo de «¿Cómo lo ves?»), en A hoy, semanal y mensual, marcado **Solo para ti**, en gráficos:
-  - **Índice de ánimo** de 0 a 100 sobre las personas con semáforo (bien 100, regular 50, me preocupa 0), con ▲▼
+- **Qué necesita el equipo** (el semáforo de «¿Qué necesita?», solo las marcas sin caducar), en A hoy, semanal y
+  mensual, marcado **Solo para ti**, en gráficos:
+  - **Índice del equipo** de 0 a 100 sobre las personas con semáforo (todo en orden 100, seguir de cerca 50,
+    necesita apoyo 0; con menos de 5 personas marcadas, ni índice ni reparto), con ▲▼
     frente al fin del mes anterior (A hoy y mensual) o a la semana anterior, su línea de 8 semanas, el reparto y qué
     parte del equipo tiene semáforo (el resto, sin marcar).
   - **Semáforo por hotel** (con todos, en A hoy y en el mensual): una barra por hotel con su reparto y su índice; lo
@@ -249,8 +254,10 @@ pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
     un punto quien está en sus primeros 90 días; con todos, una fila por hotel; con uno, por departamento. Al pasar
     por encima, quién es.
   - **8 semanas, hotel a hotel** (mensual con todos): mapa de calor del índice de cada hotel al acabar cada semana.
-  - **Lo que dicen los datos** (A hoy) y quién te preocupa (en un periodo pasado, quién te preocupaba al acabar).
-  - **Copiar** en la cabecera de la sección: copia solo el ánimo, con bolitas 🟢🟡🔴⚪, para pegarlo en WhatsApp o
+  - **Lo que dicen los datos** (A hoy) y quién necesita apoyo (en un periodo pasado, quién lo necesitaba al acabar).
+    En pantalla, con nombres; al copiar, compartir o imprimir, sin ellos («3 personas necesitan apoyo — 2 en Hotel
+    Alfa»).
+  - **Copiar** en la cabecera de la sección: copia solo esta sección, con bolitas 🟢🟡🔴⚪, para pegarlo en WhatsApp o
     en Teams. El botón no sale al imprimir.
   - Se apaga en «Configurar».
 - **Lo que dicen los datos** (ánimo, género, semanal y mensual) y **el titular del mes**: frases que salen de **reglas
@@ -260,10 +267,10 @@ pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
 
   | Ánimo | Género |
   |---|---|
-  | Alguien lleva 14 días o más en «me preocupa» sin que hayáis vuelto a hablar (si es clave, «Te toca») | Techo de cristal: 10 puntos o más de mujeres en jefaturas que en dirección (o al revés) |
-  | Un hotel concentra la mitad o más de quien te preocupa (al menos 2) | Hoteles sin ninguna mujer en la dirección |
+  | Alguien lleva 14 días o más en «necesita apoyo» sin que hayáis vuelto a hablar (si es clave, «Te toca») | Techo de cristal: 10 puntos o más de mujeres en jefaturas que en dirección (o al revés) |
+  | Un hotel concentra la mitad o más de quien necesita apoyo (al menos 2) | Hoteles sin ninguna mujer en la dirección |
   | Hoteles con 5 personas o más y ningún semáforo | Departamentos segregados: 80 % o más de mujeres, o 20 % o menos |
-  | El departamento más tocado: 3 o más con semáforo y el 60 % en regular o me preocupa | Las altas de los últimos 12 meses frente al objetivo |
+  | El departamento más tocado: 5 o más con semáforo y el 60 % en seguir de cerca o necesita apoyo | Las altas de los últimos 12 meses frente al objetivo |
   | Los nuevos (primeros 90 días) o la dirección frente al resto: 15 puntos de índice o más | Ves menos a mujeres o a hombres: 25 % menos interacciones por persona |
   | Semáforos de hace más de 90 días | Personas sin género indicado |
 
@@ -329,13 +336,14 @@ Todo se calcula en el dispositivo con tus datos: sin conexión y sin que salga n
 
 ## Ajustes
 
-La **ruedecita** de arriba abre **Ajustes**, con cinco secciones (en el móvil, dos arriba y tres debajo):
+La **ruedecita** de arriba abre **Ajustes**, con seis secciones (en el móvil, tres arriba y tres debajo):
 
 | Sección | Qué hay | Se abre también desde |
 |---|---|---|
 | **Sincronizar** (la de serie) | Exportar, importar, conflictos | El indicador 🟢🟠🔴 de arriba |
 | **Cargas masivas** | Plantillas y subir Excel, últimas cargas | «Cargarlos desde Excel» |
 | **General** | Tu nombre (con tu inicial), este dispositivo, cumpleaños y aniversarios (la notificación y «Añadir a Outlook») y marcas | Tu inicial, arriba (en el ordenador) |
+| **Privacidad** | La contraseña del archivo, el PIN, cuánto vale cada marca de «¿Qué necesita?», el aviso de datos delicados, la limpieza y la revisión anual, lo que hace la app sola y la ficha del tratamiento. Ver «Privacidad» | La tarjeta de la revisión anual en Personas |
 | **Apariencia** | Tema, tamaño de letra, densidad, fotos de los hoteles, color y animaciones | |
 | **Datos** | Fechas «Desde» de carga (si las hay), copias de seguridad, almacenamiento, empezar de cero y «Acerca de BCN Radar» (el sello 1.0, la versión, «Cómo hemos llegado aquí» y tu año) | |
 
@@ -463,7 +471,7 @@ Reglas por tipo:
 | Personas | **ID app** o, si no hay, el nombre exacto (sin tildes ni mayúsculas), **y el hotel** | **Una fila por persona y hotel**: la misma persona en varias filas con hoteles distintos son varios puestos a la vez (cluster). Si el nombre coincide con dos personas, se rechaza y pide el ID. En un solo hotel, cambiar hotel o puesto cierra el anterior (queda en el historial) y abre el nuevo en «Desde». Con varios hoteles, cada fila toca solo el de su hotel; para sumarle uno nuevo tienen que estar las filas de los que ya tiene (si no, se rechaza: no se sabe si es un cambio o uno más). **Fecha de salida** cierra el puesto de esa fila sin borrar a nadie. **Clave**: Sí o No; **Género**: Mujer, Hombre u Otro (también femenino o masculino; otra cosa avisa y no se pone); **Fecha de nacimiento** y **Antigüedad en la compañía**: dd/mm/aaaa (una fecha que no existe, futura o, la antigüedad, anterior a su nacimiento avisa y no se pone); **Para recordar**: el texto de la ficha. Vacías, no cambian; un guion (-) vacía el contacto, «Para recordar», el género, la fecha de nacimiento o la antigüedad |
 | Catálogo | código | Visible, acumulado, mejor si, objetivo y definición. Un código nuevo da de alta **un indicador propio**. No se borran: Visible = No. Un guion (-) quita el objetivo o vuelve a la definición de serie |
 | Datos de indicadores | código de hotel (o BCN) + mes | Una columna por indicador. Provisional (con fecha de corte) o cierre. Un cierre sustituye al provisional; un provisional no toca un mes cerrado ni un corte más antiguo. El mismo valor no cambia nada (salvo cerrar un provisional). Corregir un cierre es volver a cargarlo: el valor anterior queda en el historial. La desviación no se carga: se calcula |
-| Interacciones y Tareas | **ID app** o, si no hay, fecha, hora, hotel, tipo y asunto | Con **ID app**, se sobrescribe lo que cambies (fecha, hotel, tipo, asunto, personas, «¿Cómo lo ves?», la nota si tiene una sola; en las tareas, descripción, fechas y estado, sin que haga falta la hoja de Interacciones); un guion (-) vacía el asunto, las personas, el semáforo o la fecha prevista. Sin ID app, es un alta (y si ya existe igual, «Ya la tenías: no se toca»). Tipo: Individual, Briefing, Grupal o Visita (también los antiguos: One-to-one, Llamada y Videollamada entran como Individual; Reunión y Otro, como Grupal). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. **¿Cómo lo ves?**: Bien, Regular o Me preocupa, para todas sus personas (otra cosa avisa y se carga sin él). **Una visita es solo una visita**: si trae personas o «¿Cómo lo ves?», se carga sin ellos y lo dice; una segunda visita al mismo hotel el mismo día se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
+| Interacciones y Tareas | **ID app** o, si no hay, fecha, hora, hotel, tipo y asunto | Con **ID app**, se sobrescribe lo que cambies (fecha, hotel, tipo, asunto, personas, «¿Qué necesita?», la nota si tiene una sola; en las tareas, descripción, fechas y estado, sin que haga falta la hoja de Interacciones); un guion (-) vacía el asunto, las personas, el semáforo o la fecha prevista. Sin ID app, es un alta (y si ya existe igual, «Ya la tenías: no se toca»). Tipo: Individual, Briefing, Grupal o Visita (también los antiguos: One-to-one, Llamada y Videollamada entran como Individual; Reunión y Otro, como Grupal). Las personas, por nombre separadas por «;»: si una no existe, la fila se rechaza. **¿Cómo lo ves?**: Bien, Regular o Me preocupa, para todas sus personas (otra cosa avisa y se carga sin él). **Una visita es solo una visita**: si trae personas o «¿Qué necesita?», se carga sin ellos y lo dice; una segunda visita al mismo hotel el mismo día se rechaza. Las tareas se enlazan con su interacción por la columna Ref |
 
 Los datos de indicadores no se editan a mano en la app: se corrigen volviendo a cargarlos. Al sincronizar, dos
 versiones del mismo dato nunca son un conflicto: gana el cierre y, si no, el corte más reciente; la otra va al historial.
@@ -495,8 +503,11 @@ Todo a mano y con archivos, sin servidores. **Ajustes → Sincronizar** (el indi
    - Ordenador (Chrome o Edge): se abre «Guardar como». Elige la carpeta de OneDrive; la próxima vez la recordará.
    - Móvil: si el sistema lo permite se abre el menú de compartir; elige **OneDrive**. Si no, el archivo va a
      **Descargas** y lo subes a OneDrive desde su app.
-2. En el otro dispositivo, **Importar** y elige el archivo más reciente (el nombre lleva el dispositivo y la fecha:
-   `bcn-radar_pc_2026-12-19_2215.json`).
+   La primera vez pide una **contraseña** (10 caracteres o más) y el archivo sale **cifrado**:
+   `bcn-radar_pc_2026-12-19_2215.bcnr`. Sin ella no se puede leer. Ver «Privacidad».
+2. En el otro dispositivo, **Importar** y elige el archivo más reciente (el nombre lleva el dispositivo y la fecha).
+   La primera vez pide la contraseña; desde entonces, ese dispositivo también exporta con ella. Un `.json` de
+   antes de la 1.5 se sigue pudiendo importar, con un aviso para que lo borres de donde lo tengas.
 3. Antes de aplicar nada verás un resumen: nuevos, actualizados, combinados, borrados y conflictos.
 
 Qué hace al importar, registro a registro:
@@ -510,7 +521,7 @@ Qué hace al importar, registro a registro:
 - Si cierras sin resolver, no se aplica nada y el indicador se queda en 🔴 hasta que lo resuelvas o descartes el archivo.
 - Antes de cualquier importación que cambie datos se hace una **copia de seguridad** automática. En
   **Ajustes → Datos → Copias de seguridad** puedes descargar cualquiera o **restaurarla** (antes se guarda otra
-  del estado actual, así que también se puede deshacer). Se guardan las 10 últimas.
+  del estado actual, así que también se puede deshacer). Se guardan las de los últimos 30 días (10 como mucho).
 
 Estados: 🟢 todo exportado · cambios con una copia reciente: **«Copia · 3 días»**, discreto, del color de la barra
 (en el ordenador, «Última copia hace 3 días») · 🟠 cambios y la última copia hace **7 días o más** (o ninguna:
@@ -525,10 +536,36 @@ hay desde entonces. En un móvil estrecho, arriba queda el icono de BCN Radar si
   a esas personas**); una persona, su histórico de puestos (sale de las interacciones en las que estaba, que se
   quedan); una interacción, sus notas y tareas.
 - Después, un aviso con **Deshacer** durante 10 segundos lo deja todo como estaba.
+- Se borra **de verdad**: de lo borrado solo queda que existió (para que el otro dispositivo también lo borre), sin
+  sus datos. Al borrar una persona, dos casillas marcadas de serie: borrar también sus interacciones a solas (con
+  sus notas y tareas) y quitarla de las copias de seguridad de este dispositivo.
 - Los borrados **viajan** al sincronizar. Si en el otro dispositivo cambiaste lo que aquí borraste, al importar
   pregunta qué se queda.
 - **Ajustes → Datos → Empezar de cero** borra todos los datos de este dispositivo (hay que escribir BORRAR).
   Antes guarda una **copia de seguridad** y se queda quién eres; el resto de dispositivos no se tocan.
+
+## Privacidad
+
+**Ajustes → Privacidad** (la app ayuda a cumplir el RGPD; quien decide si el tratamiento es correcto es el DPD de
+la empresa):
+
+| | Qué hace |
+|---|---|
+| **Archivo cifrado** | Lo que exportas va cifrado con tu contraseña (AES-256-GCM, clave con PBKDF2 de 600.000 vueltas), como `.bcnr`. El dispositivo guarda una llave que no se puede sacar, nunca la contraseña. Si la cambias, los archivos viejos se siguen abriendo. Si la olvidas, no hay forma de recuperarla: pon otra y exporta otra vez |
+| **Excel «con tus datos»** | Al bajar una plantilla con tus datos, pide una contraseña para ese Excel (cifrado de Office, AES-256): Excel la pide al abrirlo. Al subirlo cifrado, la app la pide. No se guarda |
+| **Bloqueo con PIN** | Opcional, de 4 a 8 números: lo pide al abrir y tras 5, 15 o 30 minutos sin usarla. Se guarda una huella, no el PIN. Si lo olvidas, la única salida es borrar lo de ese dispositivo |
+| **«¿Qué necesita?»** | Cada marca vale 30, 60 (de serie) o 90 días; a los 12 meses se borra sola |
+| **Fuera de la app, sin nombres** | Al copiar, compartir o imprimir un reporte, quién necesita apoyo sale como «3 personas necesitan apoyo — 2 en Hotel Alfa»; los grupos de **menos de 5 personas** marcadas no dan índice ni reparto (en pantalla, solo para ti, sí salen los nombres) |
+| **Pie confidencial** | Reportes, texto copiado, documentos y Excel llevan «Confidencial · datos personales» |
+| **Datos delicados** | Aviso (no bloqueo) si escribes algo de salud, afiliación sindical, religión, orientación sexual, origen étnico, ideas políticas o condenas (art. 9 RGPD). Se puede apagar |
+| **Limpieza y revisión anual** | Quien lleva más de 12 meses fuera de todos los hoteles: borrar sus notas y marcas (se queda su histórico de puestos) o borrarla del todo. Una vez al año, una tarjeta en Personas recuerda la revisión; «Revisado hoy» la guarda |
+| **Cumpleaños sin año** | Solo día y mes: basta para felicitar y la edad no se sabe |
+| **Todo lo de esta persona** | En su ficha: el documento con todo lo suyo (derecho de acceso) |
+| **Ficha del tratamiento** | Qué datos, para qué, dónde, cuánto tiempo y cómo se protegen (art. 30), con los plazos de ese dispositivo, para imprimir o copiar y pasársela al DPD, que valida la base jurídica |
+
+Lo hace sola al abrir: borra las marcas de hace más de 12 meses, vacía lo borrado antes de la 1.5, quita el año de
+los nacimientos (también en las copias de seguridad) y borra las copias de más de 30 días. La caducidad y el PIN
+son de cada dispositivo; la contraseña, la misma en los dos.
 
 ## Cuidado con los datos
 
@@ -536,6 +573,7 @@ hay desde entonces. En un móvil estrecho, arriba queda el icono de BCN Radar si
   hasta que exportas en uno e importas en el otro.
 - Si borras los datos del navegador o desinstalas la app, **se pierde lo guardado en ese dispositivo**.
   Exportar a menudo es la copia de seguridad.
+- Los `.json` exportados antes de la 1.5 **no van cifrados**: bórralos de OneDrive cuando hayas exportado un `.bcnr`.
 - Antes de meter datos reales, haz una **ida y vuelta de prueba** (PC → móvil → PC) con datos ficticios.
 - En este repositorio **no hay datos de nadie**: ni hoteles, ni personas, ni indicadores. Todo entra desde
   la app o desde Excel y se queda en tus dispositivos.
@@ -558,7 +596,11 @@ js/core/autosave.js     Guardado automático al dejar de escribir y al cerrar la
 js/core/schema.js       Modelo de datos, reglas del inicio (umbrales) y catálogo de indicadores
 js/core/consultas.js    Relaciones entre registros (personas de un hotel, pendientes, última visita…), en caché
 js/core/ubicacion.js    Distancias, permiso de ubicación y lectura de coordenadas pegadas
-js/core/sync.js         Exportar e importar archivos JSON, combinar versiones, conflictos y copias de seguridad
+js/core/sync.js         Exportar e importar (archivo cifrado), combinar versiones, conflictos y copias de seguridad
+js/core/cifrado.js      Cifrado del archivo de sincronización (AES-256-GCM, PBKDF2) y llaves del dispositivo
+js/core/office-cifrado.js  Excel con contraseña (cifrado de Office, agile) para escribir y leer
+js/core/privacidad.js   Caducidades, limpieza al abrir, quien lleva 12 meses fuera, palabras delicadas
+js/core/bloqueo.js      PIN (huella PBKDF2) y bloqueo por inactividad
 js/core/ids.js          Identificadores únicos, revisiones y huellas
 js/core/indicadores.js  Catálogo con tus cambios, valores del mes o acumulados, total BCN, objetivo y variaciones
 js/core/xlsx.js        Leer y escribir Excel (.xlsx) y leer .csv, sin librerías
@@ -581,9 +623,9 @@ Todas las relaciones van por **ID único**, nunca copiando datos.
 |---|---|
 | `marca` | nombre y logo (imagen reducida). Su ID sale del nombre (`mar_<nombre>`): dos dispositivos no la duplican |
 | `hotel` | código de hotel (número), nombre, marca (por su nombre), tipo (hotel o centro de operaciones), foco, contexto, ubicación (lat, lon), foto (imagen reducida) y encuadre. Su ID sale del número sin ceros a la izquierda (`hot_<número>`) |
-| `persona` | nombre, contacto, contexto («Para recordar»), clave (persona clave), género (`mujer`, `hombre`, `otro` o vacío: sin indicar), nacimiento y antiguedad (en la compañía desde; las dos `AAAA-MM-DD` o vacías) |
+| `persona` | nombre, contacto, contexto («Para recordar»), clave (persona clave), género (`mujer`, `hombre`, `otro` o vacío: sin indicar), nacimiento (`--MM-DD`: solo día y mes; o vacío) y antiguedad (en la compañía desde; `AAAA-MM-DD` o vacía) |
 | `asignacion` | persona ↔ hotel con puesto, departamento y fechas: histórico de cambios de hotel. Una persona puede tener varias abiertas a la vez, una por hotel (cluster) |
-| `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra y termómetro («¿Cómo lo ves?»: bien, regular o preocupa; vale para todas sus personas) |
+| `interaccion` | fecha, hora, hotel, personas vinculadas, tipo, asunto, quién la registra y termómetro («¿Qué necesita?»: bien = todo en orden, regular = seguir de cerca, preocupa = necesita apoyo; vale para todas sus personas) |
 | `nota` | **Lo importante**: interacción, texto, autor, fecha. Sin estado |
 | `tarea` | **Lo pendiente**: interacción, descripción, quién la registra, fecha prevista, estado y fecha real de fin |
 | `indicador` | hotel (o `bcn`, el total de Barcelona) · indicador · mes (`AAAA-MM`), valor, fecha de corte, provisional o cierre, e historial de valores anteriores |
@@ -634,6 +676,7 @@ node tests/reportes.test.js
 node tests/estreno.test.js
 node tests/cumpleanos.test.js
 node tests/pulido.test.js
+node tests/privacidad.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -658,7 +701,7 @@ gráfico con ratón y teclado, y el móvil.
 La de carga descarga las 7 plantillas y sube archivos hechos con openpyxl (como los de Excel), con LibreOffice y en CSV
 (`tests/fixtures/generar-carga.py` los vuelve a generar): filas buenas y malas de cada tipo con su motivo, nada
 guardado antes de aplicar, resubir sin duplicar, cambio de hotel y salida, cierre sobre provisional con historial,
-corrección, indicador propio, sincronización sin conflictos, las columnas Género, «Para recordar» y «¿Cómo lo ves?»
+corrección, indicador propio, sincronización sin conflictos, las columnas Género, «Para recordar» y «¿Qué necesita?»
 (con lo que no vale), la visita sin personas y una por hotel y día, las plantillas vacías o con tus datos (interacciones,
 tareas y datos de indicadores incluidos), editar por ID app y vaciar con «-», y el móvil.
 La de borrar recorre cada borrado con lo que arrastra y su «Deshacer», el hotel con y sin su gente, dos personas
@@ -714,8 +757,8 @@ color, moverse con toques, flechas y deslizando, los años, la tarjeta de 1080 �
 copia, cuándo se abre solo (del 15 de diciembre, una vez, con 10 apuntes o más), la historia, el sello, el huevo
 de pascua, el pie de los reportes, sin animaciones y el móvil sin salirse ni hacer scroll.
 
-La de cumpleaños fija la fecha (jueves 17 de diciembre de 2026) y comprueba las cuentas (años que cumple, edad, el
-29 de febrero, quien ya no está), «Hoy» con «Todos» y con un hotel (orden, «Felicitar» con correo o teléfono, la
+La de cumpleaños fija la fecha (jueves 17 de diciembre de 2026) y comprueba que el año de los nacimientos se quita
+solo (en los datos y en su base), las cuentas (sin edad, el 29 de febrero, quien ya no está), «Hoy» con «Todos» y con un hotel (orden, «Felicitar» con correo o teléfono, la
 ficha), «Esta semana» sin repetir, la fecha en la ficha y en el alta (sin futuras), el Excel (la columna en la
 plantilla con tus datos, cambiar, avisos, quitar con «-» y alta), los reportes, el .ics de cada año (y «los
 nuevos»), la casilla del aviso (con y sin permiso), lo preparado sin nombres, el service worker que avisa una vez
@@ -727,6 +770,14 @@ sin el número en la barra y con él en Sincronizar, sin montarse sobre el nombr
 del hotel con frases que caben enteras (y completas para el lector de pantalla), los nombres repetidos con la
 inicial del apellido, los buscadores, los separadores de fecha y «Visita» a secas con un hotel, el historial de la
 ficha (la nota o la tarea) e Indicadores en una fila con su menú.
+La de privacidad (1.5) siembra datos relativos a hoy y comprueba lo que la app hace sola al abrir (marcas de más de
+12 meses, borrados de antes, copias de más de 30 días, el año del nacimiento en los datos y en las copias), la
+caducidad de 60 y 90 días, los grupos de menos de 5 sin índice, el texto copiado y el impreso sin nombres (y en
+pantalla con ellos), «Todo lo de esta persona», el aviso de datos delicados, la limpieza y la revisión anual, el
+borrado de verdad (también de las copias), la ficha del tratamiento, el PIN (corto, equivocado y bueno), el
+archivo cifrado de un dispositivo a otro (contraseña corta, distinta, equivocada y buena; un `.json` de antes con
+su aviso) y el Excel con contraseña (de bajada y de subida), y el móvil. Como exportar pide la contraseña, las
+demás pruebas usan `tests/cifrado-ayuda.js`, que la pone y descifra lo descargado.
 
 ## Plan
 
@@ -757,6 +808,7 @@ ficha (la nota o la tarea) e Indicadores en una fila con su menú.
 | **1.3 · Antigüedad en la compañía** ✅ | Fecha de antigüedad (ficha, alta y Excel) y sus aniversarios en «Hoy», «Esta semana», la ficha, los reportes, el aviso y Outlook, sin repetir el del hotel si coinciden |
 | **1.4 · Logo de la marca en los reportes** ✅ | Con un hotel, el logo de su marca arriba a la derecha del reporte, en la vista y en el PDF |
 | **1.4.1 · Pulido** ✅ | Aviso de copia por días, barra del hotel que cabe, nombres repetidos con inicial, historial con de qué fue, buscadores, Interacciones por fechas e Indicadores en una fila |
+| **1.5 · Privacidad** ✅ | «¿Qué necesita?» con caducidad, sin nombres fuera de la app y sin índice con menos de 5, archivo cifrado y Excel con contraseña, borrado de verdad, «Todo lo de esta persona», limpieza y revisión anual, aviso de datos delicados, PIN, cumpleaños sin año, pie confidencial y la ficha del tratamiento |
 | 1.x · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

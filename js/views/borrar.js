@@ -4,6 +4,7 @@
 import { get, cambiarVarios, deshacer } from '../core/store.js';
 import { flushAll } from '../core/autosave.js';
 import { planHotel, planPersona, planInteraccion } from '../core/borrado.js';
+import { quitarDeCopias } from '../core/sync.js';
 import { esc, icon, dialog, toast, confirmar, plural } from '../ui.js';
 
 /** Papelera para la cabecera de una ficha (junto a la X de cerrar). */
@@ -41,15 +42,19 @@ async function aplicar(hacerPlan, hecho) {
   return true;
 }
 
-/** Confirmación con una casilla opcional. Resuelve { ok, marcada }. */
-function confirmarCon({ titulo, texto, casilla, si }) {
+/**
+ * Confirmación con casillas opcionales. Resuelve { ok, marcada (la primera), marcadas: [bool] }.
+ * `casillas`: [{ txt, si (marcada de serie) }]; `casilla` (texto) es una sola, sin marcar.
+ */
+function confirmarCon({ titulo, texto, casilla, casillas = [], si }) {
+  const cs = casilla ? [{ txt: casilla, si: false }] : casillas.filter((c) => c?.txt);
   return new Promise((resolve) => {
     const d = dialog(
       'dlg-confirmar',
       `<div class="dlg-body confirm">
         <h2>${esc(titulo)}</h2>
         ${texto ? `<p>${esc(texto)}</p>` : ''}
-        ${casilla ? `<label class="check"><input type="checkbox" data-casilla><span>${esc(casilla)}</span></label>` : ''}
+        ${cs.map((c, k) => `<label class="check"><input type="checkbox" data-casilla="${k}" ${c.si ? 'checked' : ''}><span>${esc(c.txt)}</span></label>`).join('')}
         <div class="row-btns">
           <button class="btn danger" data-si>${esc(si)}</button>
           <button class="btn ghost" data-close>Cancelar</button>
@@ -61,7 +66,10 @@ function confirmarCon({ titulo, texto, casilla, si }) {
       ok = true;
       d.close();
     });
-    d.addEventListener('close', () => resolve({ ok, marcada: !!d.querySelector('[data-casilla]')?.checked }));
+    d.addEventListener('close', () => {
+      const marcadas = cs.map((_, k) => !!d.querySelector(`[data-casilla="${k}"]`)?.checked);
+      resolve({ ok, marcada: !!marcadas[0], marcadas });
+    });
   });
 }
 
@@ -90,17 +98,31 @@ export async function borrarHotel(id) {
   return aplicar(() => planHotel(id, { conPersonas: marcada }), `${h.data.nombre} borrado`);
 }
 
+/**
+ * Borrar a una persona. De serie, de verdad (lo que pide alguien que ejerce su derecho de supresión): también
+ * sus interacciones a solas (con sus notas y tareas) y lo suyo en las copias de seguridad de este dispositivo.
+ */
 export async function borrarPersona(id) {
   const p = get(id);
   if (!p) return false;
   const { n } = planPersona(id);
-  const ok = await confirmar({
+  const { ok, marcadas } = await confirmarCon({
     titulo: `¿Borrar a ${p.data.nombre}?`,
-    texto: `Se borra con su histórico de puestos.${n.interacciones ? ` Sale de ${n.interacciones === 1 ? 'la interacción en la que estaba, que se queda' : `las ${n.interacciones} interacciones en las que estaba, que se quedan`}.` : ''}`,
+    texto: `Se borra con su histórico de puestos.${n.conMas ? ` Sale de ${n.conMas === 1 ? 'la interacción con más gente en la que estaba, que se queda' : `las ${n.conMas} interacciones con más gente en las que estaba, que se quedan`}.` : ''}`,
+    casillas: [
+      n.solas ? { txt: `Borrar también ${n.solas === 1 ? 'su interacción a solas' : `sus ${n.solas} interacciones a solas`}, con sus notas y tareas`, si: true } : null,
+      { txt: 'Quitarla también de las copias de seguridad de este dispositivo', si: true },
+    ],
     si: 'Borrar',
-    peligro: true,
   });
-  return ok && aplicar(() => planPersona(id), 'Persona borrada');
+  if (!ok) return false;
+  const conSolas = n.solas ? marcadas[0] : false;
+  const deCopias = marcadas[n.solas ? 1 : 0];
+  const plan = () => planPersona(id, { conSolas });
+  const ids = plan().borrar;
+  const hecho = await aplicar(plan, 'Persona borrada');
+  if (hecho && deCopias) await quitarDeCopias(ids);
+  return hecho;
 }
 
 export async function borrarInteraccion(id) {

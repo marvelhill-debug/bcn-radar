@@ -15,7 +15,7 @@
 // Nada que no venga en el archivo se toca. Antes de aplicar cambios sobre datos existentes
 // se guarda una copia de seguridad, y todo se escribe de una vez (o nada).
 
-import { allRecords, getRaw, getMeta, commit, nowISO } from './store.js';
+import { allRecords, getRaw, getMeta, commit, nowISO, huella, sinContenido } from './store.js';
 import { getAll, write } from './db.js';
 import { TYPES, SCHEMA_VERSION } from './schema.js';
 import { hash, stableStringify, sameContent, newId, newRev, slug } from './ids.js';
@@ -42,7 +42,7 @@ function paraArchivo(r) {
 
 function archivo(records, { kind, exportedAt }) {
   const device = getMeta('device') || {};
-  const recs = records.map(paraArchivo).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const recs = records.map(sinContenido).map(paraArchivo).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return {
     app: 'bcn-radar',
     format: FORMATO,
@@ -64,11 +64,11 @@ export async function crearExportacion() {
   return archivo(allRecords(), { kind: 'export', exportedAt: nowISO() });
 }
 
-/** «bcn-radar_pc-oficina_2026-12-19_2215.json» */
+/** «bcn-radar_pc-oficina_2026-12-19_2215.bcnr» (cifrado; ver cifrado.js) */
 export function nombreArchivo(f, { copia = false } = {}) {
   const d = new Date(f.exportedAt);
   const cuando = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
-  return `bcn-radar_${copia ? 'copia_' : ''}${slug(f.device?.name) || 'dispositivo'}_${cuando}.json`;
+  return `bcn-radar_${copia ? 'copia_' : ''}${slug(f.device?.name) || 'dispositivo'}_${cuando}.bcnr`;
 }
 
 export const textoArchivo = (f) => JSON.stringify(f);
@@ -179,11 +179,13 @@ function fusionar(L, R, base) {
   if (lDel && rDel) return { data: L.data, deleted: true, campos: [], borrado: false };
   if (lDel !== rDel) {
     const vivo = lDel ? R : L;
-    // Si el lado que no borró no cambió nada desde la versión común, gana el borrado.
-    if (base && !base.deleted && str(vivo.data) === str(base.data)) return { data: vivo.data, deleted: true, campos: [], borrado: false };
+    // Si el lado que no borró no cambió nada desde la versión común, gana el borrado. (De la versión común
+    // de un borrado solo se guarda la huella: ver sinContenido en store.js.)
+    const sinCambios = base && !base.deleted && (base.data ? str(vivo.data) === str(base.data) : base.h === huella(vivo.data));
+    if (sinCambios) return { data: vivo.data, deleted: true, campos: [], borrado: false };
     return { data: null, deleted: null, campos: [], borrado: true };
   }
-  const b = base && !base.deleted ? base.data : null;
+  const b = base && !base.deleted ? base.data || null : null;
   const data = {};
   const campos = [];
   for (const k of union(Object.keys(L.data), Object.keys(R.data), b ? Object.keys(b) : [])) {
@@ -283,7 +285,8 @@ export function planificar(entrantes, elecciones = {}) {
       plan.ignorados++;
       continue;
     }
-    const mismoContenido = sameContent(L.data, R.data) && !!L.deleted === !!R.deleted;
+    // Dos borrados son el mismo contenido aunque uno sea de antes de la 1.5 y aún guarde lo borrado.
+    const mismoContenido = (L.deleted && R.deleted) || (sameContent(L.data, R.data) && !!L.deleted === !!R.deleted);
     if (L.rev === R.rev && mismoContenido) {
       plan.iguales++;
       if (L.pending || !L.shared || L.base) plan.put.push({ ...L, pending: false, shared: true, base: null });
@@ -379,8 +382,36 @@ export function copia(motivo) {
     motivo,
     dispositivo: getMeta('device')?.name || '',
     total: recs.filter((r) => !r.deleted).length,
-    records: structuredClone(recs),
+    records: structuredClone(recs.map(sinContenido)),
   };
+}
+
+/** Las copias de seguridad caducan: pasados estos días se borran solas (RGPD, art. 5: guardar solo lo necesario). */
+export const DIAS_COPIAS = 30;
+
+/** Quita de todas las copias de seguridad estos registros (al borrar a una persona «de verdad»). → cuántas copias cambian */
+export async function quitarDeCopias(ids) {
+  const fuera = new Set(ids);
+  const cambian = (await listarCopias())
+    .filter((b) => b.records.some((r) => fuera.has(r.id)))
+    .map((b) => {
+      const records = b.records.filter((r) => !fuera.has(r.id));
+      return { ...b, records, total: records.filter((r) => !r.deleted).length };
+    });
+  if (cambian.length) await write('backups', (s) => cambian.forEach((b) => s.backups.put(b)));
+  return cambian.length;
+}
+
+/** Pasa cada registro de las copias de seguridad por `fn` (para quitar de ellas lo que ya no se guarda). → cuántas cambian */
+export async function limpiarCopias(fn) {
+  const cambian = (await listarCopias())
+    .map((b) => {
+      const records = b.records.map(fn);
+      return records.some((r, i) => r !== b.records[i]) ? { ...b, records } : null;
+    })
+    .filter(Boolean);
+  if (cambian.length) await write('backups', (s) => cambian.forEach((b) => s.backups.put(b)));
+  return cambian.length;
 }
 
 export async function listarCopias() {
@@ -388,7 +419,8 @@ export async function listarCopias() {
 }
 
 export async function podarCopias() {
-  const sobran = (await listarCopias()).slice(MAX_COPIAS);
+  const limite = new Date(Date.now() - DIAS_COPIAS * 864e5).toISOString();
+  const sobran = (await listarCopias()).filter((b, i) => i >= MAX_COPIAS || b.createdAt < limite);
   if (sobran.length) await write('backups', (s) => sobran.forEach((b) => s.backups.delete(b.id)));
 }
 

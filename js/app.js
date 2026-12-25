@@ -21,6 +21,10 @@ import { openReportes } from './views/reportes.js';
 import { alArrancar } from './views/estreno.js';
 import { iniciarAvisos } from './views/avisos.js';
 import { deslizarPestanas } from './deslizar.js';
+import { mantenimiento } from './core/privacidad.js';
+import { hayPin } from './core/bloqueo.js';
+import { iniciarBloqueo } from './views/bloqueo.js';
+import { iniciarAvisoDelicado } from './views/delicado.js';
 
 // Tres pestañas, debajo del selector de hotel. La app abre en Personas («A quién te toca ver»).
 // Hoteles ya no es una pestaña: el hotel se elige en el selector. La Agenda se descartó (duplicaba Outlook).
@@ -197,6 +201,8 @@ async function boot() {
     fatal(err);
     return;
   }
+  // Con PIN, nada se ve hasta escribirlo (la pantalla de bloqueo sale al acabar de arrancar).
+  if (hayPin()) document.documentElement.classList.add('bloqueada');
   shell();
   route();
   // En el móvil, deslizar el dedo de lado sobre la vista pasa a la pestaña de al lado.
@@ -210,8 +216,13 @@ async function boot() {
   renderBadges();
   renderHotel();
   addEventListener('hashchange', route);
-  // «Copia hace N días» cambia con el día: al volver a la app se repinta.
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && renderSync());
+  // «Copia hace N días» cambia con el día: al volver a la app se repinta (y se mira lo que caduca).
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    renderSync();
+    mantenimiento({ siHaceFalta: true });
+  });
+  mantenimiento();
   let hotel = hotelActualId();
   subscribe((d) => {
     renderSync();
@@ -240,6 +251,8 @@ async function boot() {
   requestPersistence();
   registerSW();
   iniciarAvisos();
+  iniciarAvisoDelicado();
+  iniciarBloqueo();
 }
 
 /**

@@ -622,12 +622,12 @@ function camposCuando(v) {
 }
 
 /**
- * «¿Cómo lo ves?»: termómetro opcional, con una o varias personas (con varias, vale para todas). Se desmarca
+ * «¿Qué necesita?»: opcional, con una o varias personas (con varias, vale para todas). Se desmarca
  * tocando otra vez lo marcado.
  */
 function camposTermometro(valor = '') {
   return `<div class="field ni-termo" id="ni-termo" hidden>
-      <span class="lbl" id="ni-termo-l">¿Cómo lo ves? <span class="opt" id="ni-termo-opt">(opcional)</span></span>
+      <span class="lbl" id="ni-termo-l">¿Qué necesita? <span class="opt" id="ni-termo-opt">(opcional)</span></span>
       <div class="seg ni-termos" role="radiogroup" aria-labelledby="ni-termo-l">
         ${TERMOMETRO.map(([v, l]) => `<label class="t-${v}"><input type="radio" name="ni-termo" value="${v}" ${valor === v ? 'checked' : ''}><span><i aria-hidden="true"></i>${l}</span></label>`).join('')}
       </div>

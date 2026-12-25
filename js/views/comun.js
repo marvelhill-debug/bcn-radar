@@ -20,15 +20,15 @@ export function avatar(nombre, cls = '') {
 }
 
 /**
- * El avatar de una persona con la bolita del semáforo en la esquina: lo último marcado en «¿Cómo lo ves?»
- * (verde bien, ámbar regular, rojo me preocupa). Sin nada marcado, el avatar solo.
+ * El avatar de una persona con la bolita del semáforo en la esquina: lo último marcado en «¿Qué necesita?»
+ * (verde todo en orden, ámbar seguir de cerca, rojo necesita apoyo), si no ha caducado. Sin nada, el avatar solo.
  */
 export function avatarPersona(p, cls = '') {
   const av = avatar(p.data.nombre, cls);
   const t = termometroDe(p.id);
   if (!t) return av;
   const txt = `${nombreTermometro(t.valor)}, ${hace(t.dias)}`;
-  return `<span class="av-sem ${esc(cls)}">${av}<span class="bolita t-${esc(t.valor)}" role="img" aria-label="¿Cómo lo ves?: ${esc(txt)}" title="${esc(txt)}"><i></i></span></span>`;
+  return `<span class="av-sem ${esc(cls)}">${av}<span class="bolita t-${esc(t.valor)}" role="img" aria-label="¿Qué necesita?: ${esc(txt)}" title="${esc(txt)}"><i></i></span></span>`;
 }
 
 // ── Nombres cortos ──────────────────────────────────────────────────────────
@@ -65,7 +65,7 @@ export const hace = (dias) => (dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace 
 /** ★ junto al nombre de una persona clave. */
 export const estrella = (p) => (p?.data.clave ? `<span class="estrella" role="img" aria-label="Persona clave" title="Persona clave">${icon('star', 14)}</span>` : '');
 
-/** El termómetro con su punto de color: «Me preocupa» (y, si se da, «· hace 3 días»). */
+/** «¿Qué necesita?» con su punto de color: «Necesita apoyo» (y, si se da, «· hace 3 días»). */
 export const termo = (valor, extra = '', cls = '') =>
   valor ? `<span class="termo t-${esc(valor)} ${cls}"><i aria-hidden="true"></i>${esc(nombreTermometro(valor))}${extra ? ` · ${esc(extra)}` : ''}</span>` : '';
 

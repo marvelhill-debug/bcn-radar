@@ -1,6 +1,7 @@
 // Exportar, importar (con resumen previo y resolución de conflictos) y copias de seguridad.
 // Se usa desde Ajustes → Sincronizar y desde la bienvenida sin hoteles.
 
+import { quitarAniosNacimiento } from '../core/privacidad.js';
 import { get, getMeta, setMeta, deleteMeta, syncStatus, notify } from '../core/store.js';
 import {
   crearExportacion, nombreArchivo, textoArchivo, marcarExportado, leerArchivo, planificar, importar,
@@ -12,14 +13,19 @@ import { esImagen } from '../core/imagenes.js';
 import { ENCUADRE } from './identidad.js';
 import { esc, icon, dialog, toast, confirmar, fmtDateTime, fmtFecha, plural } from '../ui.js';
 import { syncLabel, tonoSync } from '../sync-label.js';
+import { hayContrasena, cifrarArchivo, esCifrado, descifrarArchivo, EXTENSION } from '../core/cifrado.js';
+import { pedirNuevaContrasena, pedirContrasenaArchivo } from './contrasena.js';
 
 let exportando = false;
 
 // ── Entregar y elegir archivos ──────────────────────────────────────────────
 // Ordenador (Chrome/Edge): «Guardar como», recordando la carpeta (la de OneDrive, por ejemplo).
 // Móvil: menú de compartir (OneDrive) si el sistema lo permite. Si no: descarga normal.
+// Desde la 1.5 el archivo va cifrado (.bcnr); los .json de antes se siguen pudiendo importar.
 
-const TIPOS_ARCHIVO = [{ description: 'Datos de BCN Radar', accept: { 'application/json': ['.json'] } }];
+const MIME = 'application/octet-stream';
+const TIPOS_GUARDAR = [{ description: 'Datos de BCN Radar (cifrados)', accept: { [MIME]: [EXTENSION] } }];
+const TIPOS_ABRIR = [{ description: 'Datos de BCN Radar', accept: { [MIME]: [EXTENSION], 'application/json': ['.json'] } }];
 
 function descargar(blob, nombre) {
   const url = URL.createObjectURL(blob);
@@ -30,12 +36,12 @@ function descargar(blob, nombre) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-/** Devuelve { via, nombre } o null si cancelas. */
-async function entregar(texto, nombre) {
-  const blob = new Blob([texto], { type: 'application/json' });
+/** Devuelve { via, nombre } o null si cancelas. `bytes`: el archivo ya cifrado. */
+async function entregar(bytes, nombre) {
+  const blob = new Blob([bytes], { type: MIME });
   if (typeof window.showSaveFilePicker === 'function') {
     try {
-      const h = await window.showSaveFilePicker({ suggestedName: nombre, id: 'bcn-radar-sync', types: TIPOS_ARCHIVO });
+      const h = await window.showSaveFilePicker({ suggestedName: nombre, id: 'bcn-radar-sync', types: TIPOS_GUARDAR });
       const w = await h.createWritable();
       await w.write(blob);
       await w.close();
@@ -45,7 +51,7 @@ async function entregar(texto, nombre) {
       console.warn('Guardar como no disponible, se descarga:', e);
     }
   }
-  const file = new File([blob], nombre, { type: 'application/json' });
+  const file = new File([blob], nombre, { type: MIME });
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: nombre });
@@ -62,7 +68,7 @@ async function entregar(texto, nombre) {
 function elegirArchivo() {
   if (typeof window.showOpenFilePicker === 'function') {
     return window
-      .showOpenFilePicker({ id: 'bcn-radar-sync', types: TIPOS_ARCHIVO })
+      .showOpenFilePicker({ id: 'bcn-radar-sync', types: TIPOS_ABRIR })
       .then(([h]) => h.getFile())
       .catch((e) => {
         if (e.name === 'AbortError') return null;
@@ -74,7 +80,7 @@ function elegirArchivo() {
 
 function elegirConInput() {
   return new Promise((resolve) => {
-    // Sin filtro de tipo: algunos gestores de archivos del móvil no reconocen .json y lo dejarían en gris.
+    // Sin filtro de tipo: algunos gestores de archivos del móvil no reconocen .bcnr ni .json y los dejarían en gris.
     const input = Object.assign(document.createElement('input'), { type: 'file', hidden: true });
     input.addEventListener('change', () => {
       resolve(input.files[0] || null);
@@ -91,13 +97,19 @@ function elegirConInput() {
 
 // ── Exportar ────────────────────────────────────────────────────────────────
 
+/** La contraseña de los archivos, si aún no hay: la pide. → false si la cancelas. */
+export async function asegurarContrasena(motivo) {
+  return hayContrasena() || pedirNuevaContrasena({ motivo });
+}
+
 export async function exportar() {
   if (exportando) return;
+  if (!(await asegurarContrasena('Desde la 1.5, lo que exportas va cifrado. Pon una contraseña para tus archivos (una vez en este dispositivo).'))) return;
   exportando = true;
   notify({ exportando: true });
   try {
     const f = await crearExportacion();
-    const r = await entregar(textoArchivo(f), nombreArchivo(f));
+    const r = await entregar(await cifrarArchivo(textoArchivo(f)), nombreArchivo(f));
     if (!r) return;
     await marcarExportado(f, r.nombre);
     toast(
@@ -122,17 +134,31 @@ export async function exportar() {
 export async function importarDesdeArchivo() {
   const file = await elegirArchivo();
   if (!file) return;
-  let texto;
+  let bytes;
   try {
-    texto = await file.text();
+    bytes = new Uint8Array(await file.arrayBuffer());
   } catch {
     avisoError('No se ha podido leer el archivo.');
     return;
   }
-  prepararImportacion(texto, file.name);
+  return abrirBytes(bytes, file.name);
 }
 
-export function prepararImportacion(texto, nombre) {
+/** Un archivo elegido: si va cifrado, se descifra (pidiendo la contraseña si hace falta); si es un .json de antes, tal cual. */
+export async function abrirBytes(bytes, nombre) {
+  if (!esCifrado(bytes)) return prepararImportacion(new TextDecoder().decode(bytes), nombre, { sinCifrar: true });
+  let texto;
+  try {
+    texto = await descifrarArchivo(bytes);
+  } catch (e) {
+    if (!e.pide) return avisoError(e.message);
+    texto = await pedirContrasenaArchivo({ nombre, probar: (pw) => descifrarArchivo(bytes, pw) });
+    if (texto == null) return;
+  }
+  prepararImportacion(texto, nombre);
+}
+
+export function prepararImportacion(texto, nombre, { sinCifrar = false } = {}) {
   let leido;
   try {
     leido = leerArchivo(texto);
@@ -140,7 +166,7 @@ export function prepararImportacion(texto, nombre) {
     avisoError(e.message);
     return;
   }
-  abrirImportacion({ info: { ...leido.info, fileName: nombre }, records: leido.records }, {});
+  abrirImportacion({ info: { ...leido.info, fileName: nombre, ...(sinCifrar ? { sinCifrar: true } : {}) }, records: leido.records }, {});
 }
 
 function avisoError(texto) {
@@ -167,7 +193,7 @@ const CAMPOS = {
   desde: 'Desde', hasta: 'Hasta', fecha: 'Fecha', hora: 'Hora', personaIds: 'Personas', tipo: 'Tipo', titulo: 'Asunto',
   registradoPor: 'Registrado por', interaccionId: 'Interacción', texto: 'Texto', descripcion: 'Descripción',
   responsable: 'Responsable', fechaPrevista: 'Fecha prevista', estado: 'Estado', fechaFin: 'Fecha de fin',
-  foto: 'Foto', encuadre: 'Encuadre', logo: 'Logo', clave: 'Persona clave', genero: 'Género', termometro: '¿Cómo lo ves?',
+  foto: 'Foto', encuadre: 'Encuadre', logo: 'Logo', clave: 'Persona clave', genero: 'Género', termometro: '¿Qué necesita?',
 };
 
 /** Campos con imagen: en un conflicto se enseña la imagen, nunca su texto. */
@@ -196,6 +222,7 @@ function abrirImportacion(pendiente, elecciones) {
   if (info.device.id && info.device.id === yo.id) {
     avisos.push(info.kind === 'backup' ? 'Es una copia de seguridad de este mismo dispositivo.' : 'Este archivo lo exportó este mismo dispositivo.');
   }
+  if (info.sinCifrar) avisos.push('Este archivo no va cifrado (es de antes de la 1.5). Cuando acabes, bórralo de OneDrive o de donde lo tengas: los de ahora van con contraseña.');
   const ultimo = getMeta('importedFrom')?.[info.device.id];
   if (ultimo && info.exportedAt && info.exportedAt < ultimo) {
     avisos.push(`Ya importaste un archivo más reciente de «${otro}» (${fmtDateTime(ultimo)}). Importar este no deshace nada: lo más reciente se conserva.`);
@@ -358,6 +385,7 @@ function abrirImportacion(pendiente, elecciones) {
     b.textContent = 'Importando…';
     try {
       const hecho = await importar(pendiente, elecciones);
+      await quitarAniosNacimiento(); // de un dispositivo con una versión anterior pueden llegar con año
       d.close();
       toast(resumenTexto(hecho) || 'Ya tenías todo lo de este archivo', { ms: 4500 });
     } catch (x) {
@@ -405,6 +433,7 @@ export function pintarSync(el) {
       <dt>Última importación</dt><dd>${esc(fmtDateTime(s.lastImportAt))}${s.lastImportFrom ? ` · de «${esc(s.lastImportFrom)}»` : ''}</dd>
       <dt>Última carga de Excel</dt><dd>${esc(fmtDateTime(s.lastExcelAt))}</dd>
     </dl>
+    <p class="sync-cifra ${hayContrasena() ? 'si' : ''}">${icon('lock', 16)}${hayContrasena() ? 'Lo que exportas va cifrado con tu contraseña.' : 'Lo que exportas irá cifrado: al exportar, te pedirá una contraseña.'} <button type="button" class="link-btn" data-ir-privacidad>${hayContrasena() ? 'Cambiarla' : 'Ponerla ahora'}</button></p>
     <p class="hint">Exporta en un dispositivo, guarda el archivo en OneDrive y ábrelo con «Importar» en el otro. Importar nunca borra nada que no venga borrado en el archivo y, si los dos cambiasteis lo mismo, te pregunta qué se queda.</p>`;
 }
 
@@ -461,8 +490,9 @@ export async function clicSync(e, { copiasEl } = {}) {
   const c = (await listarCopias()).find((x) => x.id === (bajar || rest).dataset[bajar ? 'copiaBajar' : 'copiaRestaurar']);
   if (!c) return true;
   if (bajar) {
+    if (!(await asegurarContrasena('La copia se descarga cifrada, como lo que exportas. Pon una contraseña para tus archivos.'))) return true;
     const f = copiaComoArchivo(c);
-    await entregar(textoArchivo(f), nombreArchivo(f, { copia: true }));
+    await entregar(await cifrarArchivo(textoArchivo(f)), nombreArchivo(f, { copia: true }));
     return true;
   }
   const ok = await confirmar({
@@ -474,6 +504,7 @@ export async function clicSync(e, { copiasEl } = {}) {
   if (!ok) return true;
   try {
     await restaurarCopia(c.id, `Antes de restaurar la copia del ${fmtDateTime(c.createdAt)}`);
+    await quitarAniosNacimiento();
     toast('Copia restaurada');
   } catch (x) {
     toast(`No se ha podido restaurar: ${x.message}`, { kind: 'error', ms: 5000 });

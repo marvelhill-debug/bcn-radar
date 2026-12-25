@@ -6,6 +6,7 @@ const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { descargar, siPideContrasena, trasAbrir, leerArchivo, compartirBinario, cifrar, PW } = require('./cifrado-ayuda');
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:8765/';
 const SHOTS = process.argv[2] || null;
@@ -34,13 +35,7 @@ const sinSelectores = () => {
     } catch {}
   }
 };
-const compartirSimulado = () => {
-  navigator.canShare = () => true;
-  navigator.share = async ({ files }) => {
-    if (window.__cancelar) throw new DOMException('Cancelado', 'AbortError');
-    window.__compartido = { nombre: files[0].name, texto: await files[0].text() };
-  };
-};
+const compartirSimulado = compartirBinario;
 
 const store = (page, fn, arg) => page.evaluate(fn, arg);
 const estado = (page) => store(page, async () => (await import('./js/core/store.js')).syncStatus());
@@ -70,7 +65,7 @@ const cerrarAjustes = (page) => page.click('#dlg-ajustes > .dlg-head [data-close
 
 async function exportarDescarga(page) {
   await abrirAjustes(page);
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#dlg-ajustes [data-exportar]')]);
+  const dl = await descargar(page, '#dlg-ajustes [data-exportar]');
   const p = path.join(DIR, dl.suggestedFilename());
   await dl.saveAs(p);
   await page.waitForFunction(() => document.querySelector('#dlg-ajustes .sync-state')?.textContent.includes('Todo exportado'));
@@ -81,9 +76,10 @@ async function exportarCompartiendo(page) {
   await abrirAjustes(page);
   await page.evaluate(() => (window.__compartido = null));
   await page.click('#dlg-ajustes [data-exportar]');
+  await siPideContrasena(page, PW, { timeout: 1500 });
   const c = await page.waitForFunction(() => window.__compartido).then((h) => h.jsonValue());
   const p = path.join(DIR, c.nombre);
-  fs.writeFileSync(p, c.texto);
+  fs.writeFileSync(p, Buffer.from(c.b64, 'base64'));
   return p;
 }
 
@@ -91,6 +87,7 @@ async function importar(page, archivo) {
   await abrirAjustes(page);
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#dlg-ajustes [data-importar]')]);
   await fc.setFiles(archivo);
+  await trasAbrir(page);
 }
 const resumen = (page) => page.textContent('#dlg-importar .dlg-body');
 async function aplicar(page) {
@@ -146,10 +143,11 @@ async function hasta(page, fn) {
 
   // ── 1. Primera exportación (PC → móvil) ─────────────────────────────────
   const f1 = await exportarDescarga(pc);
-  ok(/^bcn-radar_pc_\d{4}-\d\d-\d\d_\d{4}\.json$/.test(path.basename(f1)), `Nombre del archivo: ${path.basename(f1)}`);
+  ok(/^bcn-radar_pc_\d{4}-\d\d-\d\d_\d{4}\.bcnr$/.test(path.basename(f1)), `Nombre del archivo: ${path.basename(f1)} (cifrado)`);
+  ok(!fs.readFileSync(f1).includes('Hotel Alfa') && fs.readFileSync(f1).subarray(0, 4).toString() === 'BCNR', 'El archivo va cifrado: sin la contraseña no se lee nada');
   e = await estado(pc);
   ok(e.state === 'ok' && e.lastExportAt, 'PC 🟢 tras exportar («Todo exportado»)');
-  const j1 = JSON.parse(fs.readFileSync(f1, 'utf8'));
+  const j1 = JSON.parse(await leerArchivo(f1));
   ok(j1.app === 'bcn-radar' && j1.count === 8 && j1.records.every((r) => !('pending' in r) && !('shared' in r)), 'El archivo lleva todos los registros, sin el estado local');
   await cerrarAjustes(pc);
 

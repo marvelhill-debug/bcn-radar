@@ -86,6 +86,8 @@ const F = {
 const sembrar = (page) =>
   page.evaluate(async (F) => {
     const s = await import('./js/core/store.js');
+    // Lo marcado en M2 tiene que seguir valiendo la semana pasada: caducidad a 90 días (la de serie, 60, en privacidad.test.js).
+    await s.setMeta('caducidadTermo', 90);
     await s.save('hotel', 'hot_1', { codigo: '101', nombre: 'Hotel Alfa', marca: '', foco: true, contexto: '', ubicacion: null });
     await s.save('hotel', 'hot_2', { codigo: '202', nombre: 'Hotel Beta', marca: '', foco: false, contexto: '', ubicacion: null });
     await s.save('hotel', 'hot_9', { codigo: '900', nombre: 'Oficina Central', marca: '', tipo: 'centro', foco: false, contexto: '', ubicacion: null });
@@ -174,10 +176,14 @@ const cifra = (page, l) =>
     return x ? { v: x.querySelector('b').textContent, d: x.querySelector('.d')?.textContent || '' } : null;
   }, l);
 
+// Estas pruebas usan equipos de 1 a 4 personas: se baja el mínimo de grupo (en la app, 5; ver privacidad.test.js).
+const equiposPequenos = (ctx) => ctx.addInitScript(() => (globalThis.__bcnMinGrupo = 1));
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await equiposPequenos(ctx);
   const page = await ctx.newPage();
   watchErrors(page, errors);
   await page.goto(BASE);
@@ -274,14 +280,15 @@ const cifra = (page, l) =>
   ok(!(await sec(page, 'interacciones')), 'La lista de interacciones no sale de serie');
   const an = await sec(page, 'animo');
   const iS = await indice(page);
-  ok(an.startsWith('Ánimo Solo para ti') && iS.v === '67' && iS.d === '▲ 17 vs semana anterior' && iS.cls.includes('ok'), `Ánimo (Solo para ti): el índice al acabar la semana, con ▲▼ frente a la anterior (${JSON.stringify(iS)})`);
+  ok(an.startsWith('Qué necesita el equipo Solo para ti') && iS.v === '67' && iS.d === '▲ 17 vs semana anterior' && iS.cls.includes('ok'), `Qué necesita el equipo (Solo para ti): el índice al acabar la semana, con ▲▼ frente a la anterior (${JSON.stringify(iS)})`);
   ok(iS.linea, 'Y su línea de 8 semanas');
   const chS = await chips(page);
-  ok(chS === '2 bien · 0 regular · 1 me preocupa' && an.includes('38 % del equipo con semáforo · 3 de 8. El resto, sin marcar.'), `Con el reparto y cuánta gente tiene semáforo (${chS})`);
+  ok(chS === '2 en orden · 0 a seguir de cerca · 1 necesita apoyo' && an.includes('38 % del equipo con semáforo · 3 de 8. El resto, sin marcar.'), `Con el reparto y cuánta gente tiene semáforo (${chS})`);
   ok(!(await page.$('#rep-doc [data-sec="animo"] .rg-sem, #rep-doc [data-sec="animo"] .rg-calor')), 'La semanal, compacta: sin semáforo por hotel ni mapa de calor');
   ok(!/Empeoran|Mejoran/.test(an), 'Sin listas de quién empeora o mejora');
-  ok(an.includes('Te preocupan · 1 Lola Gil ★') && (await page.$$eval('#rep-doc [data-sec="animo"] li.mal', (xs) => xs.length)) === 1, 'Y quién te preocupa, en rojo');
-  ok(!d1.includes('Cosa de mañana') && limpio(await page.textContent('#rep-doc .rep-pie')).endsWith('· Ana'), 'Lo de mañana no sale; al pie, la fecha y quién lo genera');
+  ok(an.includes('Necesitan apoyo · 1 Lola Gil ★') && (await page.$$eval('#rep-doc [data-sec="animo"] li.mal', (xs) => xs.length)) === 1, 'Y quién necesita apoyo, en rojo');
+  ok(an.includes('Al copiar o imprimir, sin nombres: «1 persona necesita apoyo — 1 en Hotel Alfa»'), 'En pantalla avisa de que al copiar o imprimir no salen los nombres');
+  ok(!d1.includes('Cosa de mañana') && /· Ana\s*Confidencial · datos personales$/.test(limpio(await page.textContent('#rep-doc .rep-pie'))), `Lo de mañana no sale; al pie, la fecha, quién lo genera y «Confidencial · datos personales» (${limpio(await page.textContent('#rep-doc .rep-pie'))})`);
   await shot(page, 'rep-semanal');
 
   // Ámbito: un hotel
@@ -345,13 +352,13 @@ const cifra = (page, l) =>
   ok(iM.v === '50' && iM.d === `▼ 50 vs fin de ${MESES_C[Number(M3.slice(5)) - 1]}` && iM.cls.includes('mal'), `Ánimo del mes: el índice a fin de mes, en rojo si baja frente al mes anterior (${JSON.stringify(iM)})`);
   const smM = await semaforo(page);
   ok(
-    smM.join(' / ') === 'Hotel Alfa|0 bien · 2 regular · 0 me preocupa · 2 sin marcar|50 / Hotel Beta|0 bien · 0 regular · 0 me preocupa · 3 sin marcar|— / Oficina Central|0 bien · 0 regular · 0 me preocupa · 1 sin marcar|—',
+    smM.join(' / ') === 'Hotel Alfa|0 en orden · 2 a seguir de cerca · 0 necesitan apoyo · 2 sin marcar|50 / Hotel Beta|0 en orden · 0 a seguir de cerca · 0 necesitan apoyo · 3 sin marcar|— / Oficina Central|0 en orden · 0 a seguir de cerca · 0 necesitan apoyo · 1 sin marcar|—',
     `El semáforo de cada hotel a fin de mes, lo que más preocupa arriba (${smM.join(' / ')})`,
   );
   const cal = await page.$$eval('#rep-doc [data-sec="animo"] .rg-calor', (cs) => cs.map((c) => ({ cab: c.querySelectorAll('.rg-cal-s').length, n: [...c.querySelectorAll('.rg-n')].map((x) => x.textContent), ult: [...c.querySelectorAll('.rg-cal-c')].at(-1)?.textContent, cls: [...c.querySelectorAll('.rg-cal-c')].at(-1)?.className })));
   ok(cal.length === 1 && cal[0].cab === 8 && cal[0].n.join() === 'Hotel Alfa' && cal[0].ult === '50' && cal[0].cls.includes('c-regular'), `8 semanas, hotel a hotel: un mapa de calor (solo los hoteles con semáforos) (${JSON.stringify(cal)})`);
   const anMt = await sec(page, 'animo');
-  ok(!/Empeoran|Mejoran/.test(anMt) && /Te preocupan a \d+ \S+( \d{4})? · 0 Nadie\./.test(anMt), `En un mes pasado: quién te preocupaba al acabar el mes, sin empeoran ni mejoran (${anMt})`);
+  ok(!/Empeoran|Mejoran/.test(anMt) && /Necesitan apoyo a \d+ \S+( \d{4})? · 0 Nadie\./.test(anMt), `En un mes pasado: quién necesitaba apoyo al acabar el mes, sin empeoran ni mejoran (${anMt})`);
   await shot(page, 'rep-mensual');
 
   // ── A hoy ─────────────────────────────────────────────────────────────────
@@ -367,18 +374,18 @@ const cifra = (page, l) =>
   const iH = await indice(page);
   ok(iH.v === '67' && iH.d === `▲ 17 vs fin de ${MESES_C[Number(M1.slice(5)) - 1]}`, `Ánimo a hoy: el índice frente a fin del mes pasado (${JSON.stringify(iH)})`);
   const smH = await semaforo(page);
-  ok(smH[0] === 'Hotel Alfa|2 bien · 0 regular · 1 me preocupa · 1 sin marcar|67' && smH.length === 3, `Con todos, el semáforo por hotel (${smH.join(' / ')})`);
+  ok(smH[0] === 'Hotel Alfa|2 en orden · 0 a seguir de cerca · 1 necesita apoyo · 1 sin marcar|67' && smH.length === 3, `Con todos, el semáforo por hotel (${smH.join(' / ')})`);
   const mos = await page.$$eval('#rep-doc [data-sec="animo"] .rg-mos-f', (fs) => fs.map((f) => `${f.querySelector('.rg-n').textContent}: ${[...f.querySelectorAll('.rg-dots i')].map((i) => i.className).join(' ')}`));
   ok(mos[0] === 'Hotel Alfa: b-preocupa clave b-bien b-bien nuevo b-sin' && mos.length === 3, `El equipo en bolitas: una por persona, con la persona clave y quien está en sus 90 días (${mos.join(' / ')})`);
-  ok((await page.getAttribute('#rep-doc [data-sec="animo"] .rg-dots i.clave', 'title')) === 'Lola Gil ★ · Me preocupa', 'Cada bolita dice quién es al pasar por encima');
+  ok((await page.getAttribute('#rep-doc [data-sec="animo"] .rg-dots i.clave', 'title')) === 'Lola Gil ★ · Necesita apoyo', 'Cada bolita dice quién es al pasar por encima (en pantalla)');
   const txH = (await q(page, async () => {
     const r = await import('./js/core/reportes.js');
     return r.textoReporte(r.reporteHoy(null), { seccion: 'animo', autor: 'Ana' });
   })).split('\n');
-  ok(txH[0] === 'ÁNIMO · Situación a hoy' && txH.includes('Por hotel:') && txH.includes('· Hotel Alfa: 🔴🟢🟢⚪ (índice 67)') && txH.includes('· Hotel Beta: ⚪⚪⚪'), `En texto, el semáforo de cada hotel en bolitas (${txH.slice(0, 9).join(' | ')})`);
+  ok(txH[0] === 'QUÉ NECESITA EL EQUIPO · Situación a hoy' && txH.includes('Por hotel:') && txH.includes('· Hotel Alfa: 🔴🟢🟢⚪ (índice 67)') && txH.includes('· Hotel Beta: ⚪⚪⚪'), `En texto, el semáforo de cada hotel en bolitas (${txH.slice(0, 9).join(' | ')})`);
   ok(!txH.includes('El equipo:') && txH.includes('Lo que dicen los datos:') && txH.includes('Nada que destacar.'), 'Sin repetir las bolitas del equipo (ya van por hotel)');
   const anH = await sec(page, 'animo');
-  ok(anH.includes('Lo que dicen los datos Nada que destacar.') && anH.includes('Te preocupan · 1 Lola Gil'), `Lo que dicen los datos (aquí, nada) y quién te preocupa (${anH})`);
+  ok(anH.includes('Lo que dicen los datos Nada que destacar.') && anH.includes('Necesitan apoyo · 1 Lola Gil'), `Lo que dicen los datos (aquí, nada) y quién necesita apoyo (${anH})`);
   const gC = await gente(page, 'personas', 0);
   const gT = await gente(page, 'personas', 1);
   ok(gC.join(' / ') === 'XR|Xavi Ros ★|Jefe de sala · Hotel Beta|nunca' && !gT.some((x) => x.includes('Xavi Ros')), `Personas clave sin contacto, con su bolita y el porqué (y no se repiten en «A quién te toca ver») (${gC.join(' / ')})`);
@@ -399,7 +406,7 @@ const cifra = (page, l) =>
   const cab = await sec(page, 'situacion');
   ok(cab.startsWith('El hotel') && cab.includes('Dirige Marta Soler') && /Última visita \d+ \S+ \((hoy|ayer|hace \d días)\)/.test(cab) && cab.includes('Cobertura a hoy 75 % · 3 de 4 vistas dentro de su umbral'), `Un hotel: quién lo dirige, última visita y cobertura a hoy (${cab})`);
   const chH1 = await chips(page);
-  ok(chH1 === '2 bien · 0 regular · 1 me preocupa' && (await sec(page, 'animo')).includes('75 % del equipo con semáforo · 3 de 4'), `Ánimo del hotel (${chH1})`);
+  ok(chH1 === '2 en orden · 0 a seguir de cerca · 1 necesita apoyo' && (await sec(page, 'animo')).includes('75 % del equipo con semáforo · 3 de 4'), `Ánimo del hotel (${chH1})`);
   const mos1 = await page.$$eval('#rep-doc [data-sec="animo"] .rg-mos-f .rg-n', (xs) => xs.map((x) => x.textContent));
   ok(!(await page.$('#rep-doc [data-sec="animo"] .rg-sem')) && mos1.join() === 'Cocina,Alimentos y bebidas,Sin departamento,Recepción' && (await sec(page, 'animo')).includes('El equipo, por departamento'), `Con un hotel, sin semáforo por hotel y las bolitas por departamento (${mos1})`);
   const pe = await sec(page, 'personas');
@@ -428,14 +435,15 @@ const cifra = (page, l) =>
   await page.waitForSelector('#rep-config:not([hidden])');
   const checks = await page.$$eval('#rep-config [data-rep-sec]', (xs) => xs.map((x) => `${x.dataset.repSec}=${x.checked ? 1 : 0}`).join(' '));
   ok(checks === 'situacion=1 animo=1 personas=1 pendiente=1 indicadores=1 anio=1', `Configurar: las secciones de «A hoy» con sus casillas (${checks})`);
-  ok(limpio(await page.textContent('#rep-config')).includes('Ánimo: el índice, el equipo en bolitas (con todos, el semáforo por hotel), lo que dicen los datos y quién te preocupa Solo para ti') && (await page.isDisabled('[data-rep-serie]')), 'El ánimo va marcado «Solo para ti»; «Volver a lo de serie», apagado');
+  ok(limpio(await page.textContent('#rep-config')).includes('Qué necesita el equipo: el índice, el equipo en bolitas (con todos, el semáforo por hotel), lo que dicen los datos y quién necesita apoyo Solo para ti') && (await page.isDisabled('[data-rep-serie]')), 'El ánimo va marcado «Solo para ti»; «Volver a lo de serie», apagado');
   ok(!(await page.$('#rep-objetivo')), 'El objetivo de género solo sale en el reporte de género');
   await shot(page, 'rep-config');
   const txt = await q(page, async () => {
     const r = await import('./js/core/reportes.js');
     return r.textoReporte(r.reporte('hoy', { hotelId: 'hot_1' }), { autor: 'Ana' });
   });
-  ok(txt.includes('ÁNIMO (solo para ti)') && /· Lola Gil ★ — Jefa de cocina · marcado (hoy|ayer|hace \d días)/.test(txt), 'En el texto, el ánimo también va marcado');
+  ok(txt.includes('QUÉ NECESITA EL EQUIPO (solo para ti)') && txt.includes('1 persona necesita apoyo') && !txt.includes('Lola Gil'), 'En el texto, «Qué necesita el equipo» también va marcado, y sin nombres');
+  ok(txt.trim().endsWith('Confidencial · datos personales'), 'Y acaba con «Confidencial · datos personales»');
   await page.click('#rep-config [data-rep-sec="animo"]');
   await hasta(page, () => !document.querySelector('#rep-doc [data-sec="animo"]'));
   ok((await q(page, async () => (await import('./js/core/store.js')).get('rep_hoy')?.data)).s_animo === false, 'Quitar una sección la quita del reporte y se guarda en su registro (rep_hoy)');
@@ -454,6 +462,7 @@ const cifra = (page, l) =>
     return s.textoArchivo(f);
   });
   const ctxB = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await equiposPequenos(ctxB);
   const pb = await ctxB.newPage();
   watchErrors(pb, errors);
   await pb.goto(BASE);
@@ -548,7 +557,7 @@ const cifra = (page, l) =>
   ok((await page.$$eval('#rep-doc [data-sec="hoteles"] .rg-b100-f.total .obj', (xs) => xs.length)) === 1, 'La marca del objetivo en cada barra');
   const ga = await page.$$eval('#rep-doc [data-sec="atencion"] .rg-esp-f', (xs) => xs.map((x) => [...x.querySelectorAll('.rg-pir-v')].map((v) => v.textContent).join('|')));
   const gaL = await page.$$eval('#rep-doc [data-sec="atencion"] .rg-esp-l', (xs) => xs.map((x) => x.textContent).join(' / '));
-  ok(gaL === 'Interacciones por persona (90 días) / Vistas a tiempo / Te preocupan' && /^[\d,]+\|[\d,]+$/.test(ga[0]) && ga[1] === '3 de 3|1 de 3' && ga[2] === '1|0', `Tu atención por género, en espejo: contacto, umbral y quién te preocupa (${ga.join(' / ')})`);
+  ok(gaL === 'Interacciones por persona (90 días) / Vistas a tiempo / Necesitan apoyo' && /^[\d,]+\|[\d,]+$/.test(ga[0]) && ga[1] === '3 de 3|1 de 3' && ga[2] === '1|0', `Tu atención por género, en espejo: contacto, umbral y quién necesita apoyo (${ga.join(' / ')})`);
   ok((await sec(page, 'atencion')).startsWith('Tu atención por género Solo para ti') && (await sec(page, 'atencion')).includes('3 mujeres · 3 hombres'), 'Tu atención, «Solo para ti»');
   const gf = await page.$$eval('#rep-doc [data-sec="datos"] .rg-frase', (xs) => xs.map((x) => `${x.querySelector('.rg-ic').textContent} ${x.querySelector('p').textContent.replace(/\s+/g, ' ').trim()}`));
   ok(gf.length === 1 && gf[0].startsWith('❔ 2 personas sin género indicado:'), `Lo que dicen los datos: solo lo que tiene gente suficiente (${gf.join(' / ')})`);
@@ -589,7 +598,7 @@ const cifra = (page, l) =>
   const lin = cop.split('\n');
   ok(lin[0] === 'ACTIVIDAD SEMANAL' && lin[1] === `${n.sem.etiqueta} · en curso · Todos los hoteles` && lin.includes('CIFRAS') && lin.includes('· Visitas: 1') && lin.includes('· Interacciones: 3'), 'Copiar texto: título, periodo y cifras');
   ok(lin.includes('· Hotel Alfa — 2 interacciones · 1 visita') && lin.includes('  Viste a: Lola Gil ★, Marta Soler, Nil Soto') && lin.includes('· Hotel Beta — sin tocar esta semana') && lin.includes('Vencidas, a día de hoy · 2:'), 'Con las listas en líneas');
-  ok(/^BCN Radar 1\.\d+ · .+ · Ana$/.test(lin.at(-1)), 'Y al final, la fecha y quién lo genera');
+  ok(/^BCN Radar 1\.\d+ · .+ · Ana$/.test(lin.at(-2)) && lin.at(-1) === 'Confidencial · datos personales', 'Y al final, la fecha, quién lo genera y «Confidencial · datos personales»');
   await hasta(page, () => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Copiado')));
   ok(true, 'Avisa de que está copiado');
   ok((await page.$$eval('#rep-doc [data-rep-copiar-sec]', (xs) => xs.map((x) => x.dataset.repCopiarSec).join())) === 'animo', 'Un botón «Copiar» en la sección de ánimo');
@@ -597,8 +606,8 @@ const cifra = (page, l) =>
   await page.click('#rep-doc [data-rep-copiar-sec="animo"]');
   await hasta(page, () => window.__copiado);
   const ca = (await q(page, () => window.__copiado)).split('\n');
-  ok(ca[0] === 'ÁNIMO · Actividad semanal' && ca.includes('· Índice de ánimo: 67/100 (▲17 vs semana anterior)') && ca.includes('  🟢 2 · 🟡 0 · 🔴 1 · ⚪ 5 sin marcar'), `«Copiar» en el ánimo: solo esa sección, con bolitas (${ca.slice(0, 5).join(' | ')})`);
-  ok(ca.includes('Te preocupan · 1:') && ca.some((l) => l.startsWith('· Lola Gil ★ — ')) && !ca.includes('CIFRAS') && /^BCN Radar 1\.\d+ · .+ · Ana$/.test(ca.at(-1)), 'Con quién te preocupa y sin el resto del reporte');
+  ok(ca[0] === 'QUÉ NECESITA EL EQUIPO · Actividad semanal' && ca.includes('· Índice del equipo: 67/100 (▲17 vs semana anterior)') && ca.includes('  🟢 2 en orden · 🟡 0 a seguir de cerca · 🔴 1 necesita apoyo · ⚪ 5 sin marcar'), `«Copiar» en «Qué necesita el equipo»: solo esa sección, con bolitas (${ca.slice(0, 5).join(' | ')})`);
+  ok(ca.some((l) => l.includes('1 persona necesita apoyo')) && !ca.some((l) => l.includes('Lola Gil')) && !ca.includes('CIFRAS') && ca.at(-1) === 'Confidencial · datos personales' && /^BCN Radar 1\.\d+ · .+ · Ana$/.test(ca.at(-2)), `Cuánta gente necesita apoyo, sin nombres ni el resto del reporte, y el pie confidencial (${ca.slice(-4).join(' | ')})`);
   await hasta(page, () => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Copiado con bolitas')));
   ok(true, 'Avisa: «Copiado con bolitas», para pegarlo en WhatsApp o en Teams');
 
@@ -687,6 +696,7 @@ const cifra = (page, l) =>
 
   // ── Móvil ─────────────────────────────────────────────────────────────────
   const m = await browser.newContext({ ...devices['Pixel 7'] });
+  await equiposPequenos(m);
   await m.addInitScript(() => {
     navigator.share = async (d) => {
       window.__compartido = d;
@@ -765,6 +775,7 @@ const cifra = (page, l) =>
   // ── Lo que dicen los datos: las reglas, con datos a propósito (cada una en su navegador limpio) ──────
   const limpioCtx = async (semilla, arg) => {
     const c = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await equiposPequenos(c);
     const p = await c.newPage();
     watchErrors(p, errors);
     await p.goto(BASE);
@@ -774,7 +785,7 @@ const cifra = (page, l) =>
     await p.waitForSelector('.per-row');
     return { c, p };
   };
-  const D = { d20: mas(HOY, -20), d16: mas(HOY, -16), d5: mas(HOY, -5), d100: mas(HOY, -100), d10: mas(HOY, -10), anios3: menosAnios(mas(HOY, -40), 3), altas: [1, 2, 3, 4, 5].map((k) => mas(HOY, -100 - 9 * k)) };
+  const D = { d20: mas(HOY, -20), d16: mas(HOY, -16), d5: mas(HOY, -5), d100: mas(HOY, -100), d55: mas(HOY, -55), d10: mas(HOY, -10), anios3: menosAnios(mas(HOY, -40), 3), altas: [1, 2, 3, 4, 5].map((k) => mas(HOY, -100 - 9 * k)) };
   const ra = await limpioCtx(async (D) => {
     const s = await import('./js/core/store.js');
     await s.save('hotel', 'hot_u', { codigo: '1', nombre: 'Hotel Uno', marca: '', foco: false, contexto: '', ubicacion: null });
@@ -795,7 +806,7 @@ const cifra = (page, l) =>
     await termo('u2', D.d16, 'preocupa');
     await termo('u3', D.d5, 'regular');
     await termo('u4', D.d5, 'bien');
-    await termo('u5', D.d100, 'bien');
+    await termo('u5', D.d55, 'bien'); // caduca dentro de 5 días (vale 60)
   }, D);
   const fa = await q(ra.p, async () => {
     const r = await import('./js/core/reportes.js');
@@ -804,7 +815,7 @@ const cifra = (page, l) =>
   const fTxt = (x) => `${x.ic} ${x.b}${x.txt ? ` ${x.txt}` : ''}`;
   ok(
     fa.todos.map(fTxt).join(' / ') ===
-      '⏳ Ana Uno lleva 20 días en «Me preocupa» y no has vuelto a hablar desde entonces (y 1 persona más). / 🔥 Hotel Uno concentra 2 de las 2 personas que te preocupan. / 👀 Hotel Dos: 5 personas y ninguna con semáforo. No sabes cómo están. / 🧩 Pisos es el departamento más tocado: 3 de 4 en regular o me preocupa. / 🕰️ 1 semáforo tiene más de 90 días: puede que ya no valgan.',
+      '⏳ Ana Uno lleva 20 días con «Necesita apoyo» y no has vuelto a hablar desde entonces (y 1 persona más). / 🔥 Hotel Uno concentra 2 de las 2 personas que necesitan apoyo. / 👀 Hotel Dos: 5 personas y ninguna con semáforo. No sabes cómo están. / 🧩 Pisos es el departamento más tocado: 3 de 4 necesitan seguimiento o apoyo. / 🕰️ 1 marca caduca en los próximos 7 días: si sigue haciendo falta, vuelve a marcarla en la próxima interacción.',
     `Ánimo: cada regla habla solo si hay algo que decir, por orden de importancia (${fa.todos.map(fTxt).join(' / ')})`,
   );
   ok(fa.todos[0].cls === 'mal' && fa.todos[0].acc === 'Te toca: es persona clave.', 'Con lo que te toca hacer si es persona clave');

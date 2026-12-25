@@ -1,7 +1,9 @@
-// Panel «Ajustes», en cinco secciones (pestañas arriba; en el móvil, dos arriba y tres debajo):
+// Panel «Ajustes», en seis secciones (pestañas arriba, en dos filas de tres):
 //  · Sincronizar: exportar e importar entre dispositivos y los conflictos. Es la que se abre por defecto.
 //  · Cargas masivas: plantillas de Excel y subir archivos.
 //  · General: tu nombre, el del dispositivo, cumpleaños y aniversarios (notificación y Outlook) y marcas.
+//  · Privacidad: contraseña de los archivos, PIN, caducidad de las marcas, fecha de nacimiento, datos delicados,
+//    limpieza y la ficha del tratamiento (views/privacidad.js).
 //  · Apariencia: tema, tamaño de letra, densidad, fotos de los hoteles, color y animaciones (de este dispositivo).
 //  · Datos: copias de seguridad, almacenamiento, «Empezar de cero» y la versión.
 // No es una pestaña de la app: se abre con la ruedecita, con el indicador de sincronización o con tu inicial.
@@ -19,6 +21,7 @@ import { openEstreno, openAnio, openHistoria, darPorVisto } from './estreno.js';
 import { pintarSync, pintarCopias, clicSync } from './sincronizar.js';
 import { pintarMarcas, engancharMarcas } from './marcas.js';
 import { pintarCarga, engancharCarga } from './carga.js';
+import { pintarPrivacidad, engancharPrivacidad } from './privacidad.js';
 
 // Secciones de Ajustes, como pestañas arriba del panel. Se abre en Sincronizar salvo que se pida otra:
 // tu inicial abre General y «Cargarlos desde Excel», Cargas masivas.
@@ -26,6 +29,7 @@ const SECCIONES = [
   ['sync', 'Sincronizar'],
   ['carga', 'Cargas masivas'],
   ['general', 'General'],
+  ['privacidad', 'Privacidad'],
   ['apariencia', 'Apariencia'],
   ['info', 'Datos'],
 ];
@@ -33,7 +37,7 @@ const SECCIONES = [
 let toques = 0;
 let ultimoToque = 0;
 
-/** `seccion`: 'sync' (por defecto), 'carga', 'general', 'apariencia' o 'info' (Datos). */
+/** `seccion`: 'sync' (por defecto), 'carga', 'general', 'privacidad', 'apariencia' o 'info' (Datos). */
 export function openAjustes({ seccion = 'sync' } = {}) {
   if (!SECCIONES.some(([k]) => k === seccion)) seccion = 'sync';
   const panel = (k) => `class="aj-sec" role="tabpanel" id="aj-sec-${k}" aria-labelledby="aj-tab-${k}" ${k === seccion ? '' : 'hidden'}`;
@@ -87,6 +91,10 @@ export function openAjustes({ seccion = 'sync' } = {}) {
 
      </div>
 
+     <div ${panel('privacidad')}>
+      <div id="aj-privacidad" class="aj-privacidad"></div>
+     </div>
+
      <div ${panel('apariencia')}>
       <section class="block aj-apariencia" id="aj-apariencia"></section>
      </div>
@@ -95,7 +103,7 @@ export function openAjustes({ seccion = 'sync' } = {}) {
       ${avisoFechasCarga()}
       <section class="block">
         <h3>Copias de seguridad</h3>
-        <p class="hint">Se hace una automáticamente antes de cada importación que cambie datos. Se guardan las 10 últimas, en este dispositivo.</p>
+        <p class="hint">Se hace una automáticamente antes de cada importación que cambie datos. Se guardan las 10 últimas, en este dispositivo, y se borran solas a los 30 días.</p>
         <div id="aj-copias" class="storage"></div>
       </section>
 
@@ -173,16 +181,23 @@ export function openAjustes({ seccion = 'sync' } = {}) {
   pintarCarga(cargaEl);
   engancharCarga(cargaEl);
   const stopCarga = vivo(cargaEl, pintarCarga, subscribe);
+  // Privacidad: contraseña, PIN, caducidad, nacimiento, avisos, limpieza y ficha del tratamiento.
+  const privEl = d.querySelector('#aj-privacidad');
+  pintarPrivacidad(privEl);
+  engancharPrivacidad(privEl);
+  const stopPriv = vivo(privEl, pintarPrivacidad, subscribe);
   d.addEventListener('close', () => {
     stop();
     stopMarcas();
     stopCarga();
     stopAvisos();
+    stopPriv();
   });
   d.addEventListener('click', (e) => {
     const tab = e.target.closest('[data-aj-sec]');
     if (tab) return verSeccion(d, tab.dataset.ajSec);
     if (e.target.closest('[data-cero]')) return openEmpezarDeCero();
+    if (e.target.closest('[data-ir-privacidad]')) return verSeccion(d, 'privacidad');
     if (e.target.closest('[data-aj-historia]')) return openHistoria();
     if (e.target.closest('[data-aj-anio]')) return openAnio();
     // Huevo de pascua: 5 toques seguidos en la versión repiten el estreno.

@@ -398,7 +398,7 @@ export async function leerLibro(archivo, nombre = archivo?.name || '') {
   const u8 = new Uint8Array(buf, 0, Math.min(8, buf.byteLength));
   if (u8[0] === 0x50 && u8[1] === 0x4b) return leerXlsx(buf);
   if (u8[0] === 0xd0 && u8[1] === 0xcf && u8[2] === 0x11 && u8[3] === 0xe0) {
-    throw new Error('Es un Excel antiguo (.xls) o protegido con contraseña. Ábrelo y guárdalo como «Libro de Excel (.xlsx)» sin contraseña.');
+    throw new Error('Es un Excel antiguo (.xls). Ábrelo y guárdalo como «Libro de Excel (.xlsx)».');
   }
   if (/\.(csv|txt)$/i.test(nombre) || !/[\x00-\x08]/.test(new TextDecoder('latin1').decode(new Uint8Array(buf, 0, Math.min(512, buf.byteLength))))) {
     return leerCsv(buf, nombre);
@@ -513,7 +513,7 @@ export function escribirXlsx(hojas) {
       })
       .join('');
     const dim = `A1:${letraColumna(ancho - 1)}${Math.max(filas.length, 1)}`;
-    const xml = `${CABECERA_XML}<worksheet xmlns="${NS}" xmlns:r="${NS_R}"><dimension ref="${dim}"/><sheetViews><sheetView workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}>${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${celdas}</sheetData>${listas ? `<dataValidations count="${h.listas.length}">${listas}</dataValidations>` : ''}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
+    const xml = `${CABECERA_XML}<worksheet xmlns="${NS}" xmlns:r="${NS_R}"><dimension ref="${dim}"/><sheetViews><sheetView workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}>${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${celdas}</sheetData>${listas ? `<dataValidations count="${h.listas.length}">${listas}</dataValidations>` : ''}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>${h.pie ? `<headerFooter><oddFooter>${escXml(`&C${h.pie.replace(/&/g, '&&')}`)}</oddFooter></headerFooter>` : ''}</worksheet>`;
     archivos.push({ nombre: `xl/worksheets/sheet${k + 1}.xml`, xml });
   });
   const n = hojas.length;

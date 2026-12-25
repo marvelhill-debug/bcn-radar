@@ -5,8 +5,8 @@
 
 import { esc } from '../ui.js';
 
-const NOMBRE = { bien: 'Bien', regular: 'Regular', preocupa: 'Me preocupa', '': 'Sin marcar' };
-/** Tramo de un índice (0–100) para su color: me preocupa, regular o bien. */
+const NOMBRE = { bien: 'Todo en orden', regular: 'Seguir de cerca', preocupa: 'Necesita apoyo', '': 'Sin marcar' };
+/** Tramo de un índice (0–100) para su color: necesita apoyo, seguir de cerca o todo en orden. */
 const tramo = (v) => (v == null ? 'sin' : v < 40 ? 'preocupa' : v < 70 ? 'regular' : 'bien');
 const pct = (n, total) => (total ? (n / total) * 100 : 0);
 
@@ -48,22 +48,29 @@ const leyendaAnimo = (conSin = true) =>
   `<div class="rg-leyenda">${['bien', 'regular', 'preocupa', ...(conSin ? [''] : [])].map((k) => `<span><i class="b-${k || 'sin'}"></i>${NOMBRE[k]}</span>`).join('')}</div>`;
 const leyendaGen = () => '<div class="rg-leyenda rg-centro"><span><i class="g-m"></i>Mujeres</span><span><i class="g-h"></i>Hombres</span></div>';
 
-// ── Ánimo ───────────────────────────────────────────────────────────────────
+// ── Qué necesita el equipo ──────────────────────────────────────────────────────────────
 
 function indice(b) {
   const r = b.reparto;
   const cob = b.total ? Math.round((b.marcadas / b.total) * 100) : 0;
   const d = b.delta;
   const delta = d == null ? '' : `<span class="rg-delta ${d > 0 ? 'ok' : d < 0 ? 'mal' : ''}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${d ? Math.abs(d) : ''} ${esc(b.vs)}</span>`;
+  // Grupos pequeños (menos de b.min): sin índice con pocas marcadas y sin reparto con poca gente.
+  const pocos = b.valor == null && b.marcadas > 0;
   return `<div class="rg-indice">
       <div class="rg-ind-n b-${tramo(b.valor)}"><b>${b.valor ?? '—'}</b><small>/100</small></div>
-      <div class="rg-ind-d">${delta}<span class="rg-lbl">Índice de ánimo · 8 semanas</span>${lineaSemanas(b.serie)}</div>
+      <div class="rg-ind-d">${delta}<span class="rg-lbl">Índice del equipo · 8 semanas</span>${lineaSemanas(b.serie)}</div>
     </div>
-    <div class="rg-chips">
-      <span class="rg-chip"><i class="b-bien"></i>${r.bien} bien</span>
-      <span class="rg-chip"><i class="b-regular"></i>${r.regular} regular</span>
-      <span class="rg-chip"><i class="b-preocupa"></i>${r.preocupa} me preocupa</span>
-    </div>
+    ${pocos || !r ? `<p class="rg-pocos">${!r ? `Menos de ${b.min} personas: no se da el índice ni el reparto` : `Con menos de ${b.min} personas con semáforo no se da el índice`}, para que no se pueda saber quién es quién.</p>` : ''}
+    ${
+      r
+        ? `<div class="rg-chips">
+      <span class="rg-chip"><i class="b-bien"></i>${r.bien} en orden</span>
+      <span class="rg-chip"><i class="b-regular"></i>${r.regular} a seguir de cerca</span>
+      <span class="rg-chip"><i class="b-preocupa"></i>${r.preocupa} ${r.preocupa === 1 ? 'necesita' : 'necesitan'} apoyo</span>
+    </div>`
+        : ''
+    }
     <div class="rg-cob">${anillo(cob)}<span><b>${cob} %</b> del equipo con semáforo · ${b.marcadas} de ${b.total}${b.marcadas < b.total ? '. El resto, sin marcar.' : '.'}</span></div>`;
 }
 
@@ -71,8 +78,9 @@ function semaforo(b) {
   const filas = b.filas
     .map((f) => {
       const n = f.bien + f.regular + f.preocupa + f.sin;
+      if (f.pocos) return `<div class="rg-sem-f pocos"><span class="rg-n">${esc(f.nombre)}</span><span class="rg-pocos-f">Menos de ${b.min} personas</span><b class="rg-ix t-sin">—</b></div>`;
       const seg = (k, v) => (v ? `<i class="b-${k}" style="flex-grow:${v}"></i>` : '');
-      const titulo = `${f.bien} bien · ${f.regular} regular · ${f.preocupa} me preocupa · ${f.sin} sin marcar`;
+      const titulo = `${f.bien} en orden · ${f.regular} a seguir de cerca · ${f.preocupa} ${f.preocupa === 1 ? 'necesita' : 'necesitan'} apoyo · ${f.sin} sin marcar`;
       return `<div class="rg-sem-f"><span class="rg-n">${esc(f.nombre)}</span>
         <span class="rg-barra" title="${esc(titulo)}" role="img" aria-label="${esc(titulo)}">${seg('bien', f.bien)}${seg('regular', f.regular)}${seg('preocupa', f.preocupa)}${seg('sin', f.sin)}</span>
         <b class="rg-ix t-${tramo(f.indice)}">${f.indice ?? '—'}</b><span class="sr">de ${n}</span></div>`;
@@ -90,6 +98,7 @@ function mosaico(b) {
     )
     .join('');
   return `<div class="rg-mos">${filas}</div>
+    ${b.fuera ? `<p class="rg-pocos">${b.fuera === 1 ? 'Falta 1 persona' : `Faltan ${b.fuera} personas`} de grupos de menos de ${b.min}, para que no se pueda saber quién es quién.</p>` : ''}
     <div class="rg-leyenda">${['bien', 'regular', 'preocupa'].map((k) => `<span><i class="b-${k}"></i>${NOMBRE[k]}</span>`).join('')}
       <span><i class="b-sin hueca"></i>Sin marcar</span><span><i class="b-bien clave"></i>Persona clave</span><span><i class="b-bien nuevo"></i>Primeros 90 días</span></div>`;
 }

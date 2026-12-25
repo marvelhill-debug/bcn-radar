@@ -182,7 +182,7 @@ async function sembrar(page) {
   let ls = await lista();
   const seps = ls.filter((x) => x.startsWith('# '));
   ok(seps.join(' ') === '# Más adelante # Esta semana # La semana pasada # Noviembre # Diciembre de 2025', `Separadores por fecha (${seps.join(' ')})`);
-  ok(ls[ls.indexOf('# Esta semana') + 1] === 'mar 15 · Individual · Me preocupa | Individual con Sara Gil', `Dentro, el día de la semana y el número («${ls[ls.indexOf('# Esta semana') + 1]}»)`);
+  ok(ls[ls.indexOf('# Esta semana') + 1] === 'mar 15 · Individual · Necesita apoyo | Individual con Sara Gil', `Dentro, el día de la semana y el número («${ls[ls.indexOf('# Esta semana') + 1]}»)`);
   ok(ls.includes('lun 14 · Visita | Visita a Hotel Alfa'), 'Con todos los hoteles, la visita dice de qué hotel');
   ok(ls[1].startsWith('19 dic'), `Más adelante, con el mes («${ls[1]}»)`);
   await elegirHotel(m, 'hot_101');

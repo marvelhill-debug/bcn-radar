@@ -7,6 +7,7 @@ const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { descargar: descargarCon, trasAbrir, leerArchivo } = require('./cifrado-ayuda');
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:8765/';
 const SHOTS = process.argv[2] || null;
@@ -41,7 +42,7 @@ const cerrarAjustes = (page) => page.click('#dlg-ajustes > .dlg-head [data-close
 
 async function exportar(page) {
   await abrirAjustes(page);
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#dlg-ajustes [data-exportar]')]);
+  const dl = await descargarCon(page, '#dlg-ajustes [data-exportar]');
   const p = path.join(DIR, `${Date.now()}-${dl.suggestedFilename()}`);
   await dl.saveAs(p);
   await page.waitForFunction(() => document.querySelector('#dlg-ajustes .sync-state')?.textContent.includes('Todo exportado'));
@@ -52,7 +53,7 @@ async function importar(page, archivo) {
   await abrirAjustes(page);
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#dlg-ajustes [data-importar]')]);
   await fc.setFiles(archivo);
-  await page.waitForSelector('#dlg-importar[open]');
+  await trasAbrir(page);
 }
 
 /** Dibuja una imagen en el navegador y la devuelve como archivo para un <input type=file>. */

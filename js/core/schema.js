@@ -63,8 +63,12 @@ export const GENEROS = [['mujer', 'Mujer'], ['hombre', 'Hombre'], ['otro', 'Otro
 export const nombreGenero = (v) => GENEROS.find(([k]) => k === v)?.[1] || 'Sin indicar';
 
 // Termómetro: cómo ves a la persona (opcional). Con varias, vale para todas. Manda lo último marcado.
-export const TERMOMETRO = [['bien', 'Bien'], ['regular', 'Regular'], ['preocupa', 'Me preocupa']];
+// «¿Qué necesita?» (antes «¿Cómo lo ves?»: Bien, Regular, Me preocupa). Las claves no cambian: lo ya marcado se lee igual.
+export const TERMOMETRO = [['bien', 'Todo en orden'], ['regular', 'Seguir de cerca'], ['preocupa', 'Necesita apoyo']];
 export const nombreTermometro = (v) => TERMOMETRO.find(([k]) => k === v)?.[1] || '';
+
+// Lo que llevan al pie los reportes, el texto copiado, los documentos y el Excel «con tus datos».
+export const PIE_CONFIDENCIAL = 'Confidencial · datos personales';
 
 // Primeros 90 días en un puesto (también tras un cambio de puesto o de hotel): al llegar a estos días, si no has
 // hablado con ella en los 15 anteriores, sale en «A quién te toca ver». Deja de salir 30 días después del último.

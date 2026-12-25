@@ -1,7 +1,7 @@
 // Consultas entre registros (hoteles, personas, asignaciones, interacciones, notas y tareas).
 // Se calculan una vez por versión de los datos y se reutilizan hasta el siguiente cambio.
 
-import { list, get, dataVersion } from './store.js';
+import { list, get, dataVersion, getMeta } from './store.js';
 import { slug } from './ids.js';
 import { TIPO_VISITA, UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, esDireccionHotel, tipoInteraccion, esCentro, HITOS_NUEVO, MARGEN_HITO, FIN_NUEVO, MIN_FECHA_CARGA } from './schema.js';
 import { hoyISO, parseISODate, toISODate, diasDesdeHoy } from '../ui.js';
@@ -259,25 +259,34 @@ function gente(hotelId) {
   return hotelId ? personasDe(hotelId) : personasDe(null).filter((p) => actuales.has(p.id) || !asgPorPersona.has(p.id));
 }
 
-// ── Termómetro ──────────────────────────────────────────────────────────────
+// ── ¿Qué necesita? (el termómetro) ──────────────────────────────────────────
 
-/** Lo último que marcaste en el termómetro de una persona: { valor, interaccion, dias } o null. */
+/** Opciones de caducidad de una marca de «¿Qué necesita?», en días (Ajustes → Privacidad). */
+export const CADUCIDADES = [30, 60, 90];
+/** Días que vale una marca: pasados, deja de contar (no sale en listas ni reportes) si no la renuevas. */
+export const caducidadTermo = () => (CADUCIDADES.includes(getMeta('caducidadTermo')) ? getMeta('caducidadTermo') : 60);
+/** Días entre dos fechas ISO (b − a). */
+const entre = (a, b) => Math.round((parseISODate(b) - parseISODate(a)) / 864e5);
+
+/** Lo último que marcaste de una persona, si no ha caducado: { valor, interaccion, dias, quedan } o null. */
 export function termometroDe(personaId) {
   const hoy = hoyISO();
   const i = (idx().intsPorPersona.get(personaId) || []).find((x) => x.data.termometro && yaPaso(x, hoy)) || null;
-  return i ? { valor: i.data.termometro, interaccion: i, dias: diasDesde(i) } : null;
+  const dias = diasDesde(i);
+  const max = caducidadTermo();
+  return i && dias <= max ? { valor: i.data.termometro, interaccion: i, dias, quedan: max - dias } : null;
 }
 
-/** Lo último marcado en «¿Cómo lo ves?» hasta un día (incluido), para ver cómo cambia. → { valor, fecha } | null */
+/** Lo último marcado hasta un día (incluido), si a ese día no había caducado. → { valor, fecha } | null */
 export function termometroA(personaId, fecha) {
   const i = (idx().intsPorPersona.get(personaId) || []).find((x) => x.data.termometro && x.data.fecha && x.data.fecha <= fecha);
-  return i ? { valor: i.data.termometro, fecha: i.data.fecha } : null;
+  return i && entre(i.data.fecha, fecha) <= caducidadTermo() ? { valor: i.data.termometro, fecha: i.data.fecha } : null;
 }
 
 /** Las interacciones de una persona, de la más reciente a la más antigua. */
 export const intsDePersona = (personaId) => idx().intsPorPersona.get(personaId) || [];
 
-/** Quién está ahora (en el hotel o en alguno) y te preocupa: lo último marcado es «Me preocupa». Lo más reciente arriba. */
+/** Quién está ahora (en el hotel o en alguno) y necesita apoyo: lo último marcado (sin caducar). Lo más reciente arriba. */
 export function preocupan(hotelId = null) {
   return gente(hotelId)
     .map((persona) => ({ persona, ...termometroDe(persona.id) }))
@@ -347,9 +356,14 @@ export function enHotelDesde(personaId, hotelId) {
   return esDeCarga(desde) ? null : desde;
 }
 
-/** El mismo día y mes en otro año (el 29 de febrero, el 28 si el año no es bisiesto). */
+/** ¿Es una fecha sin año (solo día y mes, '--MM-DD')? Así se guarda la fecha de nacimiento (ver core/privacidad.js). */
+export const sinAnio = (v) => typeof v === 'string' && v.startsWith('--');
+/** La fecha de nacimiento sin el año: 'AAAA-MM-DD' → '--MM-DD'. */
+export const quitarAnio = (v) => (v && !sinAnio(v) ? `--${v.slice(5)}` : v);
+
+/** El mismo día y mes en otro año (el 29 de febrero, el 28 si el año no es bisiesto). Vale también sin año. */
 export function mismoDia(iso, anio) {
-  const [, m, d] = iso.split('-').map(Number);
+  const [m, d] = iso.slice(-5).split('-').map(Number);
   const dd = m === 2 && d === 29 && !(anio % 4 === 0 && (anio % 100 !== 0 || anio % 400 === 0)) ? 28 : d;
   return `${anio}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
 }
@@ -373,7 +387,8 @@ export function aniversarios(desdeISO, hastaISO, hotelId = null) {
 }
 
 /**
- * Cumpleaños entre dos fechas incluidas: [{ persona, anios (los que cumple), fecha }]. Solo quien está ahora en
+ * Cumpleaños entre dos fechas incluidas: [{ persona, anios: null, fecha }] (del nacimiento solo se guarda el día y
+ * el mes: cuántos cumple no se sabe, ni se dice aunque alguna fecha aún traiga el año). Solo quien está ahora en
  * algún hotel (o en `hotelId`): quien ya no está no sale. El 29 de febrero, el 28 si el año no es bisiesto.
  */
 export const cumpleanos = (desdeISO, hastaISO, hotelId = null) => cadaAnio('nacimiento', desdeISO, hastaISO, hotelId);
@@ -392,16 +407,17 @@ function cadaAnio(campo, desdeISO, hastaISO, hotelId) {
     if (!n || (!hotelId && !hotelesDe(persona.id).length)) return;
     for (let y = Number(desdeISO.slice(0, 4)); y <= Number(hastaISO.slice(0, 4)); y++) {
       const fecha = mismoDia(n, y);
-      const anios = y - Number(n.slice(0, 4));
-      if (anios >= 1 && fecha >= desdeISO && fecha <= hastaISO) out.push({ persona, anios, fecha });
+      // El cumpleaños sale cada año, sin decir cuántos cumple (anios: null).
+      const anios = campo === 'nacimiento' || sinAnio(n) ? null : y - Number(n.slice(0, 4));
+      if ((anios == null || anios >= 1) && fecha >= desdeISO && fecha <= hastaISO) out.push({ persona, anios, fecha });
     }
   });
   return out.sort((a, b) => a.fecha.localeCompare(b.fecha) || porNombre(a.persona, b.persona));
 }
 
-/** Años cumplidos a una fecha (null sin fecha de nacimiento). */
+/** Años cumplidos desde una fecha (la antigüedad) a otra; null sin fecha o si no tiene año. */
 export function edad(nacimiento, hoy = hoyISO()) {
-  if (!nacimiento) return null;
+  if (!nacimiento || sinAnio(nacimiento)) return null;
   const y = Number(hoy.slice(0, 4)) - Number(nacimiento.slice(0, 4));
   return hoy.slice(5) >= nacimiento.slice(5) ? y : y - 1;
 }

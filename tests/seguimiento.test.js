@@ -3,6 +3,7 @@
 // Uso: node tests/seguimiento.test.js [carpeta-capturas]   (con el servidor en 127.0.0.1:8765 o BASE_URL)
 const { chromium, devices } = require('playwright');
 const path = require('path');
+const { descargar: descargarCon, trasAbrir, leerArchivo } = require('./cifrado-ayuda');
 const fs = require('fs');
 const os = require('os');
 
@@ -84,7 +85,7 @@ const sembrar = (page) =>
     await int('i_marta', F.d35, 'hot_1', ['per_marta'], 'bien');
     await int('i_lola1', F.d50, 'hot_1', ['per_lola'], 'bien');
     await int('i_lola2', F.d10, 'hot_1', ['per_lola'], 'preocupa');
-    await int('i_lola3', F.d2, 'hot_1', ['per_lola'], ''); // sin termómetro: sigue valiendo «Me preocupa»
+    await int('i_lola3', F.d2, 'hot_1', ['per_lola'], ''); // sin marcar: sigue valiendo «Necesita apoyo»
     await int('i_rita', F.d10, 'hot_1', ['per_rita']);
     await int('i_oscar', F.d30, 'hot_1', ['per_oscar']);
     await int('i_jordi', F.d40, 'hot_1', ['per_jordi'], 'regular', { tipo: 'Briefing', titulo: 'Previsión de ocupación' });
@@ -135,11 +136,11 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
       domingo: sem.domingo,
     };
   });
-  ok(n.lola === 'preocupa' && n.lolaDias === 10, `Termómetro: manda lo último marcado (Me preocupa, hace 10 días), aunque haya otra interacción después sin marcar (${n.lola}, ${n.lolaDias})`);
+  ok(n.lola === 'preocupa' && n.lolaDias === 10, `Termómetro: manda lo último marcado (Necesita apoyo, hace 10 días), aunque haya otra interacción después sin marcar (${n.lola}, ${n.lolaDias})`);
   ok(n.rita === null, 'Sin nada marcado: sin termómetro');
-  ok(n.preoTodos.join() === 'per_carla,per_lola', `«Te preocupan» con Todos: Carla (5 días) y Lola (10) (${n.preoTodos})`);
+  ok(n.preoTodos.join() === 'per_carla,per_lola', `«Necesitan apoyo» con Todos: Carla (5 días) y Lola (10) (${n.preoTodos})`);
   ok(n.preoAlfa.join() === 'per_lola', `Con Hotel Alfa, solo Lola (${n.preoAlfa})`);
-  ok(n.termoAlfa.bien === 1 && n.termoAlfa.regular === 1 && n.termoAlfa.preocupa === 1, `Termómetro del hotel: 1 bien · 1 regular · 1 te preocupa (${JSON.stringify(n.termoAlfa)})`);
+  ok(n.termoAlfa.bien === 1 && n.termoAlfa.regular === 1 && n.termoAlfa.preocupa === 1, `Qué necesitan en el hotel: 1 en orden · 1 a seguir de cerca · 1 necesita apoyo (${JSON.stringify(n.termoAlfa)})`);
   ok(n.hitos === 'per_nil:30 per_rita:- per_oscar:60 per_jordi:- per_c5:-', `Primeros 90 días: Nil día 30, Rita ya vista, Òscar día 60, Jordi (cambio de puesto hace un año) y los de carga, nada (${n.hitos})`);
   ok(n.enPuestoNil === 32, `Días en el puesto: 32 (${n.enPuestoNil})`);
   ok(n.toca[0] === 'per_marta' && n.toca[1] === 'per_pere' && n.toca[2] === 'per_xavi', `Orden: dirección, la persona clave (100 días) antes que quien lleva más (120), y luego el resto (${n.toca.join(', ')})`);
@@ -154,9 +155,9 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
 
   // ── Personas con Todos ────────────────────────────────────────────────────
   const preo = limpio(await page.textContent('.per-lado .preocupan'));
-  ok(preo.startsWith('Te preocupan · 2'), `Bloque «Te preocupan · 2» (${preo.slice(0, 60)})`);
+  ok(preo.startsWith('Necesitan apoyo · 2'), `Bloque «Necesitan apoyo · 2» (${preo.slice(0, 60)})`);
   const lado = await page.$$eval('.per-lado > section', (xs) => xs.map((x) => x.getAttribute('aria-label') || x.className));
-  ok(/^hoy$/i.test(lado[0]) && /preocupan/i.test(lado[1]), `«Hoy» arriba del todo; «Te preocupan», encima de «Sin contacto reciente» (${lado.join(' | ')})`);
+  ok(/^hoy$/i.test(lado[0]) && /apoyo/i.test(lado[1]), `«Hoy» arriba del todo; «Necesitan apoyo», encima de «Sin contacto reciente» (${lado.join(' | ')})`);
   const nilRadar = limpio(await page.textContent('.per-lado [data-per="per_nil"]'));
   ok(nilRadar.includes('Día 30'), `Nil sale con «Día 30» (${nilRadar})`);
   const hoyTxt = await page.$$eval('.per-lado .hoy-per .hoy-fila', (xs) => xs.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
@@ -180,7 +181,7 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   // ── Personas con un hotel ─────────────────────────────────────────────────
   await elegirHotel(page, 'hot_1');
   await page.waitForSelector('.preocupan .sub');
-  ok(limpio(await page.textContent('.preocupan .sub')) === '1 bien · 1 regular · 1 te preocupa', 'Con el hotel: termómetro junto a «Te preocupan»');
+  ok(limpio(await page.textContent('.preocupan .sub')) === '1 en orden · 1 a seguir de cerca · 1 necesita apoyo', `Con el hotel: qué necesitan, junto a «Necesitan apoyo» (${limpio(await page.textContent('.preocupan .sub'))})`);
   const chips = await page.$$eval('.toca .toca-chip', (xs) => xs.map((x) => `${x.dataset.per}:${x.innerText.replace(/\s+/g, ' ').trim()}:${x.classList.contains('nuevo') ? 'n' : ''}:${x.querySelector('.estrella') ? '★' : ''}`));
   ok(chips.some((c) => c.startsWith('per_nil:') && c.includes('Día 30') && c.includes(':n:')), `«A quién te toca ver»: Nil, «Día 30» (${chips.join(' | ')})`);
   ok(chips.some((c) => c.startsWith('per_oscar:') && c.includes('Día 60')), 'Òscar, «Día 60»');
@@ -198,11 +199,11 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
     return { filas: filas.length, con: filas.filter((x) => x.querySelector('.bolita')).length, mal: mal.length, lola: document.querySelector('#view .per-row[data-per="per_lola"] .bolita')?.getAttribute('aria-label') };
   });
   ok(bol.filas > 5 && bol.con > 0 && bol.con < bol.filas && bol.mal === 0, `Bolita del semáforo en el avatar: solo quien tiene algo marcado, con su color (${bol.con} de ${bol.filas})`);
-  ok(bol.lola === '¿Cómo lo ves?: Me preocupa, hace 10 días', `Y dice qué es al leerla (${bol.lola})`);
-  // Sin «Me preocupa» pero con valores: una línea con el termómetro
+  ok(bol.lola === '¿Qué necesita?: Necesita apoyo, hace 10 días', `Y dice qué es al leerla (${bol.lola})`);
+  // Sin «Necesita apoyo» pero con valores: una línea con lo que necesitan
   await q(page, async () => (await import('./js/core/store.js')).save('interaccion', 'i_lola4', { fecha: (await import('./js/ui.js')).hoyISO(), hora: '09:00', hotelId: 'hot_1', personaIds: ['per_lola'], tipo: 'Individual', titulo: '', registradoPor: 'Ana', termometro: 'bien' }));
   await page.waitForSelector('.termo-hotel');
-  ok(!(await page.isVisible('.preocupan')) && limpio(await page.textContent('.termo-hotel')).includes('2 bien · 1 regular'), `Nadie preocupa: «Termómetro: 2 bien · 1 regular» (${limpio(await page.textContent('.termo-hotel'))})`);
+  ok(!(await page.isVisible('.preocupan')) && limpio(await page.textContent('.termo-hotel')).includes('2 en orden · 1 a seguir de cerca'), `Nadie necesita apoyo: «Qué necesitan: 2 en orden · 1 a seguir de cerca» (${limpio(await page.textContent('.termo-hotel'))})`);
   await q(page, async () => (await import('./js/core/store.js')).remove('i_lola4'));
   await page.waitForSelector('.preocupan');
 
@@ -219,7 +220,7 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   ok(await page.isVisible('#dlg-per .per-id-tx h2 .estrella'), 'Ficha: ★ junto al nombre');
   ok(limpio(await page.textContent('#dlg-per .per-aniv')) === 'Hoy cumple 4 años en Hotel Alfa', `Ficha: «Hoy cumple 4 años en Hotel Alfa» (${limpio(await page.textContent('#dlg-per .per-aniv'))})`);
   const pill = limpio(await page.textContent('#dlg-per .termo.estado').catch(() => ''));
-  ok(/^(Me preocupa|Bien) · hace/.test(pill) || pill === 'Bien · hoy' || /^Bien · /.test(pill), `Ficha: el termómetro, con cuándo se marcó (${pill})`);
+  ok(/^(Necesita apoyo|Todo en orden) · hace/.test(pill) || /^Todo en orden · /.test(pill), `Ficha: qué necesita, con cuándo se marcó (${pill})`);
   ok((await page.locator('#dlg-per .termo.tx').count()) >= 1, 'En sus interacciones, lo que marcaste en cada una');
   await shot(page, 'seg-ficha');
   await cerrar('#dlg-per');
@@ -241,16 +242,16 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   // ── Formulario de interacción: «¿Cómo lo ves?» ───────────────────────────
   await q(page, async () => (await import('./js/views/interacciones.js')).openNuevaInteraccion({ hotelId: 'hot_1' }));
   await page.waitForSelector('#dlg-nueva-int[open]');
-  ok(await page.locator('#ni-termo').isHidden(), 'Sin nadie elegido: no sale «¿Cómo lo ves?»');
+  ok(await page.locator('#ni-termo').isHidden(), 'Sin nadie elegido: no sale «¿Qué necesita?»');
   await page.click('#ni-personas input[value="per_nil"]');
   await page.waitForSelector('#ni-termo:not([hidden])');
   ok(true, 'Con una persona: sale');
   ok(await q(page, () => !!(document.querySelector('#dlg-nueva-int #ni-termo').compareDocumentPosition(document.querySelector('#dlg-nueva-int .ni-quien')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'Encima de «Con quién» (sin tener que bajar por la lista)');
   const labels = await page.$$eval('#ni-termo label', (xs) => xs.map((x) => x.innerText.trim()));
-  ok(labels.join('|') === 'Bien|Regular|Me preocupa', `Tres opciones, sin ninguna marcada (${labels.join(', ')})`);
+  ok(labels.join('|') === 'Todo en orden|Seguir de cerca|Necesita apoyo', `Tres opciones, sin ninguna marcada (${labels.join(', ')})`);
   ok((await page.locator('#ni-termo input:checked').count()) === 0, 'Nada marcado de entrada');
   await page.click('#ni-termo label.t-preocupa');
-  ok(await page.isChecked('#ni-termo input[value="preocupa"]'), 'Se marca «Me preocupa»');
+  ok(await page.isChecked('#ni-termo input[value="preocupa"]'), 'Se marca «Necesita apoyo»');
   await page.click('#ni-termo label.t-preocupa');
   ok(!(await page.isChecked('#ni-termo input[value="preocupa"]')), 'Tocándolo otra vez, se desmarca (es opcional)');
   await page.click('#ni-termo label.t-regular');
@@ -269,7 +270,7 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
     const i = c.interaccionesDe({ personaId: 'per_nil' })[0];
     return { id: i?.id, t: i?.data.termometro, hito: c.hitoNuevo('per_nil') };
   });
-  ok(nueva.t === 'regular', `Se guarda «Regular» en la interacción (${nueva.t})`);
+  ok(nueva.t === 'regular', `Se guarda «Seguir de cerca» en la interacción (${nueva.t})`);
   ok(nueva.hito === null, 'Y Nil deja de salir como «Día 30»');
   // Con dos personas, vale para las dos
   await q(page, async () => (await import('./js/views/interacciones.js')).openNuevaInteraccion({ hotelId: 'hot_1', personaId: 'per_rita' }));
@@ -287,9 +288,9 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   // Detalle y edición
   await q(page, async (id) => (await import('./js/views/interacciones.js')).abrirInteraccion(id), nueva.id);
   await page.waitForSelector('#view .det-tags .termo');
-  ok(limpio(await page.textContent('#view .det-tags .termo')) === 'Regular', 'En el detalle, la etiqueta «Regular»');
+  ok(limpio(await page.textContent('#view .det-tags .termo')) === 'Seguir de cerca', 'En el detalle, la etiqueta «Seguir de cerca»');
   const enLista = await q(page, (id) => document.querySelector(`.int-item[data-int="${id}"] .l1 .termo.t-regular`)?.textContent.trim(), nueva.id);
-  ok(enLista === 'Regular', `Y en la lista de Interacciones, con su punto de color en la primera línea (${enLista})`);
+  ok(enLista === 'Seguir de cerca', `Y en la lista de Interacciones, con su punto de color en la primera línea (${enLista})`);
   const cuadra = await q(page, async () => {
     const { get } = await import('./js/core/store.js');
     const xs = [...document.querySelectorAll('.int-item[data-int]')];
@@ -367,7 +368,7 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
   await page.waitForSelector('#dlg-ajustes', { state: 'detached' });
   await q(page, async () => (await import('./js/views/ajustes.js')).openAjustes({ seccion: 'carga' }));
   await page.waitForSelector('#dlg-ajustes[open] #aj-carga');
-  const [dlP] = await Promise.all([page.waitForEvent('download'), page.click('#aj-carga [data-plantilla="personas"]')]);
+  const dlP = await descargarCon(page, '#aj-carga [data-plantilla="personas"]');
   const plantilla = path.join(TMP, dlP.suggestedFilename());
   await dlP.saveAs(plantilla);
   const pl = await q(
@@ -377,7 +378,7 @@ const elegirHotel = (page, id) => page.evaluate(async (id) => (await import('./j
       const bin = atob(b64);
       const u8 = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      const l = await X.leerLibro(u8.buffer, nombre);
+      const l = await X.leerLibro(await (async () => { const O = await import('./js/core/office-cifrado.js'); return O.esOfficeCifrado(u8) ? (await O.descifrarOffice(u8, 'contraseña de prueba')).buffer : u8.buffer; })(), nombre);
       const h = l.hojas.find((x) => x.nombre === 'Personas');
       const cab = h.filas[0].map((x) => x?.v);
       const k = cab.indexOf('Clave');

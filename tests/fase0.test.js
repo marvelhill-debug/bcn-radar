@@ -120,11 +120,11 @@ function watchErrors(page, bag) {
   await page.waitForSelector('#dlg-elegir', { state: 'detached' });
   await shot(page, 'escritorio-claro-hoteles');
 
-  // Ajustes: la ruedecita abre Sincronizar; cinco secciones; tu inicial abre General
+  // Ajustes: la ruedecita abre Sincronizar; seis secciones; tu inicial abre General
   await page.click('[data-action="ajustes"].rueda');
   await page.waitForSelector('#dlg-ajustes[open]');
   ok((await page.textContent('#aj-title')) === 'Ajustes' && (await page.isVisible('#aj-sync')) && (await page.getAttribute('#aj-tab-sync', 'aria-selected')) === 'true', 'La ruedecita abre Ajustes en Sincronizar');
-  ok((await page.$$eval('#dlg-ajustes .aj-tab', (xs) => xs.map((x) => x.textContent))).join('|') === 'Sincronizar|Cargas masivas|General|Apariencia|Datos', 'Cinco secciones: Sincronizar, Cargas masivas, General, Apariencia y Datos');
+  ok((await page.$$eval('#dlg-ajustes .aj-tab', (xs) => xs.map((x) => x.textContent))).join('|') === 'Sincronizar|Cargas masivas|General|Privacidad|Apariencia|Datos', 'Seis secciones: Sincronizar, Cargas masivas, General, Privacidad, Apariencia y Datos');
   await page.click('#dlg-ajustes [data-aj-sec="apariencia"]');
   ok((await page.isVisible('#dlg-ajustes input[name=ap-tema][value=auto]')) && !(await page.isVisible('#aj-marcas')), 'Apariencia, aparte: el tema (automático, claro u oscuro)');
   await page.click('#dlg-ajustes [data-aj-sec="general"]');

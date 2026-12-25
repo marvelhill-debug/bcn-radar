@@ -4,6 +4,8 @@
 import { getMeta } from '../core/store.js';
 import { PLANTILLAS, plantilla, leerLibro, analizar, aplicar, cargasHechas } from '../core/carga.js';
 import { MIME_XLSX } from '../core/xlsx.js';
+import { cifrarOffice, esOfficeCifrado, descifrarOffice } from '../core/office-cifrado.js';
+import { pedirContrasenaExcel, pedirContrasenaArchivo } from './contrasena.js';
 import { esc, icon, dialog, toast, fmtDateTime, plural } from '../ui.js';
 
 const MAX_LISTA = 200;
@@ -38,7 +40,7 @@ function sumar(resultado = {}) {
 /** Plantillas con tus datos (para cambiarlos y sobrescribirlos) o vacías (para dar de alta). Se recuerda mientras la app está abierta. */
 let modo = 'datos';
 const MODOS = {
-  datos: 'Vienen con lo que tienes ahora. Cambia lo que quieras y súbela: lo que cambies se sobrescribe (cada fila se reconoce por su ID app o su código) y lo nuevo se da de alta.',
+  datos: 'Vienen con lo que tienes ahora, con contraseña (Excel te la pedirá al abrirla). Cambia lo que quieras y súbela: lo que cambies se sobrescribe (cada fila se reconoce por su ID app o su código) y lo nuevo se da de alta.',
   vacia: 'Solo con los títulos de las columnas, para dar de alta desde cero.',
 };
 
@@ -81,11 +83,20 @@ export function pintarCarga(el) {
 }
 
 export function engancharCarga(el) {
-  el.addEventListener('click', (e) => {
+  el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-plantilla]');
     if (!b) return;
     try {
-      const p = plantilla(b.dataset.plantilla, { vacia: modo === 'vacia' });
+      const vacia = modo === 'vacia';
+      const p = plantilla(b.dataset.plantilla, { vacia });
+      // Con tus datos, con contraseña: la del Excel (no se guarda en ningún sitio).
+      if (!vacia) {
+        const pw = await pedirContrasenaExcel({ nombre: p.nombre });
+        if (pw == null) return;
+        descargar(await cifrarOffice(p.datos, pw), p.nombre);
+        toast(`Descargada ${p.nombre}, con contraseña`);
+        return;
+      }
       descargar(p.datos, p.nombre);
       toast(`Descargada ${p.nombre}`);
     } catch (x) {
@@ -125,7 +136,20 @@ function noSePuede(texto) {
 export async function abrirCarga(file) {
   let libro;
   try {
-    libro = await leerLibro(file, file.name);
+    let buf = await file.arrayBuffer();
+    // Un Excel con contraseña (como el de «Con tus datos»): se pide y se abre aquí, sin guardarla.
+    const u8 = new Uint8Array(buf);
+    if (esOfficeCifrado(u8)) {
+      const claro = await pedirContrasenaArchivo({
+        nombre: file.name,
+        titulo: 'Este Excel tiene contraseña',
+        texto: 'La que le pusiste al descargarlo. No se guarda en ningún sitio.',
+        probar: (pw) => descifrarOffice(u8, pw),
+      });
+      if (!claro) return;
+      buf = claro.buffer.slice(claro.byteOffset, claro.byteOffset + claro.byteLength);
+    }
+    libro = await leerLibro(buf, file.name);
   } catch (x) {
     console.warn('No se puede leer el archivo:', x.message);
     noSePuede(x.message || 'No se ha podido leer el archivo.');

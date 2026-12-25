@@ -432,12 +432,12 @@ const toastCon = (page, txt) => page.locator(`.toast.con-accion:has-text("${txt}
   ok(await mp.isVisible('#dlg-int .det[data-det="int_v3"]'), '«Volver» regresa a la visita');
   await mp.click('#dlg-int .dlg-head [data-close]');
 
-  // Ajustes en el móvil: cinco secciones, dos arriba y tres debajo, a todo el ancho
+  // Ajustes en el móvil: seis secciones, tres arriba y tres debajo, a todo el ancho
   await mp.click('.rueda');
   await mp.waitForSelector('#dlg-ajustes[open]');
   const rej = await mp.$$eval('#dlg-ajustes .aj-tab', (xs) => xs.map((x) => x.getBoundingClientRect()).map((r) => [Math.round(r.top), Math.round(r.left)]));
   const filas = rej.map((r) => r[0]);
-  ok(rej.length === 5 && filas[0] === filas[1] && filas[2] === filas[3] && filas[3] === filas[4] && filas[2] > filas[0], `Móvil: las cinco secciones, dos arriba y tres debajo (${JSON.stringify(rej)})`);
+  ok(rej.length === 6 && filas[0] === filas[1] && filas[1] === filas[2] && filas[3] === filas[4] && filas[4] === filas[5] && filas[3] > filas[0], `Móvil: las seis secciones, tres arriba y tres debajo (${JSON.stringify(rej)})`);
   const anchos = await mp.$$eval('#dlg-ajustes .aj-tab', (xs) => xs.map((x) => [x.scrollWidth <= x.clientWidth + 1, x.getBoundingClientRect().height]));
   ok(anchos.every(([cabe, alto]) => cabe && alto === anchos[0][1]), `Móvil: los nombres caben en una línea, todas igual de altas (${JSON.stringify(anchos)})`);
   await mp.click('#dlg-ajustes [data-aj-sec="info"]');

@@ -16,7 +16,7 @@ import { list, get, getMeta, preparar, commit, nowISO } from './store.js';
 import { copia, podarCopias } from './sync.js';
 import { flushAll } from './autosave.js';
 import { newId, codeId, slug, sameContent } from './ids.js';
-import { hotelId as idHotel, marcaId, CODIGO_HOTEL, TIPOS_INTERACCION, TIPOS_ANTIGUOS, tipoInteraccion, BCN, TIPO_CENTRO, NOMBRE_CENTRO, esCentro, GENEROS, nombreGenero, TERMOMETRO, TIPO_VISITA } from './schema.js';
+import { hotelId as idHotel, marcaId, CODIGO_HOTEL, TIPOS_INTERACCION, TIPOS_ANTIGUOS, tipoInteraccion, BCN, TIPO_CENTRO, NOMBRE_CENTRO, esCentro, GENEROS, nombreGenero, TERMOMETRO, TIPO_VISITA, PIE_CONFIDENCIAL } from './schema.js';
 import { catalogo, ACUMULA, UNIDADES, acumulaDefecto, nombrePeriodo } from './indicadores.js';
 import { hoteles as listaHoteles, marcasConHoteles, asignacionesActuales, asignacionesDe, interaccionesDe, notasDe, tareasDe } from './consultas.js';
 import { escribirXlsx, leerLibro, fechaDeSerie, ESTILO } from './xlsx.js';
@@ -93,7 +93,7 @@ export const HOJAS = {
       C('contacto', 'Contacto', { alias: ['email', 'correo', 'telefono'], ancho: 26, ayuda: 'Email o teléfono.', ejemplo: 'laura@ejemplo.com' }),
       C('clave', 'Clave', { alias: ['persona clave'], lista: SI_NO, ancho: 8, ayuda: 'Sí o No: persona clave (sale con ★ y antes en «A quién te toca ver»). Vacía: no se cambia.', ejemplo: 'No' }),
       C('genero', 'Género', { alias: ['genero', 'sexo'], lista: GENEROS.map(([, l]) => l), ancho: 10, ayuda: 'Mujer, Hombre u Otro (para el reporte de género). Vacía: no se cambia.', ejemplo: 'Mujer' }),
-      C('nacimiento', 'Fecha de nacimiento', { alias: ['nacimiento', 'fecha nacimiento', 'f nacimiento', 'fecha de nac', 'cumpleanos', 'cumple'], formato: 'fecha', ancho: 14, ayuda: 'Para su cumpleaños: sale en Personas ese día, en su ficha y en los reportes. Vacía: no se cambia.', ejemplo: '15/06/1990' }),
+      C('nacimiento', 'Fecha de nacimiento', { alias: ['nacimiento', 'fecha nacimiento', 'f nacimiento', 'fecha de nac', 'cumpleanos', 'cumple'], formato: 'texto', ancho: 14, ayuda: 'Para su cumpleaños: sale en Personas ese día, en su ficha y en los reportes. Solo día y mes (dd/mm): si pones el año, no se guarda. Vacía: no se cambia.', ejemplo: '15/06' }),
       C('antiguedad', 'Antigüedad en la compañía', { alias: ['antiguedad', 'fecha de antiguedad', 'fecha antiguedad', 'antiguedad compania', 'en la compania desde', 'alta en la compania', 'fecha de alta en la empresa', 'antiguedad en la empresa', 'incorporacion a la compania'], formato: 'fecha', ancho: 16, ayuda: 'Desde cuándo está en la compañía (sus aniversarios en la compañía salen en Personas ese día). Distinta de «Desde», que es la del hotel y el puesto. Vacía: no se cambia.', ejemplo: '01/04/2012' }),
       C('contexto', 'Para recordar', { alias: ['contexto', 'observaciones', 'a recordar'], ancho: 40, ayuda: 'Lo que conviene recordar de esta persona (sale en su ficha). Vacía: no se cambia.', ejemplo: 'Viene de otro hotel de la cadena' }),
       C('salida', 'Fecha de salida', { alias: ['salida', 'hasta', 'fecha salida', 'baja'], formato: 'fecha', ancho: 14, ayuda: 'Cierra su puesto en el hotel de esa fila y la persona pasa a «Antes en este hotel». Nunca se borra a nadie.', ejemplo: '' }),
@@ -152,15 +152,15 @@ export const HOJAS = {
       C('tipo', 'Tipo', { lista: TIPOS_INTERACCION, oblig: 'Sí', ancho: 14, ayuda: `${TIPOS_INTERACCION.join(', ')}. También vale lo de antes: One-to-one, Llamada y Videollamada entran como Individual; Reunión y Otro, como Grupal.`, ejemplo: 'Individual' }),
       C('titulo', 'Asunto', { alias: ['titulo', 'tema'], ancho: 30, ayuda: 'Opcional.', ejemplo: 'Revisión de plantilla' }),
       C('personas', 'Personas', { ancho: 34, ayuda: 'Nombres separados por punto y coma (;), escritos tal como están en Personas. Una visita no lleva personas.', ejemplo: 'Laura Ejemplo; Marc Ejemplo' }),
-      C('termometro', '¿Cómo lo ves?', { alias: ['como lo ves', 'termometro', 'semaforo', 'estado de animo', 'animo'], lista: TERMOMETRO.map(([, l]) => l), ancho: 14, ayuda: 'Opcional: Bien, Regular o Me preocupa. Vale para todas sus personas. Una visita no lo lleva.', ejemplo: 'Bien' }),
+      C('termometro', '¿Qué necesita?', { alias: ['que necesita', 'como lo ves', 'termometro', 'semaforo', 'estado de animo', 'animo'], lista: TERMOMETRO.map(([, l]) => l), ancho: 16, ayuda: 'Opcional: Todo en orden, Seguir de cerca o Necesita apoyo. Vale para todas sus personas. Una visita no lo lleva.', ejemplo: 'Todo en orden' }),
       C('nota', 'Lo importante', { alias: ['nota', 'notas'], ancho: 50, ayuda: 'La nota de la interacción.', ejemplo: 'Quiere reforzar el turno de noche.' }),
       C('por', 'Registrado por', { alias: ['registrada por', 'autor'], ancho: 16, ayuda: 'Vacío: tu nombre.', ejemplo: '' }),
     ],
     notas: [
       'Con la plantilla con tus datos, cada interacción lleva su ID app: cambia lo que quieras y, al subirla, se sobrescribe. Sin ID app, es una nueva.',
-      'Un guion (-) vacía el asunto, las personas o «¿Cómo lo ves?». Una celda vacía deja lo que hubiera.',
+      'Un guion (-) vacía el asunto, las personas o «¿Qué necesita?». Una celda vacía deja lo que hubiera.',
       'Una interacción con la misma fecha, hora, hotel, tipo y asunto que otra que ya tienes no se duplica.',
-      'Una visita es solo estar en el hotel: sin personas ni «¿Cómo lo ves?» (si los pones, se carga sin ellos) y una por hotel y día.',
+      'Una visita es solo estar en el hotel: sin personas ni «¿Qué necesita?» (si los pones, se carga sin ellos) y una por hotel y día.',
     ],
   },
   tareas: {
@@ -272,6 +272,15 @@ function fecha(c) {
   return esFechaValida(y, mo, d) ? iso(y, mo, d) : MAL;
 }
 
+/** Solo día y mes ('--MM-DD'): 15/06 o 15-6 (para el cumpleaños sin año). null si no es eso. */
+function diaMes(c) {
+  if (!c || c.t !== 's') return null;
+  const m = /^(\d{1,2})[-/.](\d{1,2})$/.exec(c.v.trim());
+  if (!m) return null;
+  const [d, mo] = [+m[1], +m[2]];
+  return mo >= 1 && mo <= 12 && d >= 1 && esFechaValida(2024, mo, d) ? `--${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` : MAL;
+}
+
 const MESES = {
   ene: 1, enero: 1, jan: 1, january: 1, feb: 2, febrero: 2, february: 2, mar: 3, marzo: 3, march: 3, abr: 4, abril: 4, apr: 4, april: 4,
   may: 5, mayo: 5, jun: 6, junio: 6, june: 6, jul: 7, julio: 7, july: 7, ago: 8, agosto: 8, aug: 8, august: 8,
@@ -318,7 +327,8 @@ function opcion(c, mapa) {
   return Object.prototype.hasOwnProperty.call(mapa, s) ? mapa[s] : MAL;
 }
 // Género: lo de la lista y lo que se suele escribir (sin tildes ni mayúsculas).
-const OPC_TERMO = { bien: 'bien', regular: 'regular', 'me preocupa': 'preocupa', preocupa: 'preocupa' };
+// Lo de ahora y lo de antes de la 1.5 (Bien, Regular, Me preocupa), para los Excel viejos.
+const OPC_TERMO = { 'todo en orden': 'bien', 'seguir de cerca': 'regular', 'necesita apoyo': 'preocupa', bien: 'bien', regular: 'regular', 'me preocupa': 'preocupa', preocupa: 'preocupa' };
 const OPC_GENERO = { mujer: 'mujer', hombre: 'hombre', otro: 'otro', otra: 'otro', femenino: 'mujer', masculino: 'hombre', f: 'mujer', h: 'hombre', 'no binario': 'otro' };
 const QUITAR = new Set(['-', '—', '–', 'sin objetivo', 'ninguno', 'ninguna']);
 const esQuitar = (c) => c?.t === 's' && QUITAR.has(norm(c.v));
@@ -726,25 +736,22 @@ function cargarPersonas(h, cab, ctx, res) {
       ...(genero === MAL ? [`Género: «${texto(r.c.genero)}» no vale; pon Mujer, Hombre u Otro (no se ha cambiado).`] : []),
     ];
     const conGenero = genero && genero !== MAL;
-    // Fecha de nacimiento: si no vale, se avisa y no se cambia (como el género).
+    // Fecha de nacimiento: solo día y mes, para el cumpleaños (15/06). De una fecha completa, el año no se guarda.
+    // Si no vale, se avisa y no se cambia (como el género).
     const quitaNac = esQuitar(r.c.nacimiento);
-    let nac = quitaNac ? null : fecha(r.c.nacimiento);
+    let nac = quitaNac ? null : diaMes(r.c.nacimiento) || fecha(r.c.nacimiento);
     if (nac === MAL) {
-      avisoClave.push(`Fecha de nacimiento: «${texto(r.c.nacimiento)}» no es una fecha (usa dd/mm/aaaa); no se ha cambiado.`);
+      avisoClave.push(`Fecha de nacimiento: «${texto(r.c.nacimiento)}» no es una fecha (usa dd/mm); no se ha cambiado.`);
       nac = null;
-    } else if (nac && (nac > ctx.hoy || nac < '1900-01-01')) {
-      avisoClave.push(`Fecha de nacimiento: ${fmtFecha(nac)} no puede ser; no se ha cambiado.`);
-      nac = null;
-    }
-    // Antigüedad en la compañía: igual (y no antes de su nacimiento).
+    } else if (nac) nac = `--${nac.slice(-5)}`;
+    // Antigüedad en la compañía: igual, pero con año (de ella salen los años en la compañía).
     const quitaAnt = esQuitar(r.c.antiguedad);
     let ant = quitaAnt ? null : fecha(r.c.antiguedad);
-    const nacRef = nac || (x.pid && ctx.ver(x.pid)?.nacimiento) || '';
     if (ant === MAL) {
       avisoClave.push(`Antigüedad: «${texto(r.c.antiguedad)}» no es una fecha (usa dd/mm/aaaa); no se ha cambiado.`);
       ant = null;
-    } else if (ant && (ant > ctx.hoy || ant < '1900-01-01' || (nacRef && ant < nacRef))) {
-      avisoClave.push(`Antigüedad: ${fmtFecha(ant)} no puede ser${nacRef && ant < nacRef ? ' (es anterior a su nacimiento)' : ''}; no se ha cambiado.`);
+    } else if (ant && (ant > ctx.hoy || ant < '1900-01-01')) {
+      avisoClave.push(`Antigüedad: ${fmtFecha(ant)} no puede ser; no se ha cambiado.`);
       ant = null;
     }
     const quitaRecordar = esQuitar(r.c.contexto);
@@ -939,15 +946,15 @@ function cargarInteracciones(h, cab, ctx, res) {
         if (!personaIds.includes(p.id)) personaIds.push(p.id);
       }
     }
-    // ¿Cómo lo ves?: vacía, lo que tenía; un guion, nada.
+    // ¿Qué necesita?: vacía, lo que tenía; un guion, nada.
     const termo = esQuitar(r.c.termometro) ? '' : opcion(r.c.termometro, OPC_TERMO);
-    if (termo === MAL) x.avisos.push(`¿Cómo lo ves?: «${texto(r.c.termometro)}» no vale; pon Bien, Regular o Me preocupa (${prev ? 'no se ha cambiado' : 'se ha cargado sin él'}).`);
+    if (termo === MAL) x.avisos.push(`¿Qué necesita?: «${texto(r.c.termometro)}» no vale; pon Todo en orden, Seguir de cerca o Necesita apoyo (${prev ? 'no se ha cambiado' : 'se ha cargado sin él'}).`);
     let termometro = termo === '' ? '' : termo && termo !== MAL ? termo : prev?.termometro || '';
     const visita = tipo === TIPO_VISITA;
     if (visita) {
       // Una visita no lleva personas ni semáforo (una antigua que ya las tenía, si no se tocan, las conserva).
       if (nombres.length) x.avisos.push('Una visita no lleva personas: se ha cargado sin ellas (van en las interacciones de ese día).');
-      if (termo && termo !== MAL) x.avisos.push('Una visita no lleva «¿Cómo lo ves?»: se ha cargado sin él.');
+      if (termo && termo !== MAL) x.avisos.push('Una visita no lleva «¿Qué necesita?»: se ha cargado sin él.');
       if (!prev || nombres.length || tipoInteraccion(prev.tipo) !== TIPO_VISITA) personaIds = [];
       if (!prev || (termo && termo !== MAL) || tipoInteraccion(prev.tipo) !== TIPO_VISITA) termometro = '';
     } else if (!personaIds.length) termometro = '';
@@ -1300,7 +1307,8 @@ export const cargasHechas = () =>
 // ── Plantillas ──────────────────────────────────────────────────────────────
 
 const numCodigo = (cod) => (/^[1-9]\d{0,14}$/.test(String(cod)) ? Number(cod) : String(cod || ''));
-const fechaCelda = (iso) => (iso ? { v: iso, e: 'fecha' } : null);
+/** Una fecha para el Excel; solo día y mes ('--MM-DD'), como texto «15/06». */
+const fechaCelda = (iso) => (!iso ? null : iso.startsWith('--') ? `${iso.slice(5)}/${iso.slice(2, 4)}` : { v: iso, e: 'fecha' });
 const siNoTxt = (b) => (b ? 'Sí' : 'No');
 
 function filasDe(k) {
@@ -1401,12 +1409,13 @@ const GENERALES = [
   'Con la plantilla con tus datos: cambia lo que quieras y súbela; lo que cambies se sobrescribe (cada fila se reconoce por su ID app o su código).',
   'Subir dos veces el mismo archivo no duplica nada: lo que ya está igual sale como «sin cambios».',
   'No cambies los títulos de las columnas. Las columnas en gris son para que te orientes: la app no las lee (salvo el ID app y el código del catálogo, que no se tocan).',
-  'Fechas: dd/mm/aaaa. Casillas: Sí o No.',
+  'Fechas: dd/mm/aaaa (el cumpleaños, solo dd/mm: el año no se guarda). Casillas: Sí o No.',
   'Puedes juntar varias hojas en un mismo archivo: la app reconoce cada una por su nombre.',
 ];
 
-function hojaInstrucciones(claves) {
-  const filas = [[{ v: 'BCN Radar · Cómo rellenar esta plantilla', e: 'titulo' }], []];
+function hojaInstrucciones(claves, conDatos = false) {
+  const filas = [[{ v: 'BCN Radar · Cómo rellenar esta plantilla', e: 'titulo' }], conDatos ? [{ v: `${PIE_CONFIDENCIAL}: no lo reenvíes ni lo dejes sin contraseña. Cuando acabes de usarlo, bórralo.`, e: 'negrita' }] : []];
+  if (conDatos) filas.push([]);
   GENERALES.forEach((t) => filas.push([`• ${t}`]));
   for (const k of claves) {
     filas.push([], [{ v: `Hoja «${HOJAS[k].hoja}»`, e: 'negrita' }]);
@@ -1423,9 +1432,13 @@ function hojaInstrucciones(claves) {
  * La plantilla de un tipo → { nombre, datos: Uint8Array }. De serie, con tus datos de ahora (cada fila con su ID app
  * o su código: lo que cambies se sobrescribe al subirla); con `vacia`, solo los títulos de las columnas.
  */
+export { PIE_CONFIDENCIAL };
 export function plantilla(claveP, { vacia = false } = {}) {
   const p = PLANTILLAS.find((x) => x.clave === claveP);
   if (!p) throw new Error('Esa plantilla no existe.');
-  const datos = escribirXlsx([...p.hojas.map((k) => hojaDatos(k, vacia)), hojaInstrucciones(p.hojas)]);
+  // Con tus datos: «Confidencial · datos personales» al pie de cada hoja impresa y arriba de las instrucciones.
+  const hojas = [...p.hojas.map((k) => hojaDatos(k, vacia)), hojaInstrucciones(p.hojas, !vacia)];
+  if (!vacia) hojas.forEach((h) => (h.pie = PIE_CONFIDENCIAL));
+  const datos = escribirXlsx(hojas);
   return { nombre: `bcn-radar_${claveP}${vacia ? '_vacia' : ''}_${hoyISO()}.xlsx`, datos };
 }

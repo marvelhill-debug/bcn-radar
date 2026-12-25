@@ -44,6 +44,10 @@ const PATHS = {
   next: '<path d="M9 5l7 7-7 7"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2"/>',
+  shield: '<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M8.8 12.2l2.2 2.2 4.4-4.6"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  person: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.9-4.1 3.8-6.3 7.5-6.3s6.6 2.2 7.5 6.3"/>',
   cake: '<path d="M4 20.5h16M5.5 20.5v-7h13v7M5.5 16.2c1.3 1.1 2.4 1.1 3.3 0s2-1.1 3.2 0 2.4 1.1 3.2 0 2-1.1 3.3 0M12 13.5V10.2M12 7.6c-1-.8-1-2.1 0-3.4 1 1.3 1 2.6 0 3.4z"/>',
   gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8M12 8.5v12M12 8.5C10.6 5 7 4.4 7 6.6s3.4 1.9 5 1.9zm0 0c1.4-3.5 5-4.1 5-1.9s-3.4 1.9-5 1.9z"/>',
   medal: '<path d="M7.5 3h9l-3.6 7.2M7.5 3l3.6 7.2"/><circle cx="12" cy="15.2" r="5.3"/><path d="M12 13v4.4"/>',
@@ -198,6 +202,12 @@ export function dialog(id, html) {
   });
   d.addEventListener('close', () => d.remove());
   d.showModal();
+  // Con la app bloqueada (PIN), el bloqueo sigue encima de todo lo que se abra.
+  const bloqueo = document.getElementById('dlg-bloqueo');
+  if (bloqueo?.open) {
+    bloqueo.close();
+    bloqueo.showModal();
+  }
   return d;
 }
 
@@ -222,6 +232,52 @@ export function bindAutosave(input, statusEl, save) {
 }
 
 /** Pregunta de confirmación propia (sin window.confirm). Resuelve true si se acepta. */
+/**
+ * Imprimir (o guardar como PDF desde el diálogo de imprimir) una página: va a una capa propia y el resto de la
+ * app se esconde al imprimir. `titulo` es el nombre que propone el PDF.
+ */
+export function imprimirPagina(html, titulo) {
+  let raiz = document.getElementById('print-root');
+  if (!raiz) {
+    raiz = document.createElement('div');
+    raiz.id = 'print-root';
+    document.body.append(raiz);
+  }
+  raiz.innerHTML = html;
+  const antes = document.title;
+  document.title = titulo;
+  document.documentElement.classList.add('imprimiendo');
+  const fin = () => {
+    document.documentElement.classList.remove('imprimiendo');
+    document.title = antes;
+    raiz.innerHTML = '';
+    removeEventListener('afterprint', fin);
+  };
+  addEventListener('afterprint', fin);
+  try {
+    window.print();
+  } catch {
+    fin();
+  }
+}
+
+/** Copia un texto al portapapeles (con un plan B para navegadores sin permiso). → true si se ha copiado */
+export async function copiarTexto(texto, dentro = document.body) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    const ta = Object.assign(document.createElement('textarea'), { value: texto });
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;opacity:0';
+    dentro.append(ta);
+    ta.select();
+    const ok = !!document.execCommand?.('copy');
+    ta.remove();
+    return ok;
+  }
+}
+
 export function confirmar({ titulo, texto, si = 'Sí', no = 'Cancelar', peligro = false }) {
   return new Promise((resolve) => {
     const d = dialog(

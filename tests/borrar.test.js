@@ -7,6 +7,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { descargar: descargarCon, trasAbrir, leerArchivo } = require('./cifrado-ayuda');
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:8765/';
 const SHOTS = process.argv[2] || null;
@@ -39,7 +40,7 @@ async function abrirAjustes(page, sec = 'sync') {
 const cerrarAjustes = (page) => page.click('#dlg-ajustes > .dlg-head [data-close]');
 async function exportar(page) {
   await abrirAjustes(page);
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#dlg-ajustes [data-exportar]')]);
+  const dl = await descargarCon(page, '#dlg-ajustes [data-exportar]');
   const p = path.join(DIR, `${Date.now()}-${dl.suggestedFilename()}`);
   await dl.saveAs(p);
   await page.waitForFunction(() => document.querySelector('#dlg-ajustes .sync-state')?.textContent.includes('Todo exportado'));
@@ -50,7 +51,7 @@ async function importar(page, archivo) {
   await abrirAjustes(page);
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#dlg-ajustes [data-importar]')]);
   await fc.setFiles(archivo);
-  await page.waitForSelector('#dlg-importar[open]');
+  await trasAbrir(page);
 }
 const sinSelectores = () => {
   for (const k of ['showSaveFilePicker', 'showOpenFilePicker']) {
@@ -223,7 +224,9 @@ async function deshacerConToast(page, texto) {
   ok(await papeleraEnCabecera(page, '#dlg-per'), 'Persona: papelera en la cabecera, junto a la X');
   await page.click('#dlg-per [data-borrar]');
   await page.waitForSelector('#dlg-confirmar[open]');
-  ok((await textoConfirmar(page)).includes('Sale de las 2 interacciones en las que estaba, que se quedan.'), 'Avisa de las interacciones en las que estaba');
+  ok((await textoConfirmar(page)).includes('Sale de las 2 interacciones con más gente en las que estaba, que se quedan.'), 'Avisa de las interacciones con más gente en las que estaba');
+  const casillas = await page.$$eval('#dlg-confirmar input[type=checkbox]', (xs) => xs.map((x) => `${x.checked}|${x.closest('label').textContent.trim()}`));
+  ok(casillas.length === 1 && casillas[0] === 'true|Quitarla también de las copias de seguridad de este dispositivo', `Sin interacciones a solas, solo la casilla de las copias, marcada (${casillas.join(' / ')})`);
   await page.click('#dlg-confirmar [data-si]');
   await page.waitForSelector('#dlg-per', { state: 'detached' });
   e = await hasta(page, (x) => !x.personas.includes('per_2'));

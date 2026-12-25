@@ -16,6 +16,9 @@ import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyI
 import { avatarPersona, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace, fmtPuesto, estrella, termo, etiquetaRadar, nombresDistintos } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 import { botonBorrar, borrarPersona } from './borrar.js';
+import { abrirTodoDePersona, fmtNacimiento } from './acceso.js';
+import { campoNacimiento, leerNacimiento } from './nacimiento.js';
+import { revisionPendiente, fueraHaceMucho } from '../core/privacidad.js';
 
 export function renderPersonas(el) {
   const ctx = hotelActual();
@@ -23,6 +26,7 @@ export function renderPersonas(el) {
   else renderTodos(el);
   el.onclick = (e) => {
     if (e.target.closest('[data-per-nueva]')) return openNuevaPersona();
+    if (e.target.closest('[data-per-revision]')) return import('./ajustes.js').then((m) => m.openAjustes({ seccion: 'privacidad' }));
     const t = e.target.closest('[data-radar]');
     if (t) return alternarRadar(el, t.dataset.radar);
     const r = e.target.closest('[data-per]');
@@ -36,6 +40,16 @@ const cabecera = (n, extra = '') => `
     <span class="sub">${n ? plural(n, 'persona', 'personas') : ''}${extra}</span>
     <button class="btn ghost sm head-action" data-per-nueva>${icon('plus', 18)}Añadir persona</button>
   </div>`;
+
+/** Revisión anual de privacidad: quien lleva más de 12 meses fuera de todos los hoteles (una vez al año). */
+function seccionRevision() {
+  if (!revisionPendiente()) return '';
+  const n = fueraHaceMucho().length;
+  return `<section class="per-revision" aria-label="Revisión anual de privacidad">
+      ${icon('shield', 20)}<p><b>Revisión anual de privacidad.</b> ${n === 1 ? 'Una persona lleva' : `${n} personas llevan`} más de 12 meses fuera de todos los hoteles: decide si borras lo suyo.</p>
+      <button class="btn ghost sm" type="button" data-per-revision>Revisar</button>
+    </section>`;
+}
 
 const vacio = (ctx) => `<section class="empty">${icon('people', 32)}<p>${ctx ? `Nadie en ${esc(ctx.data.nombre)} todavía.` : 'Aún no hay personas.'} Añade a las personas con las que trabajas: su puesto, su hotel y, si cambian de hotel, el histórico.</p>
   <button class="btn primary" data-per-nueva>${icon('plus', 18)}Añadir persona</button></section>`;
@@ -56,7 +70,7 @@ function renderTodos(el) {
       <label class="buscador">${icon('search', 18)}<span class="sr">Buscar personas</span>
         <input type="search" id="per-q" class="input" placeholder="Nombre, puesto u hotel" value="${esc(consulta)}" autocomplete="off" enterkeyhint="search">
       </label>
-      <div class="per-lado">${seccionHoy(null)}${seccionPreocupan(null)}${seccionRadar(null)}${seccionSemana(null)}</div>
+      <div class="per-lado">${seccionRevision()}${seccionHoy(null)}${seccionPreocupan(null)}${seccionRadar(null)}${seccionSemana(null)}</div>
       <div class="per-list">${personas.map((p) => filaPersona(p, {})).join('')}</div>
       <p class="hint per-nada" hidden></p>
     </div>`;
@@ -112,7 +126,7 @@ function renderHotel(el, ctx) {
               .join('')}</div>`
           : ''
       }
-      ${!hayPreocupan && (t.bien || t.regular) ? `<p class="hint termo-hotel">Termómetro: ${esc(textoTermometro(t))}</p>` : ''}
+      ${!hayPreocupan && (t.bien || t.regular) ? `<p class="hint termo-hotel">Qué necesitan: ${esc(textoTermometro(t))}</p>` : ''}
     </section>
     ${seccionSemana(ctx.id)}
     ${dir.map((p) => filaDireccion(p, ctx.id)).join('')}
@@ -174,19 +188,19 @@ const resumenRadar = (fuera, nunca, nuevos = 0) =>
     .filter(Boolean)
     .join(' · ');
 
-/** «5 bien · 2 regular · 1 te preocupa» */
+/** «5 en orden · 2 a seguir de cerca · 1 necesita apoyo» */
 const textoTermometro = (t) =>
-  [t.bien ? `${t.bien} bien` : '', t.regular ? `${t.regular} regular` : '', t.preocupa ? `${t.preocupa} te ${t.preocupa === 1 ? 'preocupa' : 'preocupan'}` : '']
+  [t.bien ? `${t.bien} en orden` : '', t.regular ? `${t.regular} a seguir de cerca` : '', t.preocupa ? `${t.preocupa} ${t.preocupa === 1 ? 'necesita' : 'necesitan'} apoyo` : '']
     .filter(Boolean)
     .join(' · ');
 
-/** «Te preocupan»: quien tiene «Me preocupa» como lo último marcado. Con un hotel, también su termómetro. */
+/** «Necesitan apoyo»: quien tiene «Necesita apoyo» como lo último marcado (sin caducar). Con un hotel, también el resto. */
 function seccionPreocupan(hotelId) {
   const xs = preocupan(hotelId);
   if (!xs.length) return '';
   const nms = nombresDistintos(xs.map((x) => x.persona));
-  return `<section class="card sec preocupan" aria-label="Te preocupan">
-    <div class="sec-head"><h2>Te preocupan · ${xs.length}</h2>${hotelId ? `<span class="sub">${esc(textoTermometro(termometroHotel(hotelId)))}</span>` : ''}</div>
+  return `<section class="card sec preocupan" aria-label="Necesitan apoyo">
+    <div class="sec-head"><h2>Necesitan apoyo · ${xs.length}</h2>${hotelId ? `<span class="sub">${esc(textoTermometro(termometroHotel(hotelId)))}</span>` : ''}</div>
     <div class="toca-row">${xs
       .map(
         ({ persona: p, dias }) =>
@@ -213,7 +227,7 @@ const ICONO_EVENTO = { cumple: 'cake', antig: 'medal', aniv: 'gift', hito: 'spro
 
 /** Qué pasa, en una línea: «Cumpleaños · 40 años», «14 años en la compañía», «5 años en Hotel Alfa», «Día 90 en Hotel Beta». */
 function queEvento(x, hotelId) {
-  if (x.tipo === 'cumple') return `Cumpleaños · ${plural(x.anios, 'año', 'años')}`;
+  if (x.tipo === 'cumple') return x.anios == null ? 'Cumpleaños' : `Cumpleaños · ${plural(x.anios, 'año', 'años')}`;
   if (x.tipo === 'antig') return `${plural(x.anios, 'año', 'años')} en la compañía`;
   const hotel = hotelId ? '' : get(x.hotelId)?.data.nombre || '';
   if (x.tipo === 'aniv') return `${plural(x.anios, 'año', 'años')} ${hotel ? `en ${hotel}` : 'en el hotel'}`;
@@ -348,7 +362,7 @@ export function openNuevaPersona({ hotelId = hotelActualId() } = {}) {
       <div class="field"><label for="pp-desde">En este hotel y puesto desde</label><input id="pp-desde" class="input" type="date" value="${hoyISO()}"></div>
       <div class="field"><label for="pp-contacto">Contacto <span class="opt">(opcional)</span></label><input id="pp-contacto" class="input" autocomplete="off" placeholder="Teléfono o correo"></div>
       <div class="field"><label for="pp-genero">Género <span class="opt">(opcional)</span></label><select id="pp-genero" class="input">${opcionesGenero('')}</select></div>
-      <div class="field"><label for="pp-nacimiento">Fecha de nacimiento <span class="opt">(opcional, para su cumpleaños)</span></label><input id="pp-nacimiento" class="input" type="date" min="1900-01-01" max="${hoyISO()}"></div>
+      <div class="field">${campoNacimiento('pp-nacimiento', '', '(opcional, para su cumpleaños)')}</div>
       <div class="field"><label for="pp-antiguedad">Antigüedad en la compañía <span class="opt">(opcional, desde cuándo está)</span></label><input id="pp-antiguedad" class="input" type="date" min="1900-01-01" max="${hoyISO()}"></div>
       <p class="error" id="pp-err" role="alert"></p>
       <button class="btn primary" type="submit">Añadir persona</button>
@@ -362,13 +376,13 @@ export function openNuevaPersona({ hotelId = hotelActualId() } = {}) {
       $('#pp-err').textContent = 'Falta el nombre.';
       return;
     }
-    const nacimiento = $('#pp-nacimiento').value;
-    if (nacimiento && (nacimiento > hoyISO() || nacimiento < '1900-01-01')) {
-      $('#pp-err').textContent = 'Revisa la fecha de nacimiento.';
+    const { v: nacimiento, estado } = leerNacimiento($('#pp-nacimiento'));
+    if (estado !== 'ok') {
+      $('#pp-err').textContent = estado === 'medias' ? 'Elige el día y el mes del cumpleaños (o ninguno).' : 'Revisa la fecha de nacimiento.';
       return;
     }
     const antiguedad = $('#pp-antiguedad').value;
-    if (antiguedad && (antiguedad > hoyISO() || antiguedad < '1900-01-01' || (nacimiento && antiguedad < nacimiento))) {
+    if (antiguedad && (antiguedad > hoyISO() || antiguedad < '1900-01-01')) {
       $('#pp-err').textContent = 'Revisa la antigüedad en la compañía.';
       return;
     }
@@ -412,7 +426,7 @@ export function openPersona(id) {
         <div class="field"><label for="pf-nombre">Nombre y apellidos</label><input id="pf-nombre" class="input" value="${esc(p.data.nombre)}" autocomplete="off"><span class="saved" id="pf-nombre-st" aria-live="polite"></span></div>
         <div class="field"><label for="pf-contacto">Contacto</label><input id="pf-contacto" class="input" value="${esc(p.data.contacto)}" autocomplete="off" placeholder="Teléfono o correo"><span class="saved" id="pf-contacto-st" aria-live="polite"></span></div>
         <div class="field"><label for="pf-genero">Género</label><select id="pf-genero" class="input">${opcionesGenero(p.data.genero)}</select><span class="saved" id="pf-genero-st" aria-live="polite"></span></div>
-        <div class="field"><label for="pf-nacimiento">Fecha de nacimiento</label><input id="pf-nacimiento" class="input" type="date" min="1900-01-01" max="${hoyISO()}" value="${esc(p.data.nacimiento || '')}"><span class="saved" id="pf-nacimiento-st" aria-live="polite"></span></div>
+        <div class="field">${campoNacimiento('pf-nacimiento', p.data.nacimiento || '')}<span class="saved" id="pf-nacimiento-st" aria-live="polite"></span></div>
         <div class="field"><label for="pf-antiguedad">Antigüedad en la compañía</label><input id="pf-antiguedad" class="input" type="date" min="1900-01-01" max="${hoyISO()}" value="${esc(p.data.antiguedad || '')}"><span class="saved" id="pf-antiguedad-st" aria-live="polite"></span></div>
         <div class="field"><label for="pf-contexto">Para recordar</label><textarea id="pf-contexto" class="input area" rows="3" placeholder="Lo que conviene recordar de esta persona">${esc(p.data.contexto)}</textarea><span class="saved" id="pf-contexto-st" aria-live="polite"></span></div>
         <label class="check"><input type="checkbox" id="pf-clave" ${p.data.clave ? 'checked' : ''}><span>Persona clave</span></label>
@@ -433,12 +447,18 @@ export function openPersona(id) {
     await save('persona', id, { ...get(id).data, genero: e.target.value });
     $('#pf-genero-st').textContent = 'Guardado';
   });
-  // Fechas de nacimiento y de antigüedad: sin futuras (ni una antigüedad anterior al nacimiento); vacía, se quita.
+  // Cumpleaños (día y mes, sin año) y antigüedad (sin fechas futuras); vacía, se quita.
   ['nacimiento', 'antiguedad'].forEach((k) =>
     $(`#pf-${k}`).addEventListener('change', async (e) => {
-      const v = e.target.value;
+      // El cumpleaños son dos desplegables: se guarda cuando están los dos.
+      const n = k === 'nacimiento' ? leerNacimiento($('#pf-nacimiento')) : { v: e.target.value, estado: 'ok' };
+      const v = n.v;
+      if (n.estado === 'medias') {
+        $(`#pf-${k}-st`).textContent = 'Elige día y mes';
+        return;
+      }
       const d = get(id).data;
-      const mal = v && (v > hoyISO() || v < '1900-01-01' || (k === 'antiguedad' && d.nacimiento && v < d.nacimiento) || (k === 'nacimiento' && d.antiguedad && v > d.antiguedad));
+      const mal = n.estado === 'mal' || (k === 'antiguedad' && v && (v > hoyISO() || v < '1900-01-01'));
       if (mal) {
         $(`#pf-${k}-st`).textContent = 'Fecha no válida';
         return;
@@ -470,6 +490,7 @@ export function openPersona(id) {
     if (e.target.closest('[data-per-editar]')) return editar(d.querySelector('#pf-editar').hidden);
     if (e.target.closest('[data-per-hecho]')) return editar(false);
     if (e.target.closest('[data-per-recordar]')) return editar(true, '#pf-contexto');
+    if (e.target.closest('[data-per-acceso]')) return abrirTodoDePersona(id);
     if (e.target.closest('[data-per-todas]')) {
       estado.todas = true;
       return pintar();
@@ -559,11 +580,10 @@ function cabeceraPersona(p, actuales) {
     .filter((x) => x.persona.id === id)
     .map((x) => {
       const dia = parseISODate(x.fecha).toLocaleDateString('es-ES', { weekday: 'long' });
+      if (x.anios == null) return x.fecha === hoy ? 'Hoy es su cumpleaños' : x.fecha < hoy ? `Fue su cumpleaños el ${dia}` : `Su cumpleaños es el ${dia}`;
       return x.fecha === hoy ? `Hoy es su cumpleaños: ${x.anios} años` : x.fecha < hoy ? `Cumplió ${x.anios} años el ${dia}` : `Cumple ${x.anios} años el ${dia}`;
     });
-  const nac = p.data.nacimiento
-    ? `${parseISODate(p.data.nacimiento).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })} · ${plural(edad(p.data.nacimiento), 'año', 'años')}`
-    : '';
+  const nac = p.data.nacimiento ? fmtNacimiento(p.data.nacimiento, { conAnio: false }) : '';
   const anios = p.data.antiguedad ? edad(p.data.antiguedad) : null;
   const antig = p.data.antiguedad ? `En la compañía desde ${mesAnio(p.data.antiguedad)} · ${anios >= 1 ? plural(anios, 'año', 'años') : 'menos de un año'}` : '';
   return `<section class="per-hero">
@@ -573,7 +593,7 @@ function cabeceraPersona(p, actuales) {
           <h2 id="per-titulo">${esc(p.data.nombre)}${estrella(p)}</h2>
           <div class="per-pu">${esc(l1)}</div>
           ${l2 ? `<div class="m">${esc(l2)}</div>` : ''}
-          ${nac ? `<div class="m per-nac" title="Fecha de nacimiento: ${esc(fmtFecha(p.data.nacimiento))}">${icon('cake', 14)}<span>${esc(nac)}</span></div>` : ''}
+          ${nac ? `<div class="m per-nac" title="Cumpleaños">${icon('cake', 14)}<span>${esc(nac)}</span></div>` : ''}
           ${antig ? `<div class="m per-nac per-antig" title="Antigüedad en la compañía: ${esc(fmtFecha(p.data.antiguedad))}">${icon('medal', 14)}<span>${esc(antig)}</span></div>` : ''}
           ${[...cumple, ...aniv].map((a) => `<div class="per-aniv">${esc(a)}</div>`).join('')}
         </div>
@@ -676,7 +696,8 @@ function pintarFichaViva(el, id, estado = { puestoAbierto: false, todas: false }
           : ''
       }
       </div>
-    </details>`;
+    </details>
+    <button class="link-btn per-acceso" type="button" data-per-acceso>${icon('shield', 16)}Todo lo de esta persona</button>`;
 }
 
 /**

@@ -307,19 +307,17 @@ form.dlg-body .btn.primary { justify-self: start; }
 .dlg-head h2 { font-size: calc(21px * var(--letra)); margin-right: auto; }
 .dlg-body { display: grid; gap: 18px; padding: 6px 20px 20px; }
 .block { display: grid; gap: 10px; }
-/* Ajustes: secciones como pestañas, fijas arriba al bajar. En el móvil, dos filas de dos. */
+/* Ajustes: secciones como pestañas, fijas arriba al bajar, en dos filas de tres. */
 .aj-nav { position: sticky; top: 0; z-index: 2; padding: 4px 20px 8px; background: var(--surface); }
-.aj-tabs { display: grid; grid-template-columns: repeat(5, auto); justify-content: start; gap: 4px; padding: 3px; border-radius: 11px; background: var(--surface-2); }
+.aj-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 11px; background: var(--surface-2); }
 .aj-tab { min-height: 38px; padding: 6px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: calc(14px * var(--letra)); font-weight: 500; }
 .aj-tab:hover { color: var(--ink); }
 .aj-tab[aria-selected='true'] { background: var(--surface); color: var(--ink); font-weight: 600; }
 .aj-tab:focus-visible { outline: 2px solid var(--accent); }
-/* Móvil: dos arriba (Sincronizar y Cargas masivas, las de nombre largo) y tres debajo, a todo el ancho
-   (rejilla de 6: las dos primeras ocupan 3, las otras tres 2). */
+/* Seis secciones: dos filas de tres, a todo el ancho (en el móvil, con menos aire a los lados). */
 @media (max-width: 899.98px) {
-  .aj-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .aj-tab { grid-column: span 2; padding: 6px 6px; line-height: 1.15; }
-  .aj-tab:nth-child(-n + 2) { grid-column: span 3; }
+  .aj-nav { padding-left: 14px; padding-right: 14px; }
+  .aj-tab { padding: 6px 2px; line-height: 1.15; }
 }
 .aj-body { padding-top: 8px; }
 .aj-sec:not([hidden]) { display: grid; gap: 18px; }
@@ -497,7 +495,7 @@ button.eh-aviso:hover { background: var(--accent-soft); }
 
 .btn.olive { background: var(--olive); color: var(--on-olive); }
 .btn.danger { background: var(--st-err); color: #FFFFFF; }
-.danger-txt { color: var(--st-err); }
+.danger-txt, .btn.ghost.danger-txt { color: var(--st-err); }
 .icon-btn.papelera { color: var(--st-err); }
 .btn:disabled { opacity: .6; cursor: default; }
 .link-btn {
@@ -1819,6 +1817,77 @@ a.btn { text-decoration: none; }
 
 /* Imprimir o guardar como PDF: solo la hoja del reporte, en blanco y negro con el acento de la app. */
 #print-root { display: none; }
+/* ── 1.5 · Privacidad ─────────────────────────────────────────────────────── */
+/* Contraseñas (archivo cifrado y Excel «con tus datos») */
+.pw .pw-fila { display: flex; align-items: center; gap: 6px; }
+.pw .pw-fila .input { flex: 1; min-width: 0; letter-spacing: .02em; }
+.pw .pw-ojo { color: var(--muted); flex: none; }
+.pw .pw-ojo[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
+.pw-aviso { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); font-size: calc(14px * var(--letra)); }
+.pw-aviso svg { flex: none; color: var(--accent-text); margin-top: 1px; }
+.pw-error { margin: 0; color: var(--st-err); font-weight: 600; font-size: calc(14px * var(--letra)); }
+.pw-nombre { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); font-size: calc(14px * var(--letra)); overflow-wrap: anywhere; }
+.pw-olvido { font-size: calc(14px * var(--letra)); color: var(--muted); }
+.pw-olvido summary { cursor: pointer; color: var(--accent-text); font-weight: 600; }
+.pw-olvido p { margin: 6px 0 0; }
+.sync-cifra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: calc(14px * var(--letra)); }
+.sync-cifra svg { color: var(--muted); }
+.sync-cifra.si { background: var(--olive-soft); color: var(--olive-text); }
+.sync-cifra.si svg { color: var(--olive-text); }
+.sync-cifra .link-btn { margin-left: auto; }
+/* Reportes: cómo sale fuera de la app, grupos pequeños y pie confidencial */
+.rep-anon { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0 0; color: var(--muted); font-size: calc(13px * var(--letra)); }
+.rep-anon svg { flex: none; margin-top: 2px; }
+.rg-pocos { margin: 6px 0; color: var(--muted); font-size: calc(13px * var(--letra)); }
+.rg-sem-f.pocos .rg-pocos-f { color: var(--muted); font-size: calc(13px * var(--letra)); }
+.rep-pie { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.rep-conf { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+/* Bloqueo con PIN: tapa toda la app */
+html.bloqueada body > :not(#dlg-bloqueo) { visibility: hidden !important; }
+.dlg.bloqueo { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; background: var(--bg); }
+.dlg.bloqueo[open] { display: grid; place-items: center; }
+.dlg.bloqueo::backdrop { background: var(--bg); }
+.bloq { display: grid; gap: 14px; width: min(320px, calc(100vw - 40px)); text-align: center; }
+.bloq-marca { display: flex; align-items: center; justify-content: center; gap: 10px; font-family: var(--font-head); font-weight: 600; font-size: 22px; color: var(--accent-text); }
+.bloq h2 { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: calc(19px * var(--letra)); }
+.bloq-pin { text-align: center; font-size: 24px; letter-spacing: .4em; padding-left: .4em; }
+.bloq-olvido { text-align: left; }
+.bloq-olvido label { display: block; margin: 8px 0 4px; font-size: calc(14px * var(--letra)); color: var(--ink); }
+/* Cumpleaños: solo día y mes */
+.nac-dm { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; }
+/* Ajustes → Privacidad */
+.aj-privacidad { display: grid; gap: 18px; }
+.pv-blq h3 { display: flex; align-items: center; gap: 8px; }
+.pv-blq h3 svg { color: var(--muted); }
+.pv-estado { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); font-size: calc(14px * var(--letra)); }
+.pv-estado.si { background: var(--olive-soft); color: var(--olive-text); }
+.pv-fuera { list-style: none; margin: 0; padding: 0; }
+.pv-fuera li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pv-fuera li .m { grid-column: 1; color: var(--muted); font-size: calc(13px * var(--letra)); }
+.pv-fuera li .row-btns { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+@media (max-width: 599.98px) { .pv-fuera li { grid-template-columns: minmax(0, 1fr); } .pv-fuera li .row-btns { grid-column: 1; grid-row: auto; } }
+.pv-revision { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(14px * var(--letra)); }
+.pv-solo { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: calc(14px * var(--letra)); color: var(--muted); }
+.pv-ficha > div { grid-column: 1 / -1; }
+.pv-ficha dd { font-weight: 400; }
+.pv-ficha dt { font-weight: 600; color: var(--ink); }
+.per-revision { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 14px; border-radius: var(--radius); background: var(--olive-soft); color: var(--olive-text); }
+.per-revision p { margin: 0; font-size: calc(14px * var(--letra)); }
+@media (max-width: 479.98px) { .per-revision { grid-template-columns: auto minmax(0, 1fr); } .per-revision .btn { grid-column: 2; justify-self: start; } }
+/* Datos delicados: aviso debajo de lo que escribes */
+.delicado { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--mustard) 22%, var(--surface)); color: var(--ink); font-size: calc(13px * var(--letra)); }
+.delicado svg { flex: none; margin-top: 1px; color: var(--st-warn); }
+/* Todo lo de esta persona */
+.per-acceso { margin: 4px auto 0; color: var(--muted); }
+.acc { display: grid; gap: 12px; }
+.acc-hint { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
+.acc-hint svg { flex: none; margin-top: 2px; }
+.acc-btns { margin: 0; }
+.acc-doc { padding: 14px; border-radius: var(--radius); background: var(--surface); }
+.acc-lista > li { display: block; }
+.acc-items { margin: 4px 0 0; padding-left: 18px; color: var(--ink); font-size: calc(14px * var(--letra)); }
+.rep-lista .acc-items li { display: list-item; margin: 2px 0; padding: 0; border: 0; }
+
 @media print {
   html.imprimiendo body > :not(#print-root) { display: none !important; }
   html.imprimiendo #print-root { display: block; }
@@ -1831,6 +1900,7 @@ a.btn { text-decoration: none; }
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .rep-doc.impreso .rep-copiar-sec { display: none; }
+  .solo-pantalla { display: none !important; }
   .rep-doc.impreso .rep-sec { break-inside: avoid; }
   .rep-doc.impreso .rep-tabla-w { overflow: visible; }
   @page { margin: 16mm 14mm; }
