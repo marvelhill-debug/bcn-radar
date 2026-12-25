@@ -38,6 +38,7 @@ export async function cambiarMinutos(min) {
 
 export async function quitarPin() {
   await deleteMeta('pin');
+  await deleteMeta('biometria');
   await deleteMeta('pinFallos');
 }
 

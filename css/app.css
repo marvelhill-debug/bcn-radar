@@ -1851,6 +1851,8 @@ html.bloqueada body > :not(#dlg-bloqueo) { visibility: hidden !important; }
 .bloq-marca { display: flex; align-items: center; justify-content: center; gap: 10px; font-family: var(--font-head); font-weight: 600; font-size: 22px; color: var(--accent-text); }
 .bloq h2 { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: calc(19px * var(--letra)); }
 .bloq-pin { text-align: center; font-size: 24px; letter-spacing: .4em; padding-left: .4em; }
+.bloq-bio { min-height: 52px; }
+.bloq-o { margin: 0; color: var(--muted); font-size: calc(14px * var(--letra)); }
 .bloq-olvido { text-align: left; }
 .bloq-olvido label { display: block; margin: 8px 0 4px; font-size: calc(14px * var(--letra)); color: var(--ink); }
 /* Cumpleaños: solo día y mes */
@@ -1861,6 +1863,7 @@ html.bloqueada body > :not(#dlg-bloqueo) { visibility: hidden !important; }
 .pv-blq h3 svg { color: var(--muted); }
 .pv-estado { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); font-size: calc(14px * var(--letra)); }
 .pv-estado.si { background: var(--olive-soft); color: var(--olive-text); }
+.pv-bio { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .pv-fuera { list-style: none; margin: 0; padding: 0; }
 .pv-fuera li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .pv-fuera li .m { grid-column: 1; color: var(--muted); font-size: calc(13px * var(--letra)); }

@@ -4,9 +4,9 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **versión estable** (v1.5.0: privacidad). Desde la 1.0 ya no está en construcción: los datos y la
-> sincronización no cambiarán de forma que rompa lo que tienes. Las novedades llegan como 1.6, 1.7…; los
-> arreglos, como 1.5.1.
+> Estado: **versión estable** (v1.6.0: entrar con la huella). Desde la 1.0 ya no está en construcción: los datos y la
+> sincronización no cambiarán de forma que rompa lo que tienes. Las novedades llegan como 1.7, 1.8…; los
+> arreglos, como 1.6.1.
 > Ver «La 1.0» y el plan más abajo.
 
 ## Probarla en local
@@ -554,6 +554,7 @@ la empresa):
 | **Archivo cifrado** | Lo que exportas va cifrado con tu contraseña (AES-256-GCM, clave con PBKDF2 de 600.000 vueltas), como `.bcnr`. El dispositivo guarda una llave que no se puede sacar, nunca la contraseña. Si la cambias, los archivos viejos se siguen abriendo. Si la olvidas, no hay forma de recuperarla: pon otra y exporta otra vez |
 | **Excel «con tus datos»** | Al bajar una plantilla con tus datos, pide una contraseña para ese Excel (cifrado de Office, AES-256): Excel la pide al abrirlo. Al subirlo cifrado, la app la pide. No se guarda |
 | **Bloqueo con PIN** | Opcional, de 4 a 8 números: lo pide al abrir y tras 5, 15 o 30 minutos sin usarla. Se guarda una huella, no el PIN. Si lo olvidas, la única salida es borrar lo de ese dispositivo |
+| **Huella o cara** | Opcional, encima del PIN, que queda de respaldo. La pide sola al abrir la app o al volver a ella ya bloqueada; si se cancela, están el botón y el PIN. La comprueba el propio dispositivo (WebAuthn: Android, Windows Hello, Touch ID…), que también puede ofrecer su PIN o patrón; la huella y la cara no llegan a la app. Quien pueda desbloquear el dispositivo puede entrar. Como el PIN, evita miradas ajenas, no cifra los datos. Se activa en cada dispositivo, necesita https y va ligada a la dirección de la app |
 | **«¿Qué necesita?»** | Cada marca vale 30, 60 (de serie) o 90 días; a los 12 meses se borra sola |
 | **Fuera de la app, sin nombres** | Al copiar, compartir o imprimir un reporte, quién necesita apoyo sale como «3 personas necesitan apoyo — 2 en Hotel Alfa»; los grupos de **menos de 5 personas** marcadas no dan índice ni reparto (en pantalla, solo para ti, sí salen los nombres) |
 | **Pie confidencial** | Reportes, texto copiado, documentos y Excel llevan «Confidencial · datos personales» |
@@ -601,6 +602,7 @@ js/core/cifrado.js      Cifrado del archivo de sincronización (AES-256-GCM, PBK
 js/core/office-cifrado.js  Excel con contraseña (cifrado de Office, agile) para escribir y leer
 js/core/privacidad.js   Caducidades, limpieza al abrir, quien lleva 12 meses fuera, palabras delicadas
 js/core/bloqueo.js      PIN (huella PBKDF2) y bloqueo por inactividad
+js/core/biometria.js    Entrar con la huella o la cara del dispositivo (WebAuthn), con el PIN de respaldo
 js/core/ids.js          Identificadores únicos, revisiones y huellas
 js/core/indicadores.js  Catálogo con tus cambios, valores del mes o acumulados, total BCN, objetivo y variaciones
 js/core/xlsx.js        Leer y escribir Excel (.xlsx) y leer .csv, sin librerías
@@ -677,6 +679,7 @@ node tests/estreno.test.js
 node tests/cumpleanos.test.js
 node tests/pulido.test.js
 node tests/privacidad.test.js
+node tests/biometria.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -778,6 +781,9 @@ borrado de verdad (también de las copias), la ficha del tratamiento, el PIN (co
 archivo cifrado de un dispositivo a otro (contraseña corta, distinta, equivocada y buena; un `.json` de antes con
 su aviso) y el Excel con contraseña (de bajada y de subida), y el móvil. Como exportar pide la contraseña, las
 demás pruebas usan `tests/cifrado-ayuda.js`, que la pone y descifra lo descargado.
+La de biometría (1.6) usa el lector simulado de Chromium: activarla sin PIN (lo pide antes), cancelar, entrar sola al
+abrir, el botón tras un fallo, el PIN de respaldo, volver a la app ya bloqueada, desactivarla, quitar el PIN y un
+dispositivo sin lector. Va por `localhost`, porque WebAuthn no admite direcciones IP.
 
 ## Plan
 
@@ -809,6 +815,7 @@ demás pruebas usan `tests/cifrado-ayuda.js`, que la pone y descifra lo descarga
 | **1.4 · Logo de la marca en los reportes** ✅ | Con un hotel, el logo de su marca arriba a la derecha del reporte, en la vista y en el PDF |
 | **1.4.1 · Pulido** ✅ | Aviso de copia por días, barra del hotel que cabe, nombres repetidos con inicial, historial con de qué fue, buscadores, Interacciones por fechas e Indicadores en una fila |
 | **1.5 · Privacidad** ✅ | «¿Qué necesita?» con caducidad, sin nombres fuera de la app y sin índice con menos de 5, archivo cifrado y Excel con contraseña, borrado de verdad, «Todo lo de esta persona», limpieza y revisión anual, aviso de datos delicados, PIN, cumpleaños sin año, pie confidencial y la ficha del tratamiento |
+| **1.6 · Huella o cara** ✅ | Desbloquear la app con la huella o la cara del dispositivo, con el PIN de respaldo |
 | 1.x · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

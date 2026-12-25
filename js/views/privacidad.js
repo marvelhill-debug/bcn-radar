@@ -1,6 +1,6 @@
 // Ajustes → Privacidad: lo que decides tú para cumplir el RGPD con la app, y lo que hace ella sola.
 //  · Contraseña de los archivos de sincronización (cifrados con AES-256).
-//  · Bloqueo con PIN al abrir y tras unos minutos sin usarla.
+//  · Bloqueo con PIN al abrir y tras unos minutos sin usarla, y entrar con la huella o la cara.
 //  · Cuánto vale una marca de «¿Qué necesita?» (30, 60 o 90 días; a los 12 meses se borra sola).
 //  · Aviso si escribes datos delicados (salud, sindicato, religión…).
 //  · Limpieza: quien lleva más de 12 meses fuera de todos los hoteles, y la revisión anual.
@@ -10,6 +10,7 @@ import { getMeta, setMeta, list, cambiarVarios, deshacer, notify } from '../core
 import { flushAll } from '../core/autosave.js';
 import { hayContrasena, contrasenaDesde } from '../core/cifrado.js';
 import { hayPin, ponerPin, quitarPin, cambiarMinutos, minutosBloqueo, MINUTOS_BLOQUEO, PIN_MIN, PIN_MAX, pinValido } from '../core/bloqueo.js';
+import { biometriaDisponible, hayBiometria, activarBiometria, quitarBiometria } from '../core/biometria.js';
 import { CADUCIDADES, caducidadTermo } from '../core/consultas.js';
 import { fueraHaceMucho, avisoDelicadoActivo, DIAS_FUERA, DIAS_PURGA_MARCAS } from '../core/privacidad.js';
 import { DIAS_COPIAS } from '../core/sync.js';
@@ -37,12 +38,16 @@ export function pintarPrivacidad(el) {
 
     <section class="block pv-blq">
       <h3>${icon('shield', 18)}Bloqueo con PIN</h3>
-      <p class="pv-estado ${hayPin() ? 'si' : ''}">${hayPin() ? `Activado: pide el PIN al abrir y tras ${minutosBloqueo()} minutos sin usarla.` : 'Desactivado.'}</p>
+      <p class="pv-estado ${hayPin() ? 'si' : ''}">${hayPin() ? `Activado: pide ${hayBiometria() ? 'la huella, la cara o el PIN' : 'el PIN'} al abrir y tras ${minutosBloqueo()} minutos sin usarla.` : 'Desactivado.'}</p>
       ${hayPin() ? `<div class="aj-op"><span class="lbl" id="pv-min-l">Bloquear tras</span>${seg('Bloquear tras', MINUTOS_BLOQUEO.map((m) => [m, `${m} min`]), minutosBloqueo(), 'min')}</div>` : ''}
-      <p class="hint">Para que nadie vea tus notas si dejas el móvil o el PC desbloqueado. Si olvidas el PIN, la única salida es borrar todo lo de este dispositivo (lo exportado sigue en su archivo).</p>
+      <p class="hint">Para que nadie vea tus notas si dejas el móvil o el PC desbloqueado. Si olvidas el PIN${hayBiometria() ? ', entra con la huella o la cara y pon otro aquí; si tampoco puedes' : ''}, la única salida es borrar todo lo de este dispositivo (lo exportado sigue en su archivo).</p>
       <div class="row-btns">
         <button class="btn ghost sm" type="button" data-pv-pin>${icon('shield', 16)}${hayPin() ? 'Cambiar el PIN' : 'Poner PIN'}</button>
         ${hayPin() ? '<button class="btn ghost sm" type="button" data-pv-sin-pin>Quitar el PIN</button>' : ''}
+      </div>
+      <div class="pv-bio" data-pv-bio-blq ${hayBiometria() ? '' : 'hidden'}>
+        <label class="check"><input type="checkbox" data-pv-bio ${hayBiometria() ? 'checked' : ''}><span>Entrar con la huella o la cara</span></label>
+        <p class="hint">Usa el lector de este dispositivo${hayPin() ? '' : ' y necesita un PIN de respaldo: te lo pedirá primero'}. Tu huella y tu cara no llegan a la app. Quien pueda desbloquear este dispositivo podrá entrar también aquí.</p>
       </div>
     </section>
 
@@ -96,6 +101,12 @@ export function pintarPrivacidad(el) {
       <p class="hint">Qué datos guarda la app, para qué, dónde, cuánto tiempo y cómo se protegen. Para pasársela al DPD de la empresa, que es quien la valida.</p>
       <div class="row-btns"><button class="btn ghost sm" type="button" data-pv-ficha>${icon('report', 16)}Ver la ficha del tratamiento</button></div>
     </section>`;
+  // Lo de la huella solo se ofrece si este dispositivo tiene con qué (si ya está activado, siempre se puede quitar).
+  if (!hayBiometria())
+    biometriaDisponible().then((si) => {
+      const b = el.querySelector('[data-pv-bio-blq]');
+      if (b && si) b.hidden = false;
+    });
 }
 
 /** Pide un PIN nuevo (dos veces). Resuelve true si se ha puesto. */
@@ -151,6 +162,14 @@ export function engancharPrivacidad(el, repintar = () => pintarPrivacidad(el)) {
     } else if (t.matches('[data-pv-delicado]')) {
       await setMeta('avisoDelicado', t.checked);
       toast(t.checked ? 'Te avisará si escribes datos delicados' : 'Sin avisos de datos delicados');
+    } else if (t.matches('[data-pv-bio]')) {
+      if (!t.checked) {
+        await quitarBiometria();
+        toast('Huella o cara desactivada: se entra con el PIN');
+      } else if (hayPin() || (await pedirPin())) {
+        if (await activarBiometria()) toast('Ya puedes entrar con la huella o la cara');
+        else toast('No se ha podido activar la huella o la cara. El PIN sigue funcionando.', { kind: 'error' });
+      }
     } else return;
     repintar();
   });
@@ -163,7 +182,7 @@ export function engancharPrivacidad(el, repintar = () => pintarPrivacidad(el)) {
       const cambiar = hayPin();
       if (await pedirPin({ cambiar })) toast(cambiar ? 'PIN cambiado' : 'PIN puesto: lo pedirá al abrir');
     } else if (b.hasAttribute('data-pv-sin-pin')) {
-      if (!(await confirmar({ titulo: '¿Quitar el PIN?', texto: 'La app dejará de pedirlo al abrir.', si: 'Quitar' }))) return;
+      if (!(await confirmar({ titulo: '¿Quitar el PIN?', texto: hayBiometria() ? 'La app dejará de bloquearse, y tampoco pedirá la huella o la cara.' : 'La app dejará de pedirlo al abrir.', si: 'Quitar' }))) return;
       await quitarPin();
       toast('PIN quitado');
     } else if (b.dataset.pvOlvidar) {
@@ -212,7 +231,7 @@ export function fichaTratamiento() {
     ],
     [
       'Seguridad',
-      `Archivo de sincronización cifrado (AES-256-GCM, clave derivada con PBKDF2 y 600.000 vueltas)${hayContrasena() ? '' : ' — en este dispositivo, aún sin contraseña'}. Excel «con tus datos» con contraseña (cifrado de Office, AES-256). Bloqueo con PIN ${hayPin() ? 'activado' : 'opcional (desactivado en este dispositivo)'}. Lo borrado se borra de verdad. Pie «${PIE_CONFIDENCIAL}» en reportes, texto copiado y Excel.`,
+      `Archivo de sincronización cifrado (AES-256-GCM, clave derivada con PBKDF2 y 600.000 vueltas)${hayContrasena() ? '' : ' — en este dispositivo, aún sin contraseña'}. Excel «con tus datos» con contraseña (cifrado de Office, AES-256). Bloqueo con PIN ${hayPin() ? `activado${hayBiometria() ? ' (también con la huella o la cara, que comprueba el dispositivo y no llegan a la app)' : ''}` : 'opcional (desactivado en este dispositivo)'}. Lo borrado se borra de verdad. Pie «${PIE_CONFIDENCIAL}» en reportes, texto copiado y Excel.`,
     ],
     ['Derechos', 'Acceso: «Todo lo de esta persona», en su ficha (para imprimir o PDF). Rectificación: se corrige en la ficha. Supresión: «Borrar» en la ficha, también de las copias de seguridad. Oposición y limitación: dejar de registrar o de marcar.'],
   ];
