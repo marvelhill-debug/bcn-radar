@@ -8,7 +8,7 @@
 import { get, list, save } from './store.js';
 import {
   hoteles, personasDe, interaccionesDe, tituloInteraccion, hotelDeTarea, tareasPendientes, ultimaVisita,
-  ultimoContacto, umbralContacto, radarPersonas, direccionDe, asignacionActual, hotelesDe, diasEnPuesto, aniversarios, cumpleanos,
+  ultimoContacto, umbralContacto, radarPersonas, direccionDe, asignacionActual, hotelesDe, diasEnPuesto, aniversariosTodos, cumpleanos,
   preocupan, semanaDe, sumarDias, esDireccion, termometroA, intsDePersona,
 } from './consultas.js';
 import { TIPO_VISITA, tipoInteraccion, esCentro, HITOS_NUEVO, fmtPuesto, nombreTermometro, GENEROS } from './schema.js';
@@ -62,7 +62,7 @@ export const SECCIONES = {
     ['tareas', COMUNES.tareas, true],
     ['indicadores', 'Indicadores del mes: tarjetas con 12 meses frente al objetivo', true],
     ['animo', 'Ánimo: el índice, el semáforo por hotel, 8 semanas en un mapa de calor y quién te preocupa', true],
-    ['viene', 'Lo que viene el mes próximo: tareas, días 30/60/90 y aniversarios', true],
+    ['viene', 'Lo que viene el mes próximo: tareas, días 30/60/90, aniversarios y cumpleaños', true],
     ['datos', 'Lo que dicen los datos del mes', true],
     ['interacciones', COMUNES.interacciones, false],
     ['claveSin', 'Personas clave sin contacto, frente a su umbral', false],
@@ -232,6 +232,8 @@ const quien = (pid, hotelId, conHotel) => {
   return [puesto(pid, hs[0]), conHotel ? hs.map(nombreHotel).join(', ') : ''].filter(Boolean).join(' · ');
 };
 const estrella = (p) => (p?.data.clave ? ' ★' : '');
+/** «14 años en la compañía» o «5 años en Hotel Alfa». */
+const dondeAniv = (x) => `${plural(x.anios, 'año', 'años')} en ${x.tipo === 'antig' ? 'la compañía' : nombreHotel(x.hotelId)}`;
 
 function delta(cur, prev, etiqueta) {
   if (prev == null) return null;
@@ -266,7 +268,7 @@ function bloquesViene(a, b, hotelId) {
     });
   });
   hitos.sort((x, y) => x.f.localeCompare(y.f));
-  const aniv = aniversarios(a, b, hotelId).map((x) => ({ txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${plural(x.anios, 'año', 'años')} en ${nombreHotel(x.hotelId)}`, meta: diaCorto(x.fecha) }));
+  const aniv = aniversariosTodos(a, b, hotelId).map((x) => ({ txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${dondeAniv(x)}`, meta: diaCorto(x.fecha) }));
   const cumples = cumpleanos(a, b, hotelId).map((x) => ({ txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${plural(x.anios, 'año', 'años')}`, meta: [quien(x.persona.id, hotelId, conHotel), diaCorto(x.fecha)].filter(Boolean).join(' · ') }));
   return [
     { t: 'sub', txt: `Tareas que vencen · ${tareas.length}` },
@@ -809,7 +811,7 @@ function bloqueAgenda(a, hotelId) {
     });
   });
   cumpleanos(a, b, hotelId).forEach((x) => xs.push({ f: x.fecha, ic: '🎂', k: 'cumple', txt: `${x.persona.data.nombre}${estrella(x.persona)} · cumple ${x.anios}`, meta: quien(x.persona.id, hotelId, conHotel) }));
-  aniversarios(a, b, hotelId).forEach((x) => xs.push({ f: x.fecha, ic: '🎉', k: 'aniv', txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${plural(x.anios, 'año', 'años')} en ${nombreHotel(x.hotelId)}`, meta: '' }));
+  aniversariosTodos(a, b, hotelId).forEach((x) => xs.push({ f: x.fecha, ic: '🎉', k: 'aniv', txt: `${x.persona.data.nombre}${estrella(x.persona)} · ${dondeAniv(x)}`, meta: x.tipo === 'antig' ? quien(x.persona.id, hotelId, conHotel) : '' }));
   xs.sort((x, y) => x.f.localeCompare(y.f));
   const dias = Array.from({ length: 7 }, (_, k) => {
     const f = sumarDias(a, k);
@@ -1029,7 +1031,10 @@ export function reporteHoy(hotelId = null) {
       .filter(({ e }) => e && e.dias <= 90)
       .sort((x, y) => x.e.dias - y.e.dias)
       .map(({ p, e }) => ({ txt: `${p.data.nombre}${estrella(p)}`, meta: quien(p.id, hotelId || e.asignacion.data.hotelId, conHotel), dia: e.dias }));
-    const aniv = aniversarios(hoy, sumarDias(hoy, 30), hotelId).map((x) => ({ ...x, meta: [conHotel ? nombreHotel(x.hotelId) : '', `${plural(x.anios, 'año', 'años')}`, diaCorto(x.fecha)].filter(Boolean).join(' · ') }));
+    const aniv = aniversariosTodos(hoy, sumarDias(hoy, 30), hotelId).map((x) => ({
+      ...x,
+      meta: (x.tipo === 'antig' ? [quien(x.persona.id, hotelId, conHotel), `${plural(x.anios, 'año', 'años')} en la compañía`, diaCorto(x.fecha)] : [conHotel ? nombreHotel(x.hotelId) : '', `${plural(x.anios, 'año', 'años')}`, diaCorto(x.fecha)]).filter(Boolean).join(' · '),
+    }));
     const cumples = cumpleanos(hoy, sumarDias(hoy, 30), hotelId).map((x) => ({ ...x, meta: [quien(x.persona.id, hotelId, conHotel), `cumple ${x.anios}`, diaCorto(x.fecha)].filter(Boolean).join(' · ') }));
     out.push(
       seccion('hoy', 'personas', 'Personas', [

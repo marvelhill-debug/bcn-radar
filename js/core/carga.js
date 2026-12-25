@@ -94,6 +94,7 @@ export const HOJAS = {
       C('clave', 'Clave', { alias: ['persona clave'], lista: SI_NO, ancho: 8, ayuda: 'Sí o No: persona clave (sale con ★ y antes en «A quién te toca ver»). Vacía: no se cambia.', ejemplo: 'No' }),
       C('genero', 'Género', { alias: ['genero', 'sexo'], lista: GENEROS.map(([, l]) => l), ancho: 10, ayuda: 'Mujer, Hombre u Otro (para el reporte de género). Vacía: no se cambia.', ejemplo: 'Mujer' }),
       C('nacimiento', 'Fecha de nacimiento', { alias: ['nacimiento', 'fecha nacimiento', 'f nacimiento', 'fecha de nac', 'cumpleanos', 'cumple'], formato: 'fecha', ancho: 14, ayuda: 'Para su cumpleaños: sale en Personas ese día, en su ficha y en los reportes. Vacía: no se cambia.', ejemplo: '15/06/1990' }),
+      C('antiguedad', 'Antigüedad en la compañía', { alias: ['antiguedad', 'fecha de antiguedad', 'fecha antiguedad', 'antiguedad compania', 'en la compania desde', 'alta en la compania', 'fecha de alta en la empresa', 'antiguedad en la empresa', 'incorporacion a la compania'], formato: 'fecha', ancho: 16, ayuda: 'Desde cuándo está en la compañía (sus aniversarios en la compañía salen en Personas ese día). Distinta de «Desde», que es la del hotel y el puesto. Vacía: no se cambia.', ejemplo: '01/04/2012' }),
       C('contexto', 'Para recordar', { alias: ['contexto', 'observaciones', 'a recordar'], ancho: 40, ayuda: 'Lo que conviene recordar de esta persona (sale en su ficha). Vacía: no se cambia.', ejemplo: 'Viene de otro hotel de la cadena' }),
       C('salida', 'Fecha de salida', { alias: ['salida', 'hasta', 'fecha salida', 'baja'], formato: 'fecha', ancho: 14, ayuda: 'Cierra su puesto en el hotel de esa fila y la persona pasa a «Antes en este hotel». Nunca se borra a nadie.', ejemplo: '' }),
     ],
@@ -735,6 +736,17 @@ function cargarPersonas(h, cab, ctx, res) {
       avisoClave.push(`Fecha de nacimiento: ${fmtFecha(nac)} no puede ser; no se ha cambiado.`);
       nac = null;
     }
+    // Antigüedad en la compañía: igual (y no antes de su nacimiento).
+    const quitaAnt = esQuitar(r.c.antiguedad);
+    let ant = quitaAnt ? null : fecha(r.c.antiguedad);
+    const nacRef = nac || (x.pid && ctx.ver(x.pid)?.nacimiento) || '';
+    if (ant === MAL) {
+      avisoClave.push(`Antigüedad: «${texto(r.c.antiguedad)}» no es una fecha (usa dd/mm/aaaa); no se ha cambiado.`);
+      ant = null;
+    } else if (ant && (ant > ctx.hoy || ant < '1900-01-01' || (nacRef && ant < nacRef))) {
+      avisoClave.push(`Antigüedad: ${fmtFecha(ant)} no puede ser${nacRef && ant < nacRef ? ' (es anterior a su nacimiento)' : ''}; no se ha cambiado.`);
+      ant = null;
+    }
     const quitaRecordar = esQuitar(r.c.contexto);
     const recordar = quitaRecordar ? '' : texto(r.c.contexto);
     const desde = fecha(r.c.desde);
@@ -763,7 +775,7 @@ function cargarPersonas(h, cab, ctx, res) {
       }
       let pid = nuevas.get(x.clave);
       if (!pid) {
-        pid = ctx.poner('persona', newId('per'), { nombre: x.nombre, contacto, contexto: recordar, clave: esClave === true, genero: conGenero ? genero : '', nacimiento: nac || '' });
+        pid = ctx.poner('persona', newId('per'), { nombre: x.nombre, contacto, contexto: recordar, clave: esClave === true, genero: conGenero ? genero : '', nacimiento: nac || '', antiguedad: ant || '' });
         nuevas.set(x.clave, pid);
       } else {
         const dN = { ...ctx.ver(pid) };
@@ -771,6 +783,7 @@ function cargarPersonas(h, cab, ctx, res) {
         if (typeof esClave === 'boolean') dN.clave = esClave;
         if (conGenero) dN.genero = genero;
         if (nac) dN.nacimiento = nac;
+        if (ant) dN.antiguedad = ant;
         if (recordar) dN.contexto = recordar;
         if (!igual(dN, ctx.ver(pid))) ctx.poner('persona', pid, dN);
       }
@@ -789,6 +802,8 @@ function cargarPersonas(h, cab, ctx, res) {
     if (quitaGenero && prevP.genero) dP.genero = '';
     if (nac && nac !== (prevP.nacimiento || '')) dP.nacimiento = nac;
     if (quitaNac && prevP.nacimiento) dP.nacimiento = '';
+    if (ant && ant !== (prevP.antiguedad || '')) dP.antiguedad = ant;
+    if (quitaAnt && prevP.antiguedad) dP.antiguedad = '';
     if ((recordar || quitaRecordar) && recordar !== (prevP.contexto || '')) dP.contexto = recordar;
     const asgs = ctx.asignacionesDe(pid);
     const etapas = []; // [{ id | null, data }]
@@ -1304,7 +1319,7 @@ function filasDe(k) {
           const refs = curs.length ? curs : [asignacionesDe(p.id)[0] || null];
           return refs.map((ref) => {
             const h = ref ? get(ref.data.hotelId) : null;
-            return [p.id, p.data.nombre, h ? numCodigo(h.data.codigo) : '', h?.data.nombre || '', ref?.data.puesto || '', ref?.data.departamento || '', fechaCelda(ref?.data.desde), p.data.contacto || '', siNoTxt(p.data.clave), p.data.genero ? nombreGenero(p.data.genero) : '', fechaCelda(p.data.nacimiento), p.data.contexto || '', fechaCelda(ref && !curs.length ? ref.data.hasta : '')];
+            return [p.id, p.data.nombre, h ? numCodigo(h.data.codigo) : '', h?.data.nombre || '', ref?.data.puesto || '', ref?.data.departamento || '', fechaCelda(ref?.data.desde), p.data.contacto || '', siNoTxt(p.data.clave), p.data.genero ? nombreGenero(p.data.genero) : '', fechaCelda(p.data.nacimiento), fechaCelda(p.data.antiguedad), p.data.contexto || '', fechaCelda(ref && !curs.length ? ref.data.hasta : '')];
           });
         })
         .flat();

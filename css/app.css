@@ -169,7 +169,8 @@ a { color: var(--accent-text); }
 .hoy-que { display: flex !important; align-items: center; gap: 5px; }
 .hoy-que svg { flex: none; }
 .ev-cumple .hoy-que svg { color: var(--accent); }
-.ev-aniv .hoy-que svg { color: var(--mustard); }
+.ev-antig .hoy-que svg { color: var(--mustard); }
+.ev-aniv .hoy-que svg { color: var(--serie); }
 .ev-hito .hoy-que svg { color: var(--st-ok); }
 .hoy-per .rad-row .dias.hoy { color: var(--olive-text); }
 .hoy-per .rad-row .dias.paso { font-weight: 500; }
@@ -182,6 +183,7 @@ a { color: var(--accent-text); }
 .av-outlook .row-btns { align-items: center; flex-wrap: wrap; }
 .av-outlook .hint svg { vertical-align: -3px; color: var(--st-ok); }
 .per-nac svg { color: var(--accent); flex: none; }
+.per-antig svg { color: var(--mustard); }
 .termo-hotel { margin-top: 8px; }
 /* Persona clave */
 .estrella { display: inline-flex; margin-left: 5px; color: var(--mustard); vertical-align: -1px; }

@@ -376,10 +376,19 @@ export function aniversarios(desdeISO, hastaISO, hotelId = null) {
  * Cumpleaños entre dos fechas incluidas: [{ persona, anios (los que cumple), fecha }]. Solo quien está ahora en
  * algún hotel (o en `hotelId`): quien ya no está no sale. El 29 de febrero, el 28 si el año no es bisiesto.
  */
-export function cumpleanos(desdeISO, hastaISO, hotelId = null) {
+export const cumpleanos = (desdeISO, hastaISO, hotelId = null) => cadaAnio('nacimiento', desdeISO, hastaISO, hotelId);
+
+/**
+ * Aniversarios en la compañía (por su fecha de antigüedad) entre dos fechas incluidas: [{ persona, anios, fecha }].
+ * Como los cumpleaños: solo quien está ahora en algún hotel (o en `hotelId`).
+ */
+export const antiguedades = (desdeISO, hastaISO, hotelId = null) => cadaAnio('antiguedad', desdeISO, hastaISO, hotelId);
+
+/** El mismo día y mes de una fecha de la persona (nacimiento o antigüedad), con al menos un año cumplido. */
+function cadaAnio(campo, desdeISO, hastaISO, hotelId) {
   const out = [];
   personasDe(hotelId).forEach((persona) => {
-    const n = persona.data.nacimiento;
+    const n = persona.data[campo];
     if (!n || (!hotelId && !hotelesDe(persona.id).length)) return;
     for (let y = Number(desdeISO.slice(0, 4)); y <= Number(hastaISO.slice(0, 4)); y++) {
       const fecha = mismoDia(n, y);
@@ -411,16 +420,30 @@ export function hitosEntre(desdeISO, hastaISO, hotelId = null) {
   return out.sort((a, b) => a.fecha.localeCompare(b.fecha) || porNombre(a.persona, b.persona));
 }
 
-const ORDEN_EVENTO = { cumple: 0, aniv: 1, hito: 2 };
+const ORDEN_EVENTO = { cumple: 0, antig: 1, aniv: 2, hito: 3 };
 
 /**
- * Lo que pasa con las personas entre dos fechas: cumpleaños, aniversarios en el hotel y días 30/60/90, por fecha
- * y en ese orden → [{ tipo: 'cumple' | 'aniv' | 'hito', persona, fecha, anios?, hotelId?, hito? }].
+ * Aniversarios en la compañía (tipo 'antig') y en el hotel (tipo 'aniv'), por fecha. Si entró en la compañía en
+ * ese hotel (mismo día y mismos años), solo sale el de la compañía.
+ */
+export function aniversariosTodos(desdeISO, hastaISO, hotelId = null) {
+  const comp = antiguedades(desdeISO, hastaISO, hotelId).map((x) => ({ tipo: 'antig', ...x }));
+  const ya = new Set(comp.map((x) => `${x.persona.id}|${x.fecha}|${x.anios}`));
+  const hotel = aniversarios(desdeISO, hastaISO, hotelId)
+    .filter((x) => !ya.has(`${x.persona.id}|${x.fecha}|${x.anios}`))
+    .map((x) => ({ tipo: 'aniv', ...x }));
+  return [...comp, ...hotel].sort((a, b) => a.fecha.localeCompare(b.fecha) || ORDEN_EVENTO[a.tipo] - ORDEN_EVENTO[b.tipo] || porNombre(a.persona, b.persona));
+}
+
+/**
+ * Lo que pasa con las personas entre dos fechas: cumpleaños, aniversarios en la compañía y en el hotel y días
+ * 30/60/90, por fecha y en ese orden → [{ tipo: 'cumple' | 'antig' | 'aniv' | 'hito', persona, fecha, anios?,
+ * hotelId?, hito? }].
  */
 export function eventosPersonas(desdeISO, hastaISO, hotelId = null) {
   return [
     ...cumpleanos(desdeISO, hastaISO, hotelId).map((x) => ({ tipo: 'cumple', ...x })),
-    ...aniversarios(desdeISO, hastaISO, hotelId).map((x) => ({ tipo: 'aniv', ...x })),
+    ...aniversariosTodos(desdeISO, hastaISO, hotelId),
     ...hitosEntre(desdeISO, hastaISO, hotelId).map((x) => ({ tipo: 'hito', ...x })),
   ].sort((a, b) => a.fecha.localeCompare(b.fecha) || ORDEN_EVENTO[a.tipo] - ORDEN_EVENTO[b.tipo] || porNombre(a.persona, b.persona));
 }

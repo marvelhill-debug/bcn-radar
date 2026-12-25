@@ -386,6 +386,123 @@ async function sembrar(page) {
   await ctx.clock.setFixedTime(new Date(2026, 11, 23, 10, 0, 0));
   await arrancar(page);
   ok((await page.locator('#view .hoy-per').count()) === 0, 'Un día sin nada: ni rastro de «Hoy»');
+
+  // ── 10b. Antigüedad en la compañía (1.3) ──────────────────────────────────
+  await ctx.clock.setFixedTime(JUEVES);
+  await q(page, async () => {
+    const s = await import('./js/core/store.js');
+    const pon = (id, antiguedad) => s.save('persona', id, { ...s.get(id).data, antiguedad });
+    await pon('per_nora', '2016-12-17'); // 10 años en la compañía hoy (en Hotel Beta, desde 2022)
+    await pon('per_pepe', '2021-12-17'); // entró en la compañía en Hotel Beta: el mismo día que en el hotel
+    await pon('per_rafa', '2010-02-01');
+  });
+  await arrancar(page);
+  const ant = await q(page, async () => {
+    const c = await import('./js/core/consultas.js');
+    return c.aniversariosTodos('2026-12-14', '2026-12-20').map((x) => `${x.tipo}:${x.persona.data.nombre}:${x.anios}`);
+  });
+  ok(ant.join(' · ') === 'antig:Nora Vidal:10 · antig:Pepe Ruiz:5', `Aniversarios de la semana: en la compañía; el de Pepe en el hotel no se repite, porque entró en la compañía allí (${ant.join(' · ')})`);
+  const hoyAnt = await filasHoy(page);
+  ok(
+    hoyAnt.join(' | ') === 'GR Gema Rey Cumpleaños · 27 años hoy | LG Lola Gil Cumpleaños · 40 años hoy Felicitar | NV Nora Vidal 10 años en la compañía hoy | PR Pepe Ruiz 5 años en la compañía hoy Felicitar | RM Rafa Mas Día 90 en Hotel Alfa hoy',
+    `«Hoy»: cumpleaños, aniversarios en la compañía y el día 90, por ese orden (${hoyAnt.join(' | ')})`,
+  );
+  ok((await page.locator('#view .hoy-fila.ev-antig .hoy-que svg').count()) === 2, 'Los de la compañía, con su medalla');
+  await shot(page, 'antig-personas');
+  await q(page, async () => (await import('./js/views/personas.js')).openPersona('per_nora'));
+  await page.waitForSelector('#dlg-per[open]');
+  const fNora = await page.$$eval('#dlg-per .per-aniv', (xs) => xs.map((x) => x.textContent.trim()));
+  ok(limpio(await page.textContent('#dlg-per .per-antig')) === 'En la compañía desde dic 2016 · 10 años', 'Ficha: «En la compañía desde dic 2016 · 10 años»');
+  ok(fNora.join(' | ') === 'Cumple 38 años el viernes | Hoy cumple 10 años en la compañía', `Y lo de esta semana (${fNora.join(' | ')})`);
+  await page.click('#dlg-per [data-per-editar]');
+  ok((await page.inputValue('#pf-antiguedad')) === '2016-12-17', 'Con el lápiz, su antigüedad');
+  await page.fill('#pf-antiguedad', '1980-01-01');
+  await page.dispatchEvent('#pf-antiguedad', 'change');
+  await page.waitForTimeout(100);
+  ok((await page.textContent('#pf-antiguedad-st')) === 'Fecha no válida' && (await persona(page, 'per_nora')).antiguedad === '2016-12-17', 'Antes de nacer, no');
+  await page.fill('#pf-antiguedad', '2016-12-01');
+  await page.dispatchEvent('#pf-antiguedad', 'change');
+  await page.waitForFunction(async () => (await import('./js/core/store.js')).get('per_nora').data.antiguedad === '2016-12-01');
+  ok((await page.textContent('#pf-antiguedad-st')) === 'Guardado', 'Cambiarla se guarda sola');
+  await page.fill('#pf-antiguedad', '2016-12-17');
+  await page.dispatchEvent('#pf-antiguedad', 'change');
+  await page.waitForFunction(async () => (await import('./js/core/store.js')).get('per_nora').data.antiguedad === '2016-12-17');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#dlg-per', { state: 'detached' });
+
+  // Excel: la columna, con tus datos, y cargarla (con otro nombre de columna que también vale).
+  await page.evaluate(async () => (await import('./js/views/ajustes.js')).openAjustes({ seccion: 'carga' }));
+  await page.waitForSelector('#dlg-ajustes[open] #aj-carga');
+  const [dl3] = await Promise.all([page.waitForEvent('download'), page.click('#aj-carga [data-plantilla="personas"]')]);
+  const pl3 = path.join(TMP, `ant-${dl3.suggestedFilename()}`);
+  await dl3.saveAs(pl3);
+  const lib3 = await page.evaluate(
+    async ([b64, nombre]) => {
+      const X = await import('./js/core/xlsx.js');
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const h = (await X.leerLibro(u8.buffer, nombre)).hojas.find((x) => x.nombre === 'Personas');
+      const cab = (h.filas[0] || []).map((c) => c?.v ?? null);
+      const k = cab.indexOf('Antigüedad en la compañía');
+      return { k, nac: cab.indexOf('Fecha de nacimiento'), nora: h.filas.find((f) => f?.[1]?.v === 'Nora Vidal')?.[k] ?? null };
+    },
+    [fs.readFileSync(pl3).toString('base64'), path.basename(pl3)],
+  );
+  ok(lib3.k === lib3.nac + 1 && lib3.nora, `La plantilla lleva «Antigüedad en la compañía» después de la fecha de nacimiento, con la de Nora (${JSON.stringify(lib3)})`);
+  const csvA = path.join(TMP, 'personas-antiguedad.csv');
+  fs.writeFileSync(csvA, 'Nombre;Fecha de antigüedad\nRafa Mas;01/02/2009\nLola Gil;01/01/1980\nIván Sanz;30/02/2015\nHugo Paz;-\n');
+  await page.setInputFiles('#aj-carga [data-carga-archivo]', csvA);
+  await page.waitForSelector('#dlg-carga[open]');
+  const vistaA = limpio(await page.locator('#dlg-carga [data-hoja="personas"]').innerText());
+  ok(vistaA.includes('Antigüedad: 1 ene 1980 no puede ser (es anterior a su nacimiento); no se ha cambiado.') && vistaA.includes('Antigüedad: «30/02/2015» no es una fecha (usa dd/mm/aaaa); no se ha cambiado.'), 'Vista previa: avisa de la anterior a su nacimiento y de la que no existe');
+  await page.click('#dlg-carga [data-aplicar]');
+  await page.waitForSelector('#dlg-carga', { state: 'detached' });
+  await page.waitForTimeout(150);
+  const trasA = await q(page, async () => {
+    const s = await import('./js/core/store.js');
+    return ['per_rafa', 'per_lola', 'per_ivan'].map((id) => s.get(id).data.antiguedad || '');
+  });
+  ok(trasA.join() === '2009-02-01,,', `Cargado: Rafa cambia; Lola e Iván, no (${trasA.join()})`);
+
+  // Outlook, aviso y reportes
+  const out = await q(page, async () => {
+    const A = await import('./js/views/avisos.js');
+    return A.eventosAnuales().map((e) => e.uid);
+  });
+  ok(out.includes('antig-per_nora') && out.includes('antig-per_pepe') && !out.includes('aniv-per_pepe-hot_202') && out.includes('aniv-per_nora-hot_202'), 'Outlook: los de la compañía; el de Pepe en el hotel, no (sería el mismo día)');
+  await page.click('#dlg-ajustes [data-aj-sec="general"]');
+  await page.waitForSelector('#aj-avisos [data-av-outlook]');
+  const [ics3] = await Promise.all([page.waitForEvent('download'), page.click('#aj-avisos [data-av-outlook]')]);
+  await ics3.saveAs(path.join(TMP, 'antig.ics'));
+  const t3 = fs.readFileSync(path.join(TMP, 'antig.ics'), 'utf8');
+  const evN = t3.split('BEGIN:VEVENT').find((e) => e.includes('UID:antig-per_nora@bcn-radar')) || '';
+  ok(evN.includes('DTSTART:20261217T090000') && evN.includes('SUMMARY:Aniversario de Nora Vidal en la compañía') && evN.includes('DESCRIPTION:En la compañía desde el 17 dic 2016') && evN.includes('RRULE:FREQ=YEARLY'), 'El evento: «Aniversario de Nora Vidal en la compañía», cada año, desde el 17 dic 2016');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(async () => (await import('./js/core/store.js')).getMeta('avisosDias')?.['2026-12-17']?.includes('2 aniversarios'), null, { timeout: 4000 }).catch(() => {});
+  const dias3 = await meta(page, 'avisosDias');
+  ok(dias3?.['2026-12-17'] === 'Hoy: 2 cumpleaños, 2 aniversarios y 1 incorporación en su día 90.', `El aviso los cuenta como aniversarios: «${dias3?.['2026-12-17']}»`);
+  const rep3 = await q(page, async () => {
+    const R = await import('./js/core/reportes.js');
+    return { hoy: R.textoReporte(R.reporte('hoy')), sem: R.textoReporte(R.reporte('semanal', { ref: '2026-12-07' })) };
+  });
+  ok(rep3.hoy.includes('Aniversarios de los próximos 30 días · 2') && rep3.hoy.includes('· Nora Vidal — Jefe de recepción · Hotel Beta · 10 años en la compañía · jue 17 dic'), 'A hoy: el aniversario en la compañía, con puesto, hotel, años y día');
+  ok(rep3.sem.includes('Nora Vidal · 10 años en la compañía') && !rep3.sem.includes('Pepe Ruiz · 5 años en Hotel Beta'), 'Semanal, lo que viene: «Nora Vidal · 10 años en la compañía», y el de Pepe no se repite');
+
+  // Alta con antigüedad
+  await page.click('#view [data-per-nueva]');
+  await page.waitForSelector('#dlg-nueva-per[open]');
+  await page.fill('#pp-nombre', 'Teo Gil');
+  await page.selectOption('#pp-hotel', 'hot_101');
+  await page.fill('#pp-puesto', 'Botones');
+  await page.fill('#pp-antiguedad', '2027-03-01');
+  await page.click('#dlg-nueva-per button[type=submit]');
+  ok((await page.textContent('#pp-err')) === 'Revisa la antigüedad en la compañía.', 'Alta: una antigüedad futura no vale');
+  await page.fill('#pp-antiguedad', '2020-05-04');
+  await page.click('#dlg-nueva-per button[type=submit]');
+  await page.waitForSelector('#dlg-nueva-per', { state: 'detached' });
+  const teo = await q(page, async () => (await import('./js/core/store.js')).list('persona').find((p) => p.data.nombre === 'Teo Gil')?.data);
+  ok(teo?.antiguedad === '2020-05-04' && teo.nacimiento === '', 'Alta con antigüedad (opcional)');
   await page.close();
 
   // ── 11. Móvil ─────────────────────────────────────────────────────────────
