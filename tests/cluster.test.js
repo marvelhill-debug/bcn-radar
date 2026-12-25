@@ -119,12 +119,12 @@ async function hasta(page, fn) {
 
   // ── En cada uno de sus hoteles ──────────────────────────────────────────────
   await elegir(page, 'hot_22');
-  ok(limpio(await page.textContent('#zona .sel-meta')).includes('Dirige Carla Vidal'), 'Beta: «Dirige Carla Vidal»');
+  ok(limpio(await page.textContent('#zona .sel-meta')).endsWith('· Carla V.') && (await page.getAttribute('#zona .sel-btn', 'title')).includes('Dirige Carla Vidal'), 'Beta: «Carla V.» («Dirige Carla Vidal» completo)');
   ok(limpio(await page.textContent('.per-row.destacada .m')) === 'Cluster general manager · también en Hotel Gamma', 'Beta: Carla como dirección del hotel, y dónde más está');
   ok(limpio(await page.textContent('#view > .per-list .per-row:has(.nm:text-is("Pau Rius")) .m')) === 'Cluster HR manager · RR. HH. · también en Hotel Alfa', 'Beta: Pau entre los jefes, con su puesto aquí y dónde más');
   await shot(page, 'cluster-beta');
   await elegir(page, 'hot_33');
-  ok(limpio(await page.textContent('#zona .sel-meta')).includes('Dirige Carla Vidal'), 'Gamma: también «Dirige Carla Vidal»');
+  ok(limpio(await page.textContent('#zona .sel-meta')).endsWith('· Carla V.') && (await page.getAttribute('#zona .sel-btn', 'title')).includes('Dirige Carla Vidal'), 'Gamma: también «Carla V.»');
   ok((await page.textContent('.per-row.destacada .nm')) === 'Carla Vidal', 'Gamma: Carla también como dirección');
   await elegir(page, 'hot_11');
   ok((await page.textContent('.per-row.destacada .nm')) === 'Marta Soler' && (await page.locator('#view > .per-list .per-row:has(.nm:text-is("Pau Rius"))').count()) === 1, 'Alfa: Marta dirige y Pau sale entre los jefes');

@@ -112,8 +112,8 @@ const toastCon = (page, txt) => page.locator(`.toast.con-accion:has-text("${txt}
   await toastCon(page, 'Visita a Hotel Alfa registrada').waitFor();
   let vs = await visitasDeHoy(page, 'hot_101');
   ok(vs.length === 1 && vs[0].personaIds.length === 0 && vs[0].registradoPor === 'Ana' && /^\d\d:\d\d$/.test(vs[0].hora), 'Un toque: visita de hoy, con la hora de ahora y sin personas');
-  await page.waitForFunction(() => document.querySelector('#zona .sel-meta')?.textContent.includes('Última visita hoy'));
-  ok(true, 'El selector dice «Última visita hoy»');
+  await page.waitForFunction(() => document.querySelector('#zona .sel-meta')?.textContent.includes('Visita hoy'));
+  ok(true, 'El selector dice «Visita hoy»');
   ok((await page.locator('#zona [data-visita]').count()) === 0, 'Con la visita hecha, el botón desaparece');
   ok((await toastCon(page, 'Visita a Hotel Alfa registrada').textContent()).includes('Deshacer'), 'El aviso trae «Deshacer»');
   await toastCon(page, 'Visita a Hotel Alfa registrada').locator('.toast-btn').click();
@@ -159,8 +159,10 @@ const toastCon = (page, txt) => page.locator(`.toast.con-accion:has-text("${txt}
     return el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight);
   });
   ok(l3Alto <= 2.05, `Como mucho dos renglones (${l3Alto.toFixed(2)})`);
-  const vis = await page.locator('.int-item').filter({ hasText: 'Visita a Hotel Alfa' }).count();
-  ok(vis === 2, 'Las visitas se ven como «Visita a Hotel Alfa»');
+  const vis = await page.$$eval('.int-item .l2', (xs) => xs.filter((x) => /^Visita( ·|$)/.test(x.textContent.trim())).length);
+  ok(vis === 2, `Con el hotel elegido, las visitas se ven como «Visita», sin repetir el hotel (${vis})`);
+  const seps = await page.$$eval('#int-res .int-sep', (xs) => xs.map((x) => x.textContent));
+  ok(seps.length >= 1 && seps.every((t, i) => seps.indexOf(t) === i), `Con separadores de fecha, sin repetirse (${seps.join(' · ')})`);
   const guardados = await page.evaluate(async () => (await import('./js/core/store.js')).list('interaccion').map((i) => i.data.tipo).sort().join(','));
   ok(guardados.includes('One-to-one') && guardados.includes('Reunión') && guardados.includes('Llamada'), 'Los datos no se reescriben: solo cambia cómo se ven');
   await page.evaluate(() => (location.hash = '#personas'));
@@ -287,7 +289,7 @@ const toastCon = (page, txt) => page.locator(`.toast.con-accion:has-text("${txt}
   const gente = { avs: await page.locator('#int-det .dia-avs .av').count(), txt: limpio(await page.textContent('#int-det .dia-gente > span:last-child')), rojas: await page.locator('#int-det .dia-avs .bolita.t-preocupa').count() };
   ok(gente.avs === 4 && gente.txt === 'Viste a 4 personas' && gente.rojas === 1, `«Viste a 4 personas», con sus avatares y su bolita (${JSON.stringify(gente)})`);
   ok((await page.locator('#int-det .det-tags .chip.person').count()) === 0, 'Sin chips de personas en la visita');
-  ok(limpio(await page.textContent('.int-list .int-item[data-int="int_v3"] .l2')) === 'Visita a Hotel Alfa · 2 interacciones ese día', `En la lista: «Visita a Hotel Alfa · 2 interacciones ese día» (${limpio(await page.textContent('.int-list .int-item[data-int="int_v3"] .l2'))})`);
+  ok(limpio(await page.textContent('.int-list .int-item[data-int="int_v3"] .l2')) === 'Visita a Hotel Alfa · 2 interacciones ese día', `Con todos los hoteles, en la lista: «Visita a Hotel Alfa · 2 interacciones ese día» (${limpio(await page.textContent('.int-list .int-item[data-int="int_v3"] .l2'))})`);
   await shot(page, 'visita-dia-escritorio');
   await page.click('#int-det .det-dia .int-item[data-int="int_b"]');
   await page.waitForSelector('#int-det[data-det="int_b"]');

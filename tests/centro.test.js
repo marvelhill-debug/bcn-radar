@@ -100,7 +100,7 @@ async function elegir(page, id) {
 
   ok((await page.locator('#dlg-visita[open]').count()) === 0, 'Junto a la ubicación antigua del centro: no pregunta por ninguna visita');
   ok(limpio(await page.textContent('#zona .sel-nm')) === 'Todos los hoteles', 'Y no lo elige solo: sigue en «Todos los hoteles»');
-  ok(limpio(await page.textContent('#zona .sel-meta')) === '1 lleva más de 15 días sin visita', `«Todos»: el centro no cuenta en los días sin visita («${limpio(await page.textContent('#zona .sel-meta'))}»)`);
+  ok(limpio(await page.textContent('#zona .sel-meta')) === '1 hotel sin visita en 15 días', `«Todos»: el centro no cuenta en los días sin visita («${limpio(await page.textContent('#zona .sel-meta'))}»)`);
 
   // Lista para elegir: el centro, el primero y sin visitas, foco ni distancia
   await abrirLista(page);
@@ -118,7 +118,7 @@ async function elegir(page, id) {
   await page.waitForSelector('#dlg-elegir', { state: 'detached' });
 
   // Selector con el centro elegido
-  ok(limpio(await page.textContent('#zona .sel-meta')) === 'Centro de operaciones · Dirige Eva Ruiz', 'Selector: «Centro de operaciones · Dirige Eva Ruiz»');
+  ok(limpio(await page.textContent('#zona .sel-meta')) === 'Centro de operaciones · Eva R.', 'Selector: «Centro de operaciones · Eva R.»');
   ok((await page.locator('#zona .sel-aviso, #zona [data-visita], #zona a.sel-acc').count()) === 0, 'Sin punto de aviso, sin «Registrar visita» y sin «Cómo llegar»');
   await page.evaluate(async () => (await import('./js/views/visita.js')).registrarVisita('hot_900'));
   await page.waitForTimeout(200);

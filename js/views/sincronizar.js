@@ -11,7 +11,7 @@ import { nombreSeccion, REPORTES } from '../core/reportes.js';
 import { esImagen } from '../core/imagenes.js';
 import { ENCUADRE } from './identidad.js';
 import { esc, icon, dialog, toast, confirmar, fmtDateTime, fmtFecha, plural } from '../ui.js';
-import { syncLabel } from '../sync-label.js';
+import { syncLabel, tonoSync } from '../sync-label.js';
 
 let exportando = false;
 
@@ -387,7 +387,7 @@ export function pintarSync(el) {
   const p = getMeta('pendingImport');
   el.innerHTML = `
     <h3>Sincronización</h3>
-    <div class="sync-state"><span class="dot ${s.state}"></span>${esc(syncLabel(s))}</div>
+    <div class="sync-state"><span class="dot ${tonoSync(s)}"></span>${esc(syncLabel(s))}</div>
     ${
       p
         ? `<div class="alerta">

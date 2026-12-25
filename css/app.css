@@ -116,6 +116,13 @@ a { color: var(--accent-text); }
 .dot.ok { background: var(--st-ok); }
 .dot.pending { background: var(--st-warn); }
 .dot.conflict { background: var(--st-err); }
+.dot.quieto { background: var(--muted); }
+/* Copia reciente con cambios: el aviso, discreto, del color de la barra */
+.pill.quieto { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; font-weight: 500; }
+.pill.quieto .dot { background: currentColor; opacity: .6; }
+@media (max-width: 899.98px) { .top-row { gap: 4px; } .pill { gap: 6px; padding: 0 10px; } .pill .dot { width: 8px; height: 8px; } }
+/* Móviles estrechos: el nombre deja sitio al aviso de copia y queda el icono */
+@media (max-width: 384.98px) { .top .brand > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 
 /* ── Vistas ───────────────────────────────────────────────────────────── */
 
@@ -672,6 +679,9 @@ button.chip:hover { background: var(--line); }
 .int-item .l2 { font-weight: 600; line-height: 1.3; }
 .int-item .l3 { font-size: calc(13px * var(--letra)); color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
 .int-res { display: grid; gap: inherit; }
+/* Separadores de fecha en la lista: «Esta semana», «Noviembre»… */
+.int-sep { margin: 10px 2px 0; font-family: var(--font-head); font-size: calc(13px * var(--letra)); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.int-res > .int-sep:first-child, .int-busq + .int-sep { margin-top: 2px; }
 .int-list > .buscador { margin-bottom: 4px; }
 .int-busq { margin: 0 2px 2px; font-size: calc(13px * var(--letra)); color: var(--muted); }
 .int-item mark { background: color-mix(in srgb, var(--mustard) 38%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
@@ -1031,13 +1041,32 @@ form.dlg-body .ni-pie .btn.primary { width: 100%; }
 .dl.neutro { color: var(--ink); }
 .dl.nada { font-weight: 400; }
 
-/* Filtros de la pestaña: mes, mes/acumulado, estado del mes y catálogo, en una fila */
-.ind-filtros { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: -4px 0 12px; }
+/* Filtros de la pestaña, en una fila: el mes, Mes/Acumulado y el menú (qué indicadores ver y el catálogo) */
+.ind-filtros { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: -4px 0 12px; }
+.seg b.largo-xs, .seg b.corto-xs { font-weight: inherit; }
+.seg b.corto-xs { display: none; }
+@media (max-width: 419.98px) { .seg b.largo-xs { display: none; } .seg b.corto-xs { display: inline; } }
+.ind-mas { position: relative; margin-left: auto; }
+.ind-mas > summary { list-style: none; cursor: pointer; }
+.ind-mas > summary::-webkit-details-marker { display: none; }
+.ind-mas.activo > summary { background: var(--accent-soft); color: var(--accent-text); }
+@media (max-width: 599.98px) { .ind-mas:not(.activo) .ind-mas-t { display: none; } .ind-mas > summary { min-width: 44px; justify-content: center; } }
+.ind-mas-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 10px; justify-items: start;
+  width: max-content; max-width: min(320px, 86vw); padding: 12px; border-radius: 14px;
+  background: var(--surface); box-shadow: 0 10px 28px rgb(20 16 12 / .18);
+}
+.ind-mas-panel p { margin: 0; font-size: calc(13px * var(--letra)); color: var(--muted); }
+/* Cierre de mes o provisional: en la línea de arriba, junto al hotel */
+.ind-estado { font-weight: 600; }
+.ind-estado.cierre { color: var(--olive-text); }
+.ind-estado.prov { color: var(--ink); }
+.ind-estado::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; vertical-align: 1px; background: var(--st-ok); }
+.ind-estado.prov::before { background: var(--st-warn); }
 .mes-step { display: inline-flex; align-items: center; gap: 2px; background: var(--surface); border-radius: 11px; padding: 2px; }
 .mes-step strong { min-width: 84px; text-align: center; font-size: calc(15px * var(--letra)); }
 .mes-step .icon-btn { width: 36px; height: 36px; }
 .mes-step .icon-btn:disabled { opacity: .35; cursor: default; }
-.ind-filtros [data-catalogo] { margin-left: auto; }
 .icon-btn.sm { width: 32px; height: 32px; }
 
 .g-leyenda { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 10px; font-size: calc(13px * var(--letra)); color: var(--muted); }

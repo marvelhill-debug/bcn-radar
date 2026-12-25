@@ -4,9 +4,9 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **versión estable** (v1.4.0: el logo de la marca en los reportes). Desde la 1.0 ya no está en
-> construcción: los datos y la sincronización no cambiarán de forma que rompa lo que tienes. Las novedades llegan
-> como 1.4, 1.5…; los arreglos, como 1.4.1.
+> Estado: **versión estable** (v1.4.1: pulido). Desde la 1.0 ya no está en construcción: los datos y la
+> sincronización no cambiarán de forma que rompa lo que tienes. Las novedades llegan como 1.5, 1.6…; los
+> arreglos, como 1.4.2.
 > Ver «La 1.0» y el plan más abajo.
 
 ## Probarla en local
@@ -52,9 +52,9 @@ después de guardar todo lo pendiente.
 ## Cómo está organizada
 
 ```
-┌ BCN Radar                              🟠 cambios · A · ⚙   ┐  ← se va al bajar
+┌ BCN Radar                     ● Copia · 3 días · A · ⚙    ┐  ← se va al bajar
 │ [foto] Hotel Alfa ▾          [Registrar visita] [Cómo llegar] │  ← selector de hotel
-│        Última visita hace 5 días · Dirige Marta Soler        │     (fijo al bajar)
+│        Visita hace 5 días · Marta S.                         │     (fijo al bajar)
 ├ Personas · Interacciones · Indicadores ─────────────────────┤  ← pestañas (fijas)
 │ …la pestaña, filtrada por el hotel elegido…                 │
 ```
@@ -153,7 +153,7 @@ pueden añadir notas («Lo que has visto en el hotel…») y tareas. **Una por h
   con «Todos», se despliega el hotel para elegirlo. Si ese hotel ya tiene visita ese día lo avisa («Hotel Alfa ya
   tiene visita el 20 dic · **Ver**») y no deja guardar otra (tampoco al editar).
 
-Al registrarla sale un aviso con **Deshacer** y el selector pasa a «Última visita hoy». Si ya hay una visita hoy
+Al registrarla sale un aviso con **Deshacer** y el selector pasa a «Visita hoy». Si ya hay una visita hoy
 en ese hotel, ni aviso ni botón.
 
 **Al abrir una visita**, el bloque **«Ese día en el hotel · N interacciones»**: todo lo registrado en ese hotel ese
@@ -184,7 +184,9 @@ Una sola pantalla, pensada para apuntarla en plena conversación, con **Guardar*
 
 En la lista de **Interacciones**, debajo del asunto: el hotel (con Todos), con quién y su puesto («Lola Gil · Jefa
 de cocina»; con varias, «Lola Gil (Jefa de cocina), Jordi Puig (Director de RRHH)», en dos renglones como mucho
-y después «y N más»).
+y después «y N más»). Va por fechas, con separadores (**Más adelante**, **Esta semana**, **La semana pasada** y
+después el mes: «Noviembre», «Diciembre de 2025»), y en cada una el día («jue 17»). Con un hotel elegido, una
+visita o un briefing sin asunto ni personas dicen solo «Visita» o «Briefing», sin repetir el hotel.
 
 **Buscar:** encima de la lista, un buscador que mira el asunto, las notas, las tareas, las personas, su puesto, el
 tipo y el hotel, sin tildes ni mayúsculas (con varias palabras, tienen que estar todas). Busca en el hotel elegido,
@@ -218,7 +220,7 @@ cambiarlos (se guardan solos; **Hecho** vuelve). De arriba abajo:
 - **Interacción**, y **Correo** y **Llamar** si en Contacto hay un correo o un teléfono (en el móvil, como iconos).
 - **Para recordar**, en una tarjeta (si está vacío, «+ Añade lo que conviene recordar»).
 - **Pendiente:** las tareas abiertas de las interacciones en las que ha estado.
-- **Interacciones**, como línea de tiempo: fecha, tipo (con su color), lo marcado en «¿Cómo lo ves?», asunto y la primera nota. Se ven 8 y
+- **Interacciones**, como línea de tiempo: fecha, tipo (con su color), lo marcado en «¿Cómo lo ves?», asunto y de qué fue: el primer párrafo de la nota o, sin nota, la primera tarea («Tarea: Revisar su plan de formación (y 1 tarea más)»). Se ven 8 y
   «Ver las N».
 - **Hotel y puesto**, plegado al final (abierto si ahora no está en ningún hotel): Cambiar, Ya no está aquí,
   Añadir otro hotel y el histórico.
@@ -419,6 +421,9 @@ no se calcula: se carga como un hotel más, con el código **BCN**.
 - **Lo que no tiene ningún dato en el mes** (ni de un hotel ni el total) no ocupa una tarjeta llena de guiones: va
   al final, en «Sin datos en nov 2026», como etiquetas. Si falta el total BCN del mes, un aviso arriba con «Cargar».
 - **Con un hotel elegido:** solo ese hotel, y en el gráfico el hotel, el total BCN en gris y el objetivo.
+- **Arriba, en una fila:** el mes con sus flechas, **Mes / Acumulado** (en un móvil estrecho, «Acum.») y el botón
+  de opciones, con **Visibles / Todos** y el **Catálogo** (con «Todos» elegido, el botón lo dice: «Todos · 11»). Si
+  el mes es de cierre o provisional, sale en la línea de arriba, junto al hotel.
 - **Mes / Acumulado** (del año): en el acumulado el gráfico va de enero al mes elegido. **Visibles / Todos**:
   los visibles son los que marcas en el catálogo (también los de la barrita).
 - **Catálogo:** todos los indicadores; si se ven, cómo se acumulan (**se suman**, **media** o **dato de cierre**,
@@ -507,7 +512,10 @@ Qué hace al importar, registro a registro:
   **Ajustes → Datos → Copias de seguridad** puedes descargar cualquiera o **restaurarla** (antes se guarda otra
   del estado actual, así que también se puede deshacer). Se guardan las 10 últimas.
 
-Estados: 🟢 todo exportado · 🟠 hay cambios sin exportar · 🔴 hay una importación con conflictos por resolver.
+Estados: 🟢 todo exportado · cambios con una copia reciente: **«Copia · 3 días»**, discreto, del color de la barra
+(en el ordenador, «Última copia hace 3 días») · 🟠 cambios y la última copia hace **7 días o más** (o ninguna:
+«Sin copia») · 🔴 hay una importación con conflictos por resolver. En Ajustes → Sincronizar, también cuántos cambios
+hay desde entonces. En un móvil estrecho, arriba queda el icono de BCN Radar sin el nombre, para que quepa.
 
 ## Borrar
 
@@ -625,6 +633,7 @@ node tests/seguimiento.test.js
 node tests/reportes.test.js
 node tests/estreno.test.js
 node tests/cumpleanos.test.js
+node tests/pulido.test.js
 ```
 
 Comprueban, entre otras cosas, el primer arranque, el selector de hotel y las 3 pestañas, el alta y edición de hoteles, el guardado automático,
@@ -713,6 +722,11 @@ nuevos»), la casilla del aviso (con y sin permiso), lo preparado sin nombres, e
 al día, el viernes, el lunes, un día sin nada y el móvil; y la antigüedad en la compañía (sin repetir el
 aniversario del hotel si entró allí, la ficha, el lápiz, el Excel con otro nombre de columna, Outlook, el aviso,
 los reportes y el alta).
+La de pulido (1.4.1) fija la fecha y comprueba el aviso de copia (discreto hasta 6 días, naranja con 7 o sin copia,
+sin el número en la barra y con él en Sincronizar, sin montarse sobre el nombre en móviles de 390 y 360), la barra
+del hotel con frases que caben enteras (y completas para el lector de pantalla), los nombres repetidos con la
+inicial del apellido, los buscadores, los separadores de fecha y «Visita» a secas con un hotel, el historial de la
+ficha (la nota o la tarea) e Indicadores en una fila con su menú.
 
 ## Plan
 
@@ -742,6 +756,7 @@ los reportes y el alta).
 | **1.2 · Cumpleaños y «Hoy»** ✅ | Fecha de nacimiento (ficha, alta y Excel), «Hoy» arriba de Personas (cumpleaños, aniversarios y días 30/60/90; viernes con el finde y lunes con el que pasó) con «Felicitar», «Esta semana», cumpleaños en los reportes, la notificación sin nombres y Outlook con eventos de cada año |
 | **1.3 · Antigüedad en la compañía** ✅ | Fecha de antigüedad (ficha, alta y Excel) y sus aniversarios en «Hoy», «Esta semana», la ficha, los reportes, el aviso y Outlook, sin repetir el del hotel si coinciden |
 | **1.4 · Logo de la marca en los reportes** ✅ | Con un hotel, el logo de su marca arriba a la derecha del reporte, en la vista y en el PDF |
+| **1.4.1 · Pulido** ✅ | Aviso de copia por días, barra del hotel que cabe, nombres repetidos con inicial, historial con de qué fue, buscadores, Interacciones por fechas e Indicadores en una fila |
 | 1.x · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

@@ -121,7 +121,16 @@ async function hasta(page, fn) {
   ok((await page.locator('#view .ind-card').count()) === 6, 'Visibles: 6 tarjetas (las que tienen datos en el mes)');
   const vacios = await page.locator('#view .ind-vacios .chip').allInnerTexts();
   ok(vacios.length === 4 && vacios.includes('Rotación involuntaria') && limpio(await tc(page, '#view .ind-vacios h2')) === 'Sin datos en nov 2026', `Las otras 4, sin datos, en una línea al final: ${vacios.join(', ')}`);
-  ok((await texto(page, '#view .ind-filtros')).includes('Cierre de mes'), 'Noviembre: cierre de mes');
+  ok((await texto(page, '#view .view-head')).includes('Cierre de mes'), 'Noviembre: cierre de mes, en la línea de arriba');
+  // Los controles, en una fila: el mes, Mes/Acumulado y el menú (1.4.1)
+  const nFilas = await page.$$eval('#view .ind-filtros > *', (xs) => [...new Set(xs.map((x) => Math.round(x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2)))].length);
+  ok(nFilas === 1 && (await page.locator('#view .ind-filtros > *').count()) === 3, `Mes, Mes/Acumulado y el menú, en una sola fila (${nFilas})`);
+  ok(!(await page.isVisible('#view .ind-mas-panel')), 'Visibles/Todos y el catálogo, guardados en el menú');
+  await page.click('#view .ind-mas summary');
+  ok((await page.isVisible('#view input[data-ind-ver][value="todos"] + span')) && (await page.isVisible('#view .ind-mas-panel [data-catalogo]')), 'Al abrir el menú: Visibles/Todos y el catálogo');
+  await page.mouse.click(5, 5);
+  await page.waitForFunction(() => !document.querySelector('#view .ind-mas').open);
+  ok(true, 'Tocar fuera lo cierra');
   const rot = limpio(await tc(page, `${card('rot_voluntaria')} .ih-hero`));
   ok(rot.startsWith('Total BCN 1,4 %') && rot.includes('+0,1 ppvs oct'), `Total BCN cargado (no la media) y su variación: «${rot}»`);
   ok(rot.includes('Objetivo 1,5 %') && rot.includes('el total lo cumple; −0,1 pp') && (await page.locator(`${card('rot_voluntaria')} .ih-chip.bien`).count()) === 1, 'Objetivo, y el total lo cumple');
@@ -149,10 +158,13 @@ async function hasta(page, fn) {
   ok(limpio(await tc(page, `${card('enps')} .ih-sin`)) === 'Sin dato en nov: Hotel Beta', 'Un hotel sin dato del mes: en una línea');
   await shot(page, 'indicadores-todos');
 
-  // Visibles / Todos
+  // Visibles / Todos (en el menú)
+  await page.click('#view .ind-mas summary');
   await page.check('#view input[data-ind-ver][value="todos"]');
   await page.waitForFunction(() => document.querySelectorAll('#view .ind-card').length === 7);
   ok(await page.locator(card('presupuesto')).isVisible(), '«Todos» enseña también el presupuesto');
+  ok(limpio(await page.textContent('#view .ind-mas.activo summary')) === 'Todos · 11', 'Con «Todos», el menú lo dice: «Todos · 11»');
+  await page.click('#view .ind-mas summary');
   await page.check('#view input[data-ind-ver][value="visibles"]');
   await page.waitForFunction(() => document.querySelectorAll('#view .ind-card').length === 6);
 
@@ -174,7 +186,7 @@ async function hasta(page, fn) {
   await page.check('#view input[data-ind-modo][value="mes"]');
   await page.click('#view [data-mes="1"]');
   await page.waitForFunction(() => document.querySelector('.mes-step strong')?.textContent === 'dic 2026');
-  ok((await texto(page, '#view .ind-filtros')).includes('Provisional · datos a 15 dic'), 'Diciembre: provisional con su fecha de corte');
+  ok((await texto(page, '#view .view-head')).includes('Provisional · datos a 15 dic'), 'Diciembre: provisional con su fecha de corte');
   ok(await page.locator('#view [data-mes="1"]').isDisabled(), 'No se pasa del último mes con datos');
   ok(await page.locator('#view .aviso-bcn').isVisible(), 'Avisa si falta el total BCN del mes');
   await page.click('#view [data-mes="-1"]');
@@ -239,6 +251,7 @@ async function hasta(page, fn) {
   await page.waitForSelector('#view .ind-barra');
 
   // ── Catálogo ──────────────────────────────────────────────────────────────
+  await page.click('#view .ind-mas summary');
   await page.click('#view [data-catalogo]');
   await page.waitForSelector('#dlg-catalogo[open]');
   await page.uncheck('#dlg-catalogo [data-cat="enps"] [data-cat-visible]');
@@ -275,7 +288,7 @@ async function hasta(page, fn) {
   ok(cat.vac === 3.5 && cat.rot === null && cat.def === 'Mi definición.' && cat.mejor === 'sube', `Catálogo guardado ${JSON.stringify(cat)}`);
   ok(cat.registros === 5, 'Los cambios del catálogo son registros (uno por indicador tocado) que viajan al sincronizar');
   await page.waitForFunction(() => document.querySelectorAll('#view .ind-card').length === 5);
-  ok((await page.locator('#view input[data-ind-ver][value="visibles"] + span').innerText()) === 'Visibles · 9', 'El contador de visibles se actualiza');
+  ok((await page.locator('#view input[data-ind-ver][value="visibles"] + span').textContent()) === 'Visibles · 9', 'El contador de visibles se actualiza');
   ok(!(await texto(page, `${card('rot_voluntaria')} .ind-uno`)).includes('obj.'), 'Sin objetivo: no hay comparación con él');
   await vista(page, { modo: 'acum' });
   await page.waitForFunction(() => document.querySelector('#view [data-ind="absentismo"] .big')?.textContent === '6,0 %');

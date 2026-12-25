@@ -133,7 +133,8 @@ const legible = (page) =>
   await page.goto(BASE);
   await page.waitForSelector('#zona[data-modo="todos"] .sel-btn');
   ok(new URL(page.url()).hash === '#personas', 'Al abrir la app sin pestaña en la dirección, va a Personas');
-  ok((await page.textContent('#zona .sel-meta')).includes('4 llevan más de 15 días sin visita'), 'Selector con «Todos»: cuántos hoteles pasan del umbral');
+  ok((await page.textContent('#zona .sel-meta')).trim() === '4 hoteles sin visita en 15 días', 'Selector con «Todos»: cuántos hoteles pasan del umbral, corto para que quepa');
+  ok((await page.getAttribute('#zona .sel-btn', 'title')) === '4 hoteles llevan más de 15 días sin visita', 'Y la frase completa al pasar por encima');
 
   // Lista del selector. Orden: primero los foco; dentro de cada grupo, más días sin visita (nunca = primero)
   await abrirLista(page);
@@ -239,7 +240,8 @@ const legible = (page) =>
 
   // Selector con un hotel: última visita y quién lo dirige
   ok((await page.textContent('#zona .sel-nm')).trim() === 'Hotel Alfa', 'Selector: el nombre del hotel');
-  ok((await page.textContent('#zona .sel-meta')).trim() === 'Última visita hace 3 días · Dirige Marta Soler', 'Selector: última visita y quién lo dirige');
+  ok((await page.textContent('#zona .sel-meta')).trim() === 'Visita hace 3 días · Marta S.', `Selector: última visita y quién lo dirige, corto para que quepa («${(await page.textContent('#zona .sel-meta')).trim()}»)`);
+  ok((await page.getAttribute('#zona .sel-btn', 'aria-label')).includes('Última visita hace 3 días. Dirige Marta Soler'), 'Completo para el lector de pantalla y al pasar por encima');
   ok((await page.locator('#zona .sel-aviso').count()) === 0, 'Visitado hace 3 días: sin punto de aviso');
   await elegir(page, 'hot_44');
   await page.waitForFunction(() => document.querySelector('#zona .sel-nm')?.textContent.trim() === 'Hotel Delta');

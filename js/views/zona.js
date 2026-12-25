@@ -22,7 +22,7 @@ import { RADIO_AQUI } from '../core/ubicacion.js';
 import { subscribe } from '../core/store.js';
 import { hotelActual, elegirHotel, localizar, cercania, distanciaA, hayUbicaciones, estadoUbicacion } from '../contexto.js';
 import { esc, icon, dialog, plural, vivo, fmtDistancia } from '../ui.js';
-import { hace } from './comun.js';
+import { hace, nombreCorto } from './comun.js';
 import { fotoHotel } from './identidad.js';
 import { openNuevoHotel, openFichaHotel } from './hoteles.js';
 import { openAjustes } from './ajustes.js';
@@ -56,12 +56,18 @@ function conHotel(h) {
   const { dias } = ultimaVisita(h.id);
   const dir = direccionDe(h.id);
   const u = centro ? null : h.data.ubicacion;
+  // Lo que se lee, corto para que quepa entero («Visita hace 4 días · Irene E.»); lo que se oye, completo.
   const meta = [
+    aqui().has(h.id) ? 'Estás aquí' : '',
+    centro ? NOMBRE_CENTRO : dias == null ? 'Sin visitas' : `Visita ${hace(dias)}`,
+    dir.map((p) => nombreCorto(p.data.nombre)).join(', '),
+  ].filter(Boolean);
+  const oido = [
     aqui().has(h.id) ? 'Estás aquí' : '',
     centro ? NOMBRE_CENTRO : dias == null ? 'Sin visitas' : `Última visita ${hace(dias)}`,
     dir.length ? `Dirige ${dir.map((p) => p.data.nombre).join(', ')}` : '',
   ].filter(Boolean);
-  return `<button class="sel-btn" data-elegir aria-haspopup="dialog" aria-label="${esc(h.data.nombre)}. ${esc(meta.join('. '))}. Cambiar de hotel">
+  return `<button class="sel-btn" data-elegir aria-haspopup="dialog" aria-label="${esc(h.data.nombre)}. ${esc(oido.join('. '))}. Cambiar de hotel" title="${esc(oido.join(' · '))}">
       ${fotoHotel(h, 'sel-foto')}
       <span class="sel-txt">
         <span class="sel-nm"><span>${esc(h.data.nombre)}</span>${icon('chevron', 18)}</span>
@@ -80,12 +86,18 @@ function conTodos() {
   const hs = hotelesPorVisita();
   const nTarde = contarTarde(hs);
   const nHoteles = hs.filter((x) => !esCentro(x.hotel)).length;
+  // Corto para que quepa entero; el detalle, al pasar por encima y para el lector de pantalla.
   const meta = nTarde
-    ? `${aviso}${plural(nTarde, 'lleva', 'llevan')} más de ${UMBRAL_VISITA} días sin visita`
+    ? `${aviso}${plural(nTarde, 'hotel', 'hoteles')} sin visita en ${UMBRAL_VISITA} días`
+    : nHoteles
+      ? `${plural(nHoteles, 'hotel', 'hoteles')} · todos visitados`
+      : esc(hs.length === 1 ? NOMBRE_CENTRO : `${hs.length} centros de operaciones`);
+  const oido = nTarde
+    ? `${plural(nTarde, 'hotel lleva', 'hoteles llevan')} más de ${UMBRAL_VISITA} días sin visita`
     : nHoteles
       ? `${plural(nHoteles, 'hotel', 'hoteles')}, todos visitados en los últimos ${UMBRAL_VISITA} días`
-      : esc(hs.length === 1 ? NOMBRE_CENTRO : `${hs.length} centros de operaciones`);
-  return `<button class="sel-btn" data-elegir aria-haspopup="dialog">
+      : '';
+  return `<button class="sel-btn" data-elegir aria-haspopup="dialog"${oido ? ` aria-label="Todos los hoteles. ${esc(oido)}. Cambiar de hotel" title="${esc(oido)}"` : ''}>
       <span class="sel-ico">${icon('grid', 22)}</span>
       <span class="sel-txt">
         <span class="sel-nm"><span>Todos los hoteles</span>${icon('chevron', 18)}</span>

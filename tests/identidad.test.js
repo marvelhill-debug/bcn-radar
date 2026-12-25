@@ -153,7 +153,7 @@ const marcas = (page) => page.evaluate(async () => (await import('./js/core/stor
 
   await elegir(pc, 'hot_11', 'Hotel Alfa');
   ok((await pc.locator('#zona .foto.sel-foto.patron').count()) === 1, 'Selector sin foto: con el dibujo');
-  ok((await pc.textContent('#zona .sel-meta')).includes('Dirige Marta Soler'), 'La directora general sale sola en «Dirige»');
+  ok((await pc.textContent('#zona .sel-meta')).includes('Marta S.') && (await pc.getAttribute('#zona .sel-btn', 'title')).includes('Dirige Marta Soler'), 'La directora general sale sola en «Dirige»');
   ok((await pc.locator('#zona a.sel-acc[href*="maps"]').count()) === 1, 'Con ubicación guardada: «Cómo llegar»');
 
   await ficha(pc, 'hot_11');

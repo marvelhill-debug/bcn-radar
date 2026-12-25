@@ -31,6 +31,34 @@ export function avatarPersona(p, cls = '') {
   return `<span class="av-sem ${esc(cls)}">${av}<span class="bolita t-${esc(t.valor)}" role="img" aria-label="¿Cómo lo ves?: ${esc(txt)}" title="${esc(txt)}"><i></i></span></span>`;
 }
 
+// ── Nombres cortos ──────────────────────────────────────────────────────────
+
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'i', 'da', 'do', 'dos', 'van', 'von']);
+const palabras = (nombre) => String(nombre || '').trim().split(/\s+/).filter(Boolean);
+/** El nombre de pila: «Marta Soler» → «Marta». */
+export const nombrePila = (nombre) => palabras(nombre)[0] || '';
+/**
+ * Inicial del primer apellido: «Marta Soler» y «Marta Soler Gil» → «S.»; con cuatro palabras o más (nombre
+ * compuesto), la penúltima: «Ana María López Gil» → «L.». Sin «de», «la»…
+ */
+function inicialApellido(nombre) {
+  const ws = palabras(nombre).filter((w) => !PARTICULAS.has(w.toLowerCase()));
+  if (ws.length < 2) return '';
+  const w = ws.length >= 4 ? ws[ws.length - 2] : ws[1];
+  return `${w[0].toLocaleUpperCase('es')}.`;
+}
+/** «Marta S.»: el nombre de pila y la inicial del primer apellido. */
+export const nombreCorto = (nombre) => [nombrePila(nombre), inicialApellido(nombre)].filter(Boolean).join(' ');
+/** El nombre de pila de cada persona; si se repite entre ellas, con la inicial del apellido → Map(id → texto). */
+export function nombresDistintos(personas) {
+  const cuenta = new Map();
+  personas.forEach((p) => {
+    const k = nombrePila(p.data.nombre).toLocaleLowerCase('es');
+    cuenta.set(k, (cuenta.get(k) || 0) + 1);
+  });
+  return new Map(personas.map((p) => [p.id, cuenta.get(nombrePila(p.data.nombre).toLocaleLowerCase('es')) > 1 ? nombreCorto(p.data.nombre) : nombrePila(p.data.nombre)]));
+}
+
 /** «hoy» · «ayer» · «hace 12 días» */
 export const hace = (dias) => (dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`);
 

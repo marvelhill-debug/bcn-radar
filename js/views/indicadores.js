@@ -42,9 +42,9 @@ function delta(code, d, j, que, { objetivo = false, corto = false } = {}) {
 function estadoPeriodo(p) {
   const info = I.infoPeriodo(p);
   if (!info) return '';
-  if (info.cierre) return '<span class="chip cierre">Cierre de mes</span>';
+  if (info.cierre) return '<span class="ind-estado cierre">Cierre de mes</span>';
   const f = info.fechaCorte ? ` · datos a ${Number(info.fechaCorte.slice(8, 10))} ${I.nombreMes(info.fechaCorte.slice(0, 7))}` : '';
-  return `<span class="chip prov">Provisional${esc(f)}</span>`;
+  return `<span class="ind-estado prov">Provisional${esc(f)}</span>`;
 }
 
 function seg(nombre, attr, opciones, actual, etiqueta) {
@@ -54,6 +54,11 @@ function seg(nombre, attr, opciones, actual, etiqueta) {
 }
 const segModo = (nombre) =>
   seg(nombre, 'data-ind-modo', [['mes', 'Mes'], ['acum', 'Acumulado']], I.modo(), 'Dato del mes o acumulado del año');
+/** En la pestaña, en pantallas estrechas «Acum.» para que el mes, Mes/Acumulado y el menú quepan en una fila. */
+const segModoPestana = () =>
+  `<div class="seg seg-sm" role="radiogroup" aria-label="Dato del mes o acumulado del año">${[['mes', 'Mes', 'Mes'], ['acum', 'Acumulado', 'Acum.']]
+    .map(([v, t, c]) => `<label title="${esc(t)}"><input type="radio" name="ind-modo" value="${v}" data-ind-modo ${I.modo() === v ? 'checked' : ''}><span><b class="largo-xs">${esc(t)}</b><b class="corto-xs" aria-hidden="true">${esc(c)}</b></span></label>`)
+    .join('')}</div>`;
 
 const queMes = (p) => `vs ${I.nombreMes(I.mover(p, -1))}`;
 
@@ -94,6 +99,14 @@ function cfgGrafico(i, hotelId, p, nombreHotel) {
 
 // ── Pestaña Indicadores ─────────────────────────────────────────────────────
 
+/** El menú de opciones se cierra al tocar fuera (un solo oyente para toda la app). */
+let menusEscuchados = false;
+function cerrarMenusFuera() {
+  if (menusEscuchados) return;
+  menusEscuchados = true;
+  document.addEventListener('pointerdown', (e) => document.querySelectorAll('details.ind-mas[open]').forEach((d) => !d.contains(e.target) && (d.open = false)));
+}
+
 export function renderIndicadores(el) {
   const h = hotelActual();
   const p = I.periodoActual();
@@ -126,10 +139,15 @@ export function renderIndicadores(el) {
         <strong>${esc(I.nombrePeriodo(p))}</strong>
         <button class="icon-btn" data-mes="1" aria-label="Mes siguiente" ${p === ps[ps.length - 1] ? 'disabled' : ''}>${icon('next', 18)}</button>
       </div>
-      ${segModo('ind-modo')}
-      ${seg('ind-ver', 'data-ind-ver', [['visibles', `Visibles · ${nVis}`], ['todos', `Todos · ${nTodos}`]], I.ver(), 'Indicadores visibles o todos')}
-      ${estadoPeriodo(p)}
-      <button class="btn ghost sm" data-catalogo>${icon('list', 18)}Catálogo</button>
+      ${segModoPestana()}
+      <details class="ind-mas${I.ver() === 'todos' ? ' activo' : ''}">
+        <summary class="btn ghost sm" aria-label="Más opciones: qué indicadores ver y el catálogo">${icon('sliders', 18)}<span class="ind-mas-t">${I.ver() === 'todos' ? `Todos · ${nTodos}` : 'Opciones'}</span></summary>
+        <div class="ind-mas-panel">
+          <p>Qué indicadores ver</p>
+          ${seg('ind-ver', 'data-ind-ver', [['visibles', `Visibles · ${nVis}`], ['todos', `Todos · ${nTodos}`]], I.ver(), 'Indicadores visibles o todos')}
+          <button class="btn ghost sm" data-catalogo>${icon('list', 18)}Catálogo: cuáles se ven y sus objetivos</button>
+        </div>
+      </details>
     </div>`;
 
   const nH = hoteles().length;
@@ -142,7 +160,7 @@ export function renderIndicadores(el) {
     <div class="view-head"><h1>Indicadores</h1>
       <span class="sub">${h ? esc(h.data.nombre) : `Total BCN · ${plural(nH, 'hotel', 'hoteles')}`} · ${
         I.modo() === 'acum' ? `acumulado de ene a ${esc(I.nombreMes(p))}` : 'dato del mes'
-      }</span></div>
+      }${estadoPeriodo(p) ? ` · ${estadoPeriodo(p)}` : ''}</span></div>
     ${filtros}
     ${h ? barraIndicadores(h, p) : ''}
     ${
@@ -170,8 +188,14 @@ export function renderIndicadores(el) {
 
   pintarGraficos(el);
 
+  const mas = el.querySelector('.ind-mas');
+  cerrarMenusFuera();
+
   el.onclick = (e) => {
-    if (e.target.closest('[data-catalogo]')) return openCatalogo();
+    if (e.target.closest('[data-catalogo]')) {
+      if (mas) mas.open = false;
+      return openCatalogo();
+    }
     if (e.target.closest('[data-carga-excel]')) return openAjustes({ seccion: 'carga' });
     const ir = e.target.closest('[data-ind-ir]');
     if (ir) return irAlIndicador(el, ir.dataset.indIr);

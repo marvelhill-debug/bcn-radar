@@ -5,7 +5,7 @@
 
 import { get, save, subscribe, notify, cambiarVarios } from '../core/store.js';
 import { newId } from '../core/ids.js';
-import { interaccionesDe, notasDe, tareasDe, resumenTareas, tareasPendientes, personasDe, nombrePersona, asignacionActual, hotelesDe, tituloInteraccion, intsDelDia, visitaDelDia } from '../core/consultas.js';
+import { interaccionesDe, notasDe, tareasDe, resumenTareas, tareasPendientes, personasDe, nombrePersona, asignacionActual, hotelesDe, tituloInteraccion, intsDelDia, visitaDelDia, semanaDe, sumarDias } from '../core/consultas.js';
 import { TYPES, TIPOS_INTERACCION, TIPO_POR_DEFECTO, TIPO_VISITA, TERMOMETRO, tipoInteraccion, esCentro } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import {
@@ -91,7 +91,7 @@ export function renderInteracciones(el) {
   const lista = ints.length || (ctx && busq)
     ? `<div class="int-list" data-scroll="lista">
         <label class="buscador">${icon('search', 18)}<span class="sr">Buscar interacciones</span>
-          <input type="search" id="int-q" class="input" placeholder="Buscar en asuntos, notas, tareas, personas…" value="${esc(busq)}" autocomplete="off" enterkeyhint="search">
+          <input type="search" id="int-q" class="input" placeholder="Asunto, nota, tarea o persona" value="${esc(busq)}" autocomplete="off" enterkeyhint="search">
         </label>
         <div class="int-res" id="int-res">${resultados(ctx, desk)}</div>
       </div>`
@@ -248,7 +248,37 @@ function resultados(ctx, desk) {
   const info = palabras.length
     ? `<p class="int-busq" role="status">${ints.length ? esc(`${plural(ints.length, 'resultado', 'resultados')} ${donde}`.trim()) : esc(`Nada coincide con «${busq.trim()}» ${donde}`.trim())}${otro ? ` · ${otro}` : ''}</p>`
     : '';
-  return info + ints.map((i) => itemInteraccion(i, { ctx: todos ? null : ctx, on: desk && i.id === sel, palabras })).join('');
+  // Por fechas, con separadores («Esta semana», «La semana pasada», «Noviembre»…); en cada una, el día.
+  const hoy = hoyISO();
+  let antes = '';
+  return (
+    info +
+    ints
+      .map((i) => {
+        const g = grupoFecha(i.data.fecha, hoy);
+        const sep = g.txt !== antes ? `<h3 class="int-sep">${esc(g.txt)}</h3>` : '';
+        antes = g.txt;
+        return sep + itemInteraccion(i, { ctx: todos ? null : ctx, on: desk && i.id === sel, palabras, enGrupo: g });
+      })
+      .join('')
+  );
+}
+
+const MAYUS = (s) => s.charAt(0).toLocaleUpperCase('es') + s.slice(1);
+/**
+ * El separador de una fecha: «Más adelante», «Esta semana», «La semana pasada» o el mes («Noviembre»; de otro año,
+ * «Noviembre de 2025»). `dia`: cómo se dice el día dentro de él («jue 24»; más adelante, con el mes).
+ */
+function grupoFecha(f, hoy) {
+  if (!f) return { txt: 'Sin fecha', dia: () => 'Sin fecha' };
+  const corto = (x) => parseISODate(x).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' }).replace('.', '').replace(',', '');
+  if (f > hoy) return { txt: 'Más adelante', dia: (x) => fmtFecha(x) };
+  const { lunes } = semanaDe(hoy);
+  if (f >= lunes) return { txt: 'Esta semana', dia: corto };
+  if (f >= sumarDias(lunes, -7)) return { txt: 'La semana pasada', dia: corto };
+  const d = parseISODate(f);
+  const mes = MAYUS(d.toLocaleDateString('es-ES', { month: 'long' }));
+  return { txt: d.getFullYear() === parseISODate(hoy).getFullYear() ? mes : `${mes} de ${d.getFullYear()}`, dia: corto };
 }
 
 /**
@@ -272,15 +302,18 @@ function personasConPuesto(i) {
  * Una interacción en una lista. Las visitas dicen cuántas interacciones hubo ese día en el hotel. `dia`: dentro
  * del detalle de una visita (todo es del mismo día: la hora en vez de la fecha).
  */
-function itemInteraccion(i, { ctx, on, palabras = [], dia = false }) {
+function itemInteraccion(i, { ctx, on, palabras = [], dia = false, enGrupo = null }) {
   const r = resumenTareas(i.id);
   const st = r.abiertas ? `<span class="st open">${plural(r.abiertas, 'abierta', 'abiertas')}</span>` : r.total ? '<span class="st ok">Todo hecho</span>' : '';
   const l3 = [!ctx ? get(i.data.hotelId)?.data.nombre : null, personasConPuesto(i)].filter(Boolean).join(' · ');
   const tipo = tipoInteraccion(i.data.tipo);
-  const titulo = tituloInteraccion(i);
+  // Con un hotel elegido, sin asunto ni personas, el título no repite el hotel: «Visita», no «Visita a Hotel Alfa».
+  const soloTipo = !!ctx && !i.data.titulo && !(i.data.personaIds || []).length;
+  const titulo = soloTipo ? tipo : tituloInteraccion(i);
   const nDia = !dia && i.data.tipo === TIPO_VISITA ? intsDelDia(i.data.hotelId, i.data.fecha, i.id).length : 0;
+  const cuando = dia ? i.data.hora || 'Sin hora' : enGrupo ? enGrupo.dia(i.data.fecha) : fmtFecha(i.data.fecha);
   return `<button class="int-item${on ? ' on' : ''}" data-int="${esc(i.id)}" ${on ? 'aria-current="true"' : ''}>
-    <span class="l1"><span>${esc(dia ? i.data.hora || 'Sin hora' : fmtFecha(i.data.fecha))} · ${marcar(tipo, palabras)}${i.data.termometro ? ` · ${termo(i.data.termometro, '', 'tx')}` : ''}</span>${st}</span>
+    <span class="l1"><span>${esc(cuando)}${soloTipo ? '' : ` · ${marcar(tipo, palabras)}`}${i.data.termometro ? ` · ${termo(i.data.termometro, '', 'tx')}` : ''}</span>${st}</span>
     <span class="l2">${marcar(titulo, palabras)}${nDia ? ` <span class="dia-n">· ${plural(nDia, 'interacción', 'interacciones')} ese día</span>` : ''}</span>
     ${l3 ? `<span class="l3">${marcar(l3, palabras)}</span>` : ''}
     ${palabras.length ? lineaEncontrada(i, palabras, [tipo, titulo, l3].join(' ')) : ''}

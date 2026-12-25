@@ -9,7 +9,7 @@ import { tareasPendientes } from './core/consultas.js';
 import { flushAll } from './core/autosave.js';
 import { esc, icon, logo, fmtDateTime, vivo, toast } from './ui.js';
 import { initTheme } from './theme.js';
-import { syncLabel, syncShort } from './sync-label.js';
+import { syncLabel, syncShort, syncPill, tonoSync } from './sync-label.js';
 import { initContexto, hotelActualId, estadoUbicacion } from './contexto.js';
 import { renderZona, renderVacia, clicZona, openElegirHotel } from './views/zona.js';
 import { renderPersonas } from './views/personas.js';
@@ -86,8 +86,10 @@ function renderHotel() {
 function renderSync() {
   const s = syncStatus();
   const label = syncLabel(s);
+  const tono = tonoSync(s);
   const pill = document.getElementById('pill');
-  pill.innerHTML = `<span class="dot ${s.state}"></span><span class="only-desk">${esc(label)}</span><span class="only-movil">${esc(syncShort(s))}</span>`;
+  pill.classList.toggle('quieto', tono === 'quieto');
+  pill.innerHTML = `<span class="dot ${tono}"></span><span class="only-desk">${esc(syncPill(s))}</span><span class="only-movil">${esc(syncShort(s))}</span>`;
   pill.setAttribute('aria-label', `${label}. Abrir la sincronización`);
   pill.title = `${label} · Exportado: ${fmtDateTime(s.lastExportAt)} · Importado: ${fmtDateTime(s.lastImportAt)} · Excel: ${fmtDateTime(s.lastExcelAt)}`;
   const author = getMeta('author') || 'Sin nombre';
@@ -208,6 +210,8 @@ async function boot() {
   renderBadges();
   renderHotel();
   addEventListener('hashchange', route);
+  // «Copia hace N días» cambia con el día: al volver a la app se repinta.
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && renderSync());
   let hotel = hotelActualId();
   subscribe((d) => {
     renderSync();

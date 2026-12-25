@@ -9,11 +9,11 @@
 // asignación actual y abre otra, así nunca se pierde por dónde ha pasado.
 
 import { get, save, subscribe } from '../core/store.js';
-import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abiertasEn, hotelesDe, interaccionesDe, tareasConPersona, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn, tituloInteraccion, notasDe, termometroDe, preocupan, termometroHotel, semanaDe, diasEnPuesto, cumpleanos, edad, eventosPersonas, ventanaHoy, aniversariosTodos } from '../core/consultas.js';
+import { personasDe, asignacionActual, asignacionesActuales, asignacionesDe, abiertasEn, hotelesDe, interaccionesDe, tareasConPersona, radarPersonas, ultimoContacto, umbralContacto, direccionDe, antesEn, tituloInteraccion, notasDe, tareasDe, termometroDe, preocupan, termometroHotel, semanaDe, diasEnPuesto, cumpleanos, edad, eventosPersonas, ventanaHoy, aniversariosTodos } from '../core/consultas.js';
 import { UMBRAL_CONTACTO, UMBRAL_CONTACTO_DIRECCION, tipoInteraccion, esCentro, GENEROS } from '../core/schema.js';
 import { hotelActual, hotelActualId } from '../contexto.js';
 import { esc, icon, dialog, bindAutosave, confirmar, toast, vivo, fmtFecha, hoyISO, plural, parseISODate, diasDesdeHoy } from '../ui.js';
-import { avatarPersona, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace, fmtPuesto, estrella, termo, etiquetaRadar } from './comun.js';
+import { avatarPersona, puestoDe, lineaPuestos, opcionesHotel, filaTarea, clicTarea, filaRadar, hace, fmtPuesto, estrella, termo, etiquetaRadar, nombresDistintos } from './comun.js';
 import { abrirInteraccion, openNuevaInteraccion } from './interacciones.js';
 import { botonBorrar, borrarPersona } from './borrar.js';
 
@@ -54,7 +54,7 @@ function renderTodos(el) {
   el.innerHTML = `${cabecera(personas.length)}
     <div class="per-layout${consulta ? ' buscando' : ''}">
       <label class="buscador">${icon('search', 18)}<span class="sr">Buscar personas</span>
-        <input type="search" id="per-q" class="input" placeholder="Buscar por nombre, puesto u hotel" value="${esc(consulta)}" autocomplete="off" enterkeyhint="search">
+        <input type="search" id="per-q" class="input" placeholder="Nombre, puesto u hotel" value="${esc(consulta)}" autocomplete="off" enterkeyhint="search">
       </label>
       <div class="per-lado">${seccionHoy(null)}${seccionPreocupan(null)}${seccionRadar(null)}${seccionSemana(null)}</div>
       <div class="per-list">${personas.map((p) => filaPersona(p, {})).join('')}</div>
@@ -91,6 +91,7 @@ function renderHotel(el, ctx) {
   const dir = direccionDe(ctx.id);
   const jefes = personas.filter((p) => !dir.includes(p));
   const { toca, nunca, fuera, nuevos } = radarPersonas(ctx.id);
+  const nmsToca = nombresDistintos(toca.map((x) => x.persona));
   const t = termometroHotel(ctx.id);
   const hayPreocupan = t.preocupa > 0;
   el.innerHTML = `${cabecera(personas.length)}
@@ -106,7 +107,7 @@ function renderHotel(el, ctx) {
         toca.length
           ? `<div class="toca-row">${toca
               .map(
-                (x) => `<button class="toca-chip${x.hito ? ' nuevo' : ''}" data-per="${esc(x.persona.id)}">${avatarPersona(x.persona)}<span class="nm">${esc(x.persona.data.nombre.split(' ')[0])}${estrella(x.persona)}</span><span class="dias late">${esc(etiquetaRadar(x, true))}</span></button>`,
+                (x) => `<button class="toca-chip${x.hito ? ' nuevo' : ''}" data-per="${esc(x.persona.id)}">${avatarPersona(x.persona)}<span class="nm">${esc(nmsToca.get(x.persona.id))}${estrella(x.persona)}</span><span class="dias late">${esc(etiquetaRadar(x, true))}</span></button>`,
               )
               .join('')}</div>`
           : ''
@@ -183,12 +184,13 @@ const textoTermometro = (t) =>
 function seccionPreocupan(hotelId) {
   const xs = preocupan(hotelId);
   if (!xs.length) return '';
+  const nms = nombresDistintos(xs.map((x) => x.persona));
   return `<section class="card sec preocupan" aria-label="Te preocupan">
     <div class="sec-head"><h2>Te preocupan · ${xs.length}</h2>${hotelId ? `<span class="sub">${esc(textoTermometro(termometroHotel(hotelId)))}</span>` : ''}</div>
     <div class="toca-row">${xs
       .map(
         ({ persona: p, dias }) =>
-          `<button class="toca-chip" data-per="${esc(p.id)}">${avatarPersona(p)}<span class="nm">${esc(p.data.nombre.split(' ')[0])}${estrella(p)}</span><span class="dias">${esc(hace(dias))}</span></button>`,
+          `<button class="toca-chip" data-per="${esc(p.id)}">${avatarPersona(p)}<span class="nm">${esc(nms.get(p.id))}${estrella(p)}</span><span class="dias">${esc(hace(dias))}</span></button>`,
       )
       .join('')}</div>
   </section>`;
@@ -590,6 +592,18 @@ function cabeceraPersona(p, actuales) {
     </section>`;
 }
 
+/**
+ * De qué fue, en una línea: el primer párrafo de la nota; sin nota, la primera tarea que salió de ella (y cuántas
+ * más). Sin nada, nada.
+ */
+function resumenInt(i) {
+  const nota = notasDe(i.id).map((n) => (n.data.texto || '').trim()).find(Boolean);
+  if (nota) return { txt: nota.split(/\n+/)[0].trim() };
+  const ts = tareasDe(i.id).filter((t) => (t.data.descripcion || '').trim());
+  if (!ts.length) return null;
+  return { tarea: true, txt: `Tarea: ${ts[0].data.descripcion.trim()}${ts.length > 1 ? ` (y ${plural(ts.length - 1, 'tarea más', 'tareas más')})` : ''}` };
+}
+
 function lineaTiempo(ints, todas) {
   const MAX = 8;
   const xs = todas ? ints : ints.slice(0, MAX);
@@ -597,11 +611,11 @@ function lineaTiempo(ints, todas) {
       ${xs
         .map((i) => {
           const tipo = tipoInteraccion(i.data.tipo);
-          const nota = notasDe(i.id)[0]?.data.texto || '';
+          const resumen = resumenInt(i);
           return `<button class="mini-int tl-it ${COLOR_TIPO[tipo] || 'otro'}" data-int="${esc(i.id)}">
               <span>${esc(fmtFecha(i.data.fecha))} · ${esc(tipo)}${i.data.termometro ? ` · ${termo(i.data.termometro, '', 'tx')}` : ''}</span>
               <strong>${esc(tituloInteraccion(i))}</strong>
-              ${nota ? `<span class="tl-nota">${esc(nota)}</span>` : ''}
+              ${resumen ? `<span class="tl-nota${resumen.tarea ? ' tl-tarea' : ''}">${esc(resumen.txt)}</span>` : ''}
             </button>`;
         })
         .join('')}
