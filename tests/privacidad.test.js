@@ -111,7 +111,7 @@ async function sembrar(page) {
 (async () => {
   const browser = await chromium.launch();
   const errores = [];
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true });
   await ctx.addInitScript(sinSelectores);
   const page = await ctx.newPage();
   watchErrors(page, errores, 'PC');
