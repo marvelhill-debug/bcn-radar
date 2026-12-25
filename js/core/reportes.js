@@ -1077,7 +1077,7 @@ export function reporteHoy(hotelId = null) {
       ]),
     );
   }
-  return { tipo: 'hoy', titulo: 'Situación a hoy', sub: `${per.etiqueta} · ${h ? h.data.nombre : 'Todos los hoteles'}`, periodo: per, secciones: out };
+  return { tipo: 'hoy', titulo: 'Situación a hoy', sub: `${per.etiqueta} · ${h ? h.data.nombre : 'Todos los hoteles'}`, hotelId: h ? h.id : null, periodo: per, secciones: out };
 }
 
 // ── Género ──────────────────────────────────────────────────────────────────
@@ -1267,7 +1267,7 @@ export function reporteGenero(hotelId = null) {
     );
   }
   if (cfg.datos) out.push(seccion('genero', 'datos', 'Lo que dicen los datos', [bloqueFrases(frasesGenero(hs, gente, obj))]));
-  return { tipo: 'genero', titulo: 'Género', sub: `${per.etiqueta} · ${h ? h.data.nombre : 'Todos los hoteles'}`, periodo: per, secciones: out };
+  return { tipo: 'genero', titulo: 'Género', sub: `${per.etiqueta} · ${h ? h.data.nombre : 'Todos los hoteles'}`, hotelId: h ? h.id : null, periodo: per, secciones: out };
 }
 
 /** Actividad de una semana (de lunes a domingo) o de un mes, en todos los hoteles o en uno. */
@@ -1366,6 +1366,7 @@ export function reporteActividad(tipo, ref, hotelId = null) {
     tipo,
     titulo: mensual ? 'Actividad mensual' : 'Actividad semanal',
     sub: `${per.etiqueta}${per.actual ? ' · en curso' : ''} · ${ambito}`,
+    hotelId: hotelId || null,
     periodo: per,
     secciones: out,
   };

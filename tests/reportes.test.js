@@ -642,6 +642,38 @@ const cifra = (page, l) =>
   ok((await page.inputValue('#rep-ambito')) === 'hot_2' && (await doc(page)).includes('Hotel Beta'), 'Con un hotel elegido, el reporte es de ese hotel');
   await tipo(page, 'hoy');
   ok((await page.inputValue('#rep-ambito')) === 'hot_2' && (await doc(page)).includes('Situación a hoy') && (await doc(page)).includes('Hotel Beta'), 'Y «A hoy», también');
+  // Logo de la marca (1.4): con un hotel de una marca con logo, arriba a la derecha; también al imprimir.
+  const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  ok((await page.locator('#rep-doc .rep-logo').count()) === 0, 'Sin marca, sin logo en el reporte');
+  await q(page, async (logo) => {
+    const s = await import('./js/core/store.js');
+    await s.save('marca', 'mar_uno', { nombre: 'Marca Uno', logo });
+    await s.save('hotel', 'hot_2', { ...s.get('hot_2').data, marca: 'Marca Uno' });
+  }, LOGO);
+  await page.waitForSelector('#rep-doc .rep-doc-head.con-logo .rep-logo img');
+  const lg = await q(page, () => {
+    const img = document.querySelector('#rep-doc .rep-logo img');
+    const r = img.closest('.rep-logo').getBoundingClientRect();
+    const t = document.querySelector('#rep-doc .rep-doc-head h1').getBoundingClientRect();
+    return { src: img.getAttribute('src').slice(0, 22), alt: img.alt, fondo: getComputedStyle(img.parentElement).backgroundColor, derecha: r.left > t.left + 100, borde: getComputedStyle(img.parentElement).borderTopWidth };
+  });
+  ok(lg.src === 'data:image/png;base64,' && lg.alt === 'Logo de Marca Uno' && lg.fondo === 'rgb(255, 255, 255)' && lg.derecha && lg.borde === '0px', `Con su marca, el logo en su placa blanca, sin borde, a la derecha del título (${JSON.stringify(lg)})`);
+  await page.click('[data-rep-imprimir]');
+  ok((await q(page, () => document.querySelector('#print-root .rep-doc-head .rep-logo img')?.alt)) === 'Logo de Marca Uno', 'Y en lo que se imprime (o se guarda en PDF)');
+  await q(page, () => dispatchEvent(new Event('afterprint')));
+  await tipo(page, 'semanal');
+  ok((await page.locator('#rep-doc .rep-logo').count()) === 1, 'En el semanal de ese hotel, también');
+  await page.selectOption('#rep-ambito', '');
+  await page.waitForFunction(() => document.querySelector('#rep-doc .rep-sub')?.textContent.includes('Todos'));
+  ok((await page.locator('#rep-doc .rep-logo').count()) === 0, 'Con todos los hoteles, sin logo');
+  await page.selectOption('#rep-ambito', 'hot_1');
+  await page.waitForFunction(() => document.querySelector('#rep-doc .rep-sub')?.textContent.includes('Hotel Alfa'));
+  ok((await page.locator('#rep-doc .rep-logo').count()) === 0, 'Con un hotel sin marca, tampoco');
+  const txtL = await q(page, async () => {
+    const R = await import('./js/core/reportes.js');
+    return R.textoReporte(R.reporte('hoy', { hotelId: 'hot_2' }));
+  });
+  ok(!txtL.includes('data:image'), 'El texto copiado sigue siendo solo texto');
   await page.click('#dlg-reportes .dlg-head [data-close]');
   await page.waitForSelector('#dlg-reportes', { state: 'detached' });
   await elegirHotel(page, null);

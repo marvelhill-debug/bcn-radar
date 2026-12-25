@@ -4,9 +4,9 @@ Aplicación personal de seguimiento de RR. HH. por hotel: hoteles, personas, int
 Es una PWA: se instala en Android y en el ordenador, funciona sin conexión y guarda los datos
 **solo en cada dispositivo** (IndexedDB). Sin servidores, sin bases de datos externas y sin cuentas.
 
-> Estado: **versión estable** (v1.3.0: antigüedad en la compañía). Desde la 1.0 ya no está en construcción: los
-> datos y la sincronización no cambiarán de forma que rompa lo que tienes. Las novedades llegan como 1.3, 1.4…;
-> los arreglos, como 1.3.1.
+> Estado: **versión estable** (v1.4.0: el logo de la marca en los reportes). Desde la 1.0 ya no está en
+> construcción: los datos y la sincronización no cambiarán de forma que rompa lo que tienes. Las novedades llegan
+> como 1.4, 1.5…; los arreglos, como 1.4.1.
 > Ver «La 1.0» y el plan más abajo.
 
 ## Probarla en local
@@ -292,6 +292,9 @@ pegarlo en un correo o en Teams) y, en el móvil, **Compartir**:
 - Recuerda el último reporte que viste (quien venía del antiguo resumen de hotel abre «A hoy»).
 - **Imprimir o PDF** imprime solo la hoja del reporte, en blanco y con los gráficos en color; en el diálogo de
   imprimir, «Guardar como PDF». El PDF propone un nombre con el reporte y el periodo.
+- **Logo de la marca:** con un hotel elegido, el de su marca sale arriba a la derecha, en su placa blanca; la placa
+  toma la forma del logo (cuadrado o alargado). Va en la vista y en lo que se imprime o se guarda en PDF; con todos
+  los hoteles, o si la marca no tiene logo, no sale. El texto copiado o compartido sigue siendo solo texto.
 
 ## La 1.0
 
@@ -385,8 +388,9 @@ la ficha, arriba del todo: **Tipo → Hotel · Centro de operaciones**.
   unos **200 KB** y se elige el encuadre (arriba, centro o abajo). Sale en el selector de hotel y en la lista.
   Sin foto, un dibujo con los colores de la app.
 - **Logo de la marca:** una vez por marca (unos **30 KB**), sobre una placa blanca que se ve igual en claro y en
-  oscuro. Se sube desde el propio hotel o desde **Ajustes → General → Marcas**, donde también se añaden, se renombran
-  (cambia en todos sus hoteles) y se borran. La marca se reconoce por el nombre, sin tildes ni mayúsculas.
+  oscuro. Sale en los **reportes de sus hoteles** (arriba a la derecha, también al imprimir o en PDF). Se sube desde
+  el propio hotel o desde **Ajustes → General → Marcas**, donde también se añaden, se renombran (cambia en todos sus
+  hoteles) y se borran. La marca se reconoce por el nombre, sin tildes ni mayúsculas.
 - **Quién dirige el hotel** sale solo, a partir del puesto en Personas; con ubicación guardada, **Cómo llegar**.
 - **Personas con un hotel elegido:** «A quién te toca ver» (quien pasa del umbral o no tiene ninguna interacción),
   la dirección destacada (para apuntar algo con ella, el botón **Interacción** de abajo o el de su ficha), los jefes y, plegado, **Antes en este hotel**.
@@ -692,7 +696,7 @@ bolitas), el de género (el número, las pirámides por nivel y por años en el 
 sin % con menos de 5, sin nombres, el objetivo en rojo y tu atención en espejo), las reglas de «Lo que dicen los
 datos» de ánimo, género, semana y mes, y el titular (con datos a propósito en un navegador limpio: cada regla, su orden y el máximo), el ámbito, las flechas, que la vista previa se pone al día, «Configurar» (cada casilla, «Solo para
 ti», el objetivo, volver a lo de serie), la sincronización de la configuración (sin conflicto y con conflicto
-legible), el archivo de una versión más nueva, copiar, imprimir (solo la hoja, en blanco, con los gráficos en color y sin el botón de copiar), el móvil (las cuatro
+legible), el archivo de una versión más nueva, copiar, imprimir (solo la hoja, en blanco, con los gráficos en color y sin el botón de copiar), el logo de la marca (con un hotel de una marca con logo, también impreso; con todos o sin marca, no), el móvil (las cuatro
 pestañas en una fila, tablas y gráficos de los cuatro reportes sin desbordar, «Compartir» y tu inicial en Ajustes) y el atajo del icono.
 La de la 1.0 fija la fecha (20 de diciembre de 2026) y comprueba que quien empieza de cero no ve el estreno y quien
 viene de una 0.x sí (una vez), los puntos del radar según la ubicación, las cuentas del año hechas a mano (visitas,
@@ -737,6 +741,7 @@ los reportes y el alta).
 | **1.1 · Indicadores compactos** ✅ | Con «Todos»: el total BCN con su línea de 12 meses al lado, cada hotel en una línea con su barra (verde si cumple el objetivo, terracota si no), «x de y en objetivo» y lo que no tiene datos del mes en una línea al final |
 | **1.2 · Cumpleaños y «Hoy»** ✅ | Fecha de nacimiento (ficha, alta y Excel), «Hoy» arriba de Personas (cumpleaños, aniversarios y días 30/60/90; viernes con el finde y lunes con el que pasó) con «Felicitar», «Esta semana», cumpleaños en los reportes, la notificación sin nombres y Outlook con eventos de cada año |
 | **1.3 · Antigüedad en la compañía** ✅ | Fecha de antigüedad (ficha, alta y Excel) y sus aniversarios en «Hoy», «Esta semana», la ficha, los reportes, el aviso y Outlook, sin repetir el del hotel si coinciden |
+| **1.4 · Logo de la marca en los reportes** ✅ | Con un hotel, el logo de su marca arriba a la derecha del reporte, en la vista y en el PDF |
 | 1.x · Pulido | Búsqueda global, ajustes finos, guía de uso |
 
 No incluido por ahora (la arquitectura lo permite más adelante): Microsoft Graph, conexión automática con

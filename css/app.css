@@ -1307,6 +1307,16 @@ a.btn { text-decoration: none; }
 .rep-marca { display: flex; align-items: center; gap: 6px; color: var(--accent-text); font-family: var(--font-head); font-weight: 600; font-size: calc(13px * var(--letra)); }
 .rep-doc h1 { font-family: var(--font-head); font-size: calc(24px * var(--letra)); line-height: 1.2; }
 .rep-sub { margin: 0; color: var(--muted); font-size: calc(14px * var(--letra)); }
+/* Con un hotel: el logo de su marca a la derecha, a la altura del título */
+.rep-doc-head.con-logo { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
+.rep-doc-head.con-logo > :not(.rep-logo) { grid-column: 1; }
+/* La placa toma la forma del logo: alto fijo y ancho según el logo (cuadrado o alargado), con un tope */
+.rep-doc-head .rep-logo { grid-column: 2; grid-row: 1 / span 3; align-self: center; width: auto; height: auto; padding: 8px 12px; border-radius: 10px; }
+.rep-doc-head .rep-logo img { height: 42px; width: auto; max-width: 144px; max-height: none; object-fit: contain; }
+@media (max-width: 599.98px) {
+  .rep-doc-head .rep-logo { padding: 6px 9px; border-radius: 8px; }
+  .rep-doc-head .rep-logo img { height: 34px; max-width: 104px; }
+}
 .rep-sec { display: grid; gap: 8px; break-inside: avoid-page; }
 .rep-sec h3 { font-family: var(--font-head); font-size: calc(17px * var(--letra)); padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .rep-sec h4 { margin: 6px 0 0; font-size: calc(13px * var(--letra)); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }

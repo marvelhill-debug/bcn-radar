@@ -197,7 +197,7 @@ export function openFichaHotel(id) {
         <label class="btn ghost sm file-btn">${icon('upload', 16)}${tiene ? 'Cambiar logo' : 'Subir logo de la marca'}
           <input type="file" accept="image/*" data-logo hidden>
         </label>
-        <small class="hint">Lo comparten todos los hoteles de ${esc(nombre)}.</small>
+        <small class="hint">Lo comparten todos los hoteles de ${esc(nombre)} y sale en sus reportes.</small>
         <p class="error" id="ht-logo-err" role="alert"></p>`
       : '';
   };

@@ -1,10 +1,12 @@
 // Reportes (icono de arriba, junto a la ruedecita): situación a hoy, actividad semanal, actividad mensual y género.
 // Vista previa con el periodo (flechas; «A hoy» y «Género» son de hoy), el ámbito (un hotel o todos), «Imprimir o
-// PDF», «Copiar texto» y, en el móvil, «Compartir». «Configurar» enseña las secciones de cada reporte para marcarlas
+// PDF», «Copiar texto» y, en el móvil, «Compartir». Con un hotel, el logo de su marca arriba a la derecha (también al
+// imprimir o en PDF; el texto copiado no lleva imágenes). «Configurar» enseña las secciones de cada reporte para marcarlas
 // (y, en el de género, el objetivo); viaja al sincronizar.
 
-import { getMeta, subscribe } from '../core/store.js';
-import { hoteles } from '../core/consultas.js';
+import { get, getMeta, subscribe } from '../core/store.js';
+import { hoteles, marcaDe } from '../core/consultas.js';
+import { esImagen } from '../core/imagenes.js';
 import { hotelActualId } from '../contexto.js';
 import {
   REPORTES, SECCIONES, PRIVADAS, SIN_PERIODO, configReporte, ponerSeccion, reporteDeSerie, esDeSerie, periodo, moverPeriodo,
@@ -225,6 +227,12 @@ function htmlBloque(b) {
 /** Secciones que se pueden copiar solas (con bolitas de colores, para WhatsApp o Teams). */
 const COPIABLES = new Set(['animo']);
 
+/** Logo de la marca del hotel del reporte, en su placa blanca (con todos los hoteles, o sin logo, nada). */
+function logoMarcaReporte(m) {
+  const marca = m.hotelId ? marcaDe(get(m.hotelId)) : null;
+  return esImagen(marca?.data.logo) ? `<span class="placa rep-logo"><img src="${esc(marca.data.logo)}" alt="Logo de ${esc(marca.data.nombre)}"></span>` : '';
+}
+
 /** El reporte como página (la vista previa y lo que se imprime). */
 export function htmlReporte(m, firma = '', { botones = false } = {}) {
   const cuerpo = m.secciones.length
@@ -239,10 +247,12 @@ export function htmlReporte(m, firma = '', { botones = false } = {}) {
         )
         .join('')
     : '<p class="rep-nada">No hay ninguna sección marcada. Elígelas en «Configurar».</p>';
-  return `<header class="rep-doc-head">
+  const placa = logoMarcaReporte(m);
+  return `<header class="rep-doc-head${placa ? ' con-logo' : ''}">
       <div class="rep-marca">${logo(18)}<span>BCN Radar</span></div>
       <h1>${esc(m.titulo)}</h1>
       <p class="rep-sub">${esc(m.sub)}</p>
+      ${placa}
     </header>
     ${cuerpo}
     <footer class="rep-pie">BCN Radar ${esc(VERSION_CORTA)} · ${esc(fmtFecha(hoyISO()))}${firma ? ` · ${esc(firma)}` : ''}</footer>`;

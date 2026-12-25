@@ -81,7 +81,7 @@ export function openAjustes({ seccion = 'sync' } = {}) {
 
       <section class="block">
         <h3>Marcas</h3>
-        <p class="hint">El logo se sube una vez por marca y sale en todos sus hoteles. Se reduce solo, a unos 30 KB, y viaja al sincronizar.</p>
+        <p class="hint">El logo se sube una vez por marca y sale en los reportes de sus hoteles (también al imprimir o en PDF). Se reduce solo, a unos 30 KB, y viaja al sincronizar.</p>
         <div id="aj-marcas"></div>
       </section>
 
